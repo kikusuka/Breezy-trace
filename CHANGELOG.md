@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+- CLI shortcuts: `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project like `open`, with registration, home-folder protection, and plain-folder confirmation.
+- Command palette (Ctrl+P and `:`) offers a searchable list of actions valid for the current screen, with "Go to <project name>" entries for registered projects; built-in Theme and screenshot entries removed, Quit kept.
+- "Leave a note for next time": on quit or lobby return after ≥2 minutes in a project with no note this session, a dialog prompts for a note titled "Next time"; Enter on empty carries on; setting `exit_note` default on, toggleable via `breezy-trace config exit_note off`.
+- Empty lobby welcome: three clickable buttons ("Add this folder", "New project", "Clone from URL") with keys in grey text; on old Windows console (no `WT_SESSION`) a dismissible hint recommends Windows Terminal. The existing unregistered-repository lobby hint remains the single registration hint.
+- `config` CLI command: `config KEY on|off` and `config` alone lists values.
+
 ### Fixed
 - Breezy Trace no longer treats your home folder, any folder above it, or a filesystem or drive root as a project. Launching inside an unregistered repository now opens the lobby with a hint instead of a blocking registration prompt, and already-registered home-folder entries are flagged for removal.
 

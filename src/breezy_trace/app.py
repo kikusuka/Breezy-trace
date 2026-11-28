@@ -964,9 +964,7 @@ class TraceApp(App[None]):
             specs = list(PROJECT_PALETTE_ACTIONS)
 
         for spec in specs:
-            if spec.action == "_open_project_by_id" or self.check_action(
-                spec.action, spec.params
-            ):
+            if spec.action == "_open_project_by_id" or self.check_action(spec.action, spec.params):
                 yield SystemCommand(spec.title, spec.help, self._command_callback(self, spec))
 
     def action_goto(self, view: str) -> None:
