@@ -10,7 +10,9 @@ network call exists; background threads only run one-shot, read-only Git work.
 import subprocess
 import time
 import webbrowser
+from collections.abc import Callable, Iterable
 from contextlib import closing, suppress
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import ClassVar
@@ -18,7 +20,7 @@ from typing import ClassVar
 from rich.console import Group, RenderableType
 from rich.table import Table
 from rich.text import Text
-from textual.app import App, ComposeResult
+from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen, Screen
@@ -184,6 +186,60 @@ PROJECT_KEY_HINTS: dict[str, str] = {
 }
 LOBBY_ONLY_ACTIONS = frozenset({"open_project", "remove_project", "new_project", "clone_project"})
 
+
+@dataclass(frozen=True, slots=True)
+class PaletteAction:
+    """One Breezy Trace command as it appears in the Ctrl+P palette."""
+
+    title: str
+    help: str
+    action: str
+    params: tuple[object, ...] = ()
+
+
+# Commands offered in the lobby. Project names are added at runtime.
+LOBBY_PALETTE_ACTIONS: tuple[PaletteAction, ...] = (
+    PaletteAction("Help", "Show every key and manual feature.", "show_help"),
+    PaletteAction("Add a repository", "Add an existing Git repository.", "open_project"),
+    PaletteAction("New project", "Create a folder with an empty Git repository.", "new_project"),
+    PaletteAction("Clone from URL", "Clone a Git repository and add it.", "clone_project"),
+    PaletteAction(
+        "Remove project",
+        "Forget the highlighted project; files are untouched.",
+        "remove_project",
+    ),
+    PaletteAction("Switch theme", "Switch between blue and midnight blue.", "cycle_theme"),
+    PaletteAction("Quit", "Close Breezy Trace.", "quit"),
+)
+
+# Commands offered inside a project.
+PROJECT_PALETTE_ACTIONS: tuple[PaletteAction, ...] = (
+    PaletteAction("New note", "Add a note to this project's journal.", "new_note"),
+    PaletteAction("New task", "Add a task to this project.", "new_task"),
+    PaletteAction("Record a decision", "Record what was decided and why.", "new_decision"),
+    PaletteAction("Complete a task", "Mark one of this project's tasks done.", "complete_task"),
+    PaletteAction("Export a handoff", "Write a Markdown handoff.", "export_handoff"),
+    PaletteAction("Run tests or build", "Run one of the project's own commands.", "run_command"),
+    PaletteAction("Search everything", "Search notes, tasks and decisions.", "search"),
+    PaletteAction("Standup", "Commits, finished tasks and what is next.", "standup_any"),
+    PaletteAction("Index code", "Index symbols and imports.", "index_code_any"),
+    PaletteAction("Scan activity", "Take a read-only file activity snapshot.", "scan_activity_any"),
+    PaletteAction("Sync agent sessions", "Discover local session metadata.", "sync_sessions_any"),
+    PaletteAction("Back up data", "Create a portable database backup.", "backup_data_any"),
+    PaletteAction("Import TODOs", "Turn TODO and FIXME comments into tasks.", "import_todos_any"),
+    PaletteAction("Refresh", "Reload the current view.", "refresh_view"),
+    PaletteAction("Go to Resume", "Open the project's Resume page.", "goto", ("overview",)),
+    PaletteAction("Go to Metrics", "Open the project's Metrics page.", "goto", ("metrics",)),
+    PaletteAction("Go to Journal", "Open the project's Journal page.", "goto", ("journal",)),
+    PaletteAction("Go to Git", "Open the project's Git page.", "goto", ("git",)),
+    PaletteAction("Go to Activity", "Open the project's Activity page.", "goto", ("activity",)),
+    PaletteAction("Go to Code", "Open the project's Code page.", "goto", ("code",)),
+    PaletteAction("Go to Settings", "Open the project's Settings page.", "goto", ("settings",)),
+    PaletteAction("Go to lobby", "Return to the project lobby.", "goto", ("home",)),
+    PaletteAction("Switch theme", "Switch between blue and midnight blue.", "cycle_theme"),
+    PaletteAction("Quit", "Close Breezy Trace.", "quit"),
+)
+
 NARROW_WIDTH = 80
 WIDE_WIDTH = 100
 HISTORY_DAYS = 84
@@ -345,6 +401,8 @@ class TraceApp(App[None]):
         Binding("q", "quit", "Quit"),
         Binding("question_mark", "show_help", "Help", key_display="?"),
         Binding("f1", "show_help", "Help", show=False, priority=True),
+        Binding("colon", "command_palette", "Palette", key_display=":"),
+        Binding("ctrl+p", "command_palette", "Palette", key_display="ctrl+p"),
         Binding("o", "open_project", "Add repo"),
         Binding("n", "new_project", "New"),
         Binding("c", "clone_project", "Clone"),
@@ -703,6 +761,64 @@ class TraceApp(App[None]):
             ),
             lambda confirmed: self._init_folder(folder, bool(confirmed)),
         )
+
+    def _activate_project(self, project: Project) -> None:
+        self.unregistered_root = None
+        self.active_project = project
+        self._since[project.id] = project.last_opened_at
+        self.registry.mark_opened(project.id)
+        self._render_view("overview")
+
+    def _open_project_by_id(self, project_id: str) -> None:
+        if self.screen is not self._main:
+            return
+        project = next(
+            (item for item in self.registry.list_projects() if item.id == project_id), None
+        )
+        if project is None:
+            self.notify("That project is no longer registered.", severity="warning")
+            return
+        self._activate_project(project)
+
+    @staticmethod
+    def _command_callback(app: "TraceApp", spec: PaletteAction) -> Callable[[], object]:
+        async def callback() -> None:
+            if spec.action == "goto":
+                app.action_goto(str(spec.params[0]))
+            elif spec.action == "_open_project_by_id":
+                app._open_project_by_id(str(spec.params[0]))
+            else:
+                await app.run_action(spec.action)
+
+        return callback
+
+    def get_system_commands(self, screen: Screen) -> Iterable[SystemCommand]:
+        """Breezy Trace actions for the Textual command palette.
+
+        Textual's own Theme and screenshot commands are replaced with the
+        application's actions. The lobby gets project jumps; a project page gets
+        project actions. Quit is available everywhere.
+        """
+        del screen  # The available actions depend on the app view, not the palette screen.
+        if self.current_view in LOBBY_VIEWS or self.active_project is None:
+            specs = list(LOBBY_PALETTE_ACTIONS)
+            for project in self.registry.list_projects():
+                specs.append(
+                    PaletteAction(
+                        f"Go to {project.name}",
+                        f"Open {project.name}'s project page.",
+                        "_open_project_by_id",
+                        (project.id,),
+                    )
+                )
+        else:
+            specs = list(PROJECT_PALETTE_ACTIONS)
+
+        for spec in specs:
+            if spec.action == "_open_project_by_id" or self.check_action(
+                spec.action, spec.params
+            ):
+                yield SystemCommand(spec.title, spec.help, self._command_callback(self, spec))
 
     def _init_folder(self, folder: Path, confirmed: bool) -> None:
         if not confirmed:
