@@ -7,7 +7,9 @@ a visible key here, and ``?`` / ``F1`` open help from anywhere. No background wa
 network call exists; background threads only run one-shot, read-only Git work.
 """
 
+import os
 import subprocess
+import sys
 import time
 import webbrowser
 from collections.abc import Callable, Iterable
@@ -125,6 +127,15 @@ TabLabel.active { color: $tr-text; text-style: bold underline; }
 }
 #content-panel:focus { border: round $tr-border-focus; border-title-color: $tr-primary; }
 #content { width: 100%; height: auto; color: $tr-text; }
+#welcome-actions { height: auto; margin-top: 1; }
+#welcome-actions Button { margin-right: 1; }
+#welcome-hint {
+    height: auto; margin-top: 1; color: $tr-muted;
+    border: round $tr-border; background: $tr-raised; padding: 0 1;
+    align: left middle;
+}
+#welcome-hint Static { width: 1fr; height: auto; }
+#welcome-hint Button { height: 1; min-width: 8; }
 App { background: $tr-bg; color: $tr-text; }
 Footer { background: $tr-surface; color: $tr-text; }
 Footer FooterKey { background: $tr-surface; }
@@ -481,6 +492,7 @@ class TraceApp(App[None]):
         self._project_opened_at: datetime | None = None
         self._note_added_this_session: bool = False
         self._exit_note_asked: bool = False
+        self._terminal_hint_dismissed: bool = False
 
     def get_css_variables(self) -> dict[str, str]:
         variables = super().get_css_variables()
@@ -499,6 +511,18 @@ class TraceApp(App[None]):
                 yield DataTable(id="project-table", cursor_type="row")
             with VerticalScroll(id="content-panel"):
                 yield Static(id="content", markup=False)
+                with Horizontal(id="welcome-actions"):
+                    yield Button("Add this folder", id="welcome-add", variant="primary")
+                    yield Button("New project", id="welcome-new")
+                    yield Button("Clone from URL", id="welcome-clone")
+                with Horizontal(id="welcome-hint"):
+                    yield Static(
+                        "Tip: Windows Terminal renders these buttons better. Use the 'Got it' "
+                        "button to hide this tip.",
+                        id="terminal-hint-text",
+                        markup=False,
+                    )
+                    yield Button("Got it", id="welcome-dismiss-hint")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -687,6 +711,7 @@ class TraceApp(App[None]):
         self._main.query_one("#content", Static).update(
             _colorize(body) if isinstance(body, str) else body
         )
+        self._sync_welcome_widgets(lobby and not self.registry.list_projects())
         for label in self._main.query(TabLabel):
             label.set_class(label.target_view == view, "active")
         self._refresh_topbar()
@@ -696,6 +721,21 @@ class TraceApp(App[None]):
                 self._main.query_one("#project-table", DataTable).focus()
             else:
                 panel.focus()
+
+    def _sync_welcome_widgets(self, visible: bool) -> None:
+        """Show the first-run buttons and old-console tip only in an empty lobby."""
+        assert self._main is not None
+        self._main.query_one("#welcome-actions", Horizontal).display = visible
+        old_console = sys.platform == "win32" and not os.environ.get("WT_SESSION")
+        # The PR #32 lobby hint explains an unregistered repository; do not stack a
+        # second hint on top of it.
+        hint_visible = (
+            visible
+            and old_console
+            and self.unregistered_root is None
+            and not self._terminal_hint_dismissed
+        )
+        self._main.query_one("#welcome-hint", Horizontal).display = hint_visible
 
     # ------------------------------------------------------------------- theme
 
@@ -762,15 +802,55 @@ class TraceApp(App[None]):
             lambda confirmed: self._init_folder(folder, bool(confirmed)),
         )
 
-    def _activate_project(self, project: Project) -> None:
-        self.unregistered_root = None
-        self.active_project = project
-        self._since[project.id] = project.last_opened_at
-        self._project_opened_at = self._now()
-        self._note_added_this_session = False
-        self._exit_note_asked = False
-        self.registry.mark_opened(project.id)
-        self._render_view("overview")
+    def _init_folder(self, folder: Path, confirmed: bool) -> None:
+        if not confirmed:
+            return
+        try:
+            project = actions.adopt_folder(self.registry, folder)
+        except (ProjectError, OSError) as error:
+            self.notify(str(error), title="Could not add the folder", severity="error")
+            return
+        self._adopt_project(project)
+        self.notify(f'Added "{project.name}" to Breezy Trace.')
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        if event.row_key is not None and event.row_key.value is not None:
+            self._highlighted = str(event.row_key.value)
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.row_key is None:
+            return
+        project_id = str(event.row_key.value)
+        project = next(
+            (item for item in self.registry.list_projects() if item.id == project_id), None
+        )
+        if project is not None:
+            self._activate_project(project)
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """Show only the keys that make sense here: project choice and adding repos are
+        lobby actions; project actions and the way back appear inside a project."""
+        if action in LOBBY_ONLY_ACTIONS:
+            return self.current_view == "home"
+        if action == "need_project":
+            key = parameters[0] if parameters else ""
+            if self.current_view in PROJECT_VIEWS:
+                return False
+            return not (key == "n" and self.current_view == "home")  # n = new project here
+        if action == "goto" and parameters == ("home",):
+            return self.current_view != "home"
+        if action in PROJECT_ONLY_ACTIONS:
+            return self.current_view in PROJECT_VIEWS
+        if action in CONTEXT_KEYS:
+            return self.current_view in CONTEXT_KEYS[action]
+        if action.endswith("_any") and action[:-4] in CONTEXT_KEYS:
+            base = action[:-4]
+            if base in ("backup_data", "standup"):
+                return self.current_view not in CONTEXT_KEYS[base]
+            return (
+                self.current_view in PROJECT_VIEWS and self.current_view not in CONTEXT_KEYS[base]
+            )
+        return True
 
     def _exit_note_due(self) -> bool:
         project = self.active_project
@@ -815,6 +895,28 @@ class TraceApp(App[None]):
             except (ValueError, RuntimeError):
                 self.notify("Note was not saved.", severity="warning")
         on_done()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        button_id = event.button.id
+        if button_id == "welcome-add":
+            self.action_open_project()
+        elif button_id == "welcome-new":
+            self.action_new_project()
+        elif button_id == "welcome-clone":
+            self.action_clone_project()
+        elif button_id == "welcome-dismiss-hint":
+            self._terminal_hint_dismissed = True
+            self._sync_welcome_widgets(True)
+
+    def _activate_project(self, project: Project) -> None:
+        self.unregistered_root = None
+        self.active_project = project
+        self._since[project.id] = project.last_opened_at
+        self._project_opened_at = self._now()
+        self._note_added_this_session = False
+        self._exit_note_asked = False
+        self.registry.mark_opened(project.id)
+        self._render_view("overview")
 
     def _open_project_by_id(self, project_id: str) -> None:
         if self.screen is not self._main:
@@ -867,70 +969,20 @@ class TraceApp(App[None]):
             ):
                 yield SystemCommand(spec.title, spec.help, self._command_callback(self, spec))
 
-    def _init_folder(self, folder: Path, confirmed: bool) -> None:
-        if not confirmed:
-            return
-        try:
-            project = actions.adopt_folder(self.registry, folder)
-        except (ProjectError, OSError) as error:
-            self.notify(str(error), title="Could not add the folder", severity="error")
-            return
-        self._adopt_project(project)
-        self.notify(f'Added "{project.name}" to Breezy Trace.')
-
-    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
-        if event.row_key is not None and event.row_key.value is not None:
-            self._highlighted = str(event.row_key.value)
-
-    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        if event.row_key is None:
-            return
-        project_id = str(event.row_key.value)
-        project = next(
-            (item for item in self.registry.list_projects() if item.id == project_id), None
-        )
-        if project is not None:
-            self._activate_project(project)
-
-    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        """Show only the keys that make sense here: project choice and adding repos are
-        lobby actions; project actions and the way back appear inside a project."""
-        if action in LOBBY_ONLY_ACTIONS:
-            return self.current_view == "home"
-        if action == "need_project":
-            key = parameters[0] if parameters else ""
-            if self.current_view in PROJECT_VIEWS:
-                return False
-            return not (key == "n" and self.current_view == "home")  # n = new project here
-        if action == "goto" and parameters == ("home",):
-            return self.current_view != "home"
-        if action in PROJECT_ONLY_ACTIONS:
-            return self.current_view in PROJECT_VIEWS
-        if action in CONTEXT_KEYS:
-            return self.current_view in CONTEXT_KEYS[action]
-        if action.endswith("_any") and action[:-4] in CONTEXT_KEYS:
-            base = action[:-4]
-            if base in ("backup_data", "standup"):
-                return self.current_view not in CONTEXT_KEYS[base]
-            return (
-                self.current_view in PROJECT_VIEWS and self.current_view not in CONTEXT_KEYS[base]
-            )
-        return True
-
     def action_goto(self, view: str) -> None:
         if self.screen is not self._main:
-            return
-        if (
-            view == "home"
-            and self.current_view != "home"
-            and self._offer_exit_note(lambda: self._render_view("home"))
-        ):
             return
         if view != "home" and self.active_project is None:
             self.notify(
                 "Select a project in the lobby and press Enter.",
                 title="No project open",
             )
+            return
+        if (
+            view == "home"
+            and self.current_view != "home"
+            and self._offer_exit_note(lambda: self._render_view("home"))
+        ):
             return
         self._render_view(view)
 
