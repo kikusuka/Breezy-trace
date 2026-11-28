@@ -255,6 +255,96 @@ def _launch_state(registry: ProjectRegistry) -> tuple[Project | None, Path | Non
     return None, root
 
 
+def _confirm_init(message: str) -> bool:
+    if not sys.stdin.isatty():
+        return False
+    print(message)
+    return input("[y/N] ").strip().lower() in ("y", "yes")
+
+
+def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path) -> None:
+    """Open a folder exactly like ``breezy-trace open`` does."""
+    try:
+        project = resolve_open_target(registry, target, _confirm_init)
+    except ProjectError as error:
+        print(f"error: {error}", file=sys.stderr)
+        if sys.stdin.isatty():
+            input("Press Enter to close. ")
+        raise SystemExit(1) from error
+    registry.mark_opened(project.id)
+    _run_tui(args, project, None)
+
+
+def _match_project(registry: ProjectRegistry, name: str):
+    """Return one project, a list of ambiguous matches, or None.
+
+    An exact case-insensitive name wins; otherwise a unique case-insensitive
+    prefix is accepted.
+    """
+    needle = name.casefold()
+    projects = registry.list_projects()
+    exact = [project for project in projects if project.name.casefold() == needle]
+    if exact:
+        return exact[0] if len(exact) == 1 else exact
+    prefixed = [project for project in projects if project.name.casefold().startswith(needle)]
+    if len(prefixed) == 1:
+        return prefixed[0]
+    return prefixed or None
+
+
+def _command_names(parser: argparse.ArgumentParser) -> set[str]:
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            return set(action.choices)
+    return set()
+
+
+def _extract_shortcut(
+    parser: argparse.ArgumentParser, argv: list[str]
+) -> tuple[str | None, list[str]]:
+    """Pull one leading non-command word out so argparse can still parse the rest.
+
+    argparse's subparsers reject an unknown first word before ``parse_known_args``
+    can put it in the remainder, so shortcut detection happens here. Command names
+    always win, and options such as ``--no-intro`` may come first.
+    """
+    commands = _command_names(parser)
+    for index, token in enumerate(argv):
+        if token == "--":
+            continue
+        if token.startswith("-"):
+            continue
+        if token in commands:
+            return None, argv
+        return token, [*argv[:index], *argv[index + 1 :]]
+    return None, argv
+
+
+def _open_shortcut(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, registry: ProjectRegistry, token: str
+) -> None:
+    """Open ``breezy-trace .``, ``breezy-trace PATH`` or ``breezy-trace NAME``."""
+    candidate = Path(token).expanduser()
+    if token in {".", ".."} or candidate.exists():
+        if candidate.exists() and not candidate.is_dir():
+            parser.error(f"Not a folder: {candidate}")
+        _open_path(args, registry, candidate)
+        return
+
+    match = _match_project(registry, token)
+    if match is None:
+        print(f'No registered project matches "{token}". Run: breezy-trace projects')
+        raise SystemExit(1)
+    if isinstance(match, list):
+        print(f'More than one project matches "{token}":')
+        for project in match:
+            print(f"  {project.name}\n    {project.path}")
+        print("Use a longer name or the full path.")
+        raise SystemExit(1)
+    registry.mark_opened(match.id)
+    _run_tui(args, match, None)
+
+
 def _print_resume(project, registry: ProjectRegistry) -> None:
     status = inspect_status(Path(project.path))
     store = JournalStore(registry.db_path)
@@ -365,7 +455,8 @@ def _run_self_test() -> int:
 
 def main() -> None:
     parser = build_parser()
-    args, remainder = parser.parse_known_args()
+    shortcut, argv = _extract_shortcut(parser, sys.argv[1:])
+    args, remainder = parser.parse_known_args(argv)
 
     if args.self_test:
         raise SystemExit(_run_self_test())
@@ -378,6 +469,12 @@ def main() -> None:
         raise SystemExit(updater.run_update(check=args.check, assume_yes=args.yes))
 
     registry = ProjectRegistry()
+
+    if shortcut is not None:
+        if args.command is not None or remainder:
+            parser.error(f"Unrecognized arguments: {' '.join([shortcut, *remainder])}")
+        _open_shortcut(parser, args, registry, shortcut)
+        return
 
     if args.command in {
         "note",
@@ -570,22 +667,7 @@ def main() -> None:
         return
 
     if args.command == "open":
-
-        def confirm_init(message: str) -> bool:
-            if not sys.stdin.isatty():
-                return False
-            print(message)
-            return input("[y/N] ").strip().lower() in ("y", "yes")
-
-        try:
-            project = resolve_open_target(registry, args.path or Path.cwd(), confirm_init)
-        except ProjectError as error:
-            print(f"error: {error}", file=sys.stderr)
-            if sys.stdin.isatty():
-                input("Press Enter to close. ")
-            raise SystemExit(1) from error
-        registry.mark_opened(project.id)
-        _run_tui(args, project)
+        _open_path(args, registry, args.path or Path.cwd())
         return
 
     if args.command in ("new", "clone"):
