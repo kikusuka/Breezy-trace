@@ -64,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="command")
 
+    config = commands.add_parser("config", help="Configure Breezy Trace settings.")
+    config.add_argument("key", nargs="?", help="Setting key to configure.")
+    config.add_argument(
+        "value", nargs="?", choices=("on", "off"), help="Set value to 'on' or 'off'."
+    )
+
     register = commands.add_parser("register", help="Register a local Git project.")
     register.add_argument("path", nargs="?", default=".")
     register.add_argument("--name", help="Optional display name.")
@@ -460,6 +466,27 @@ def main() -> None:
 
     if args.self_test:
         raise SystemExit(_run_self_test())
+
+    # --- config command ---
+    if args.command == "config":
+        from breezy_trace.settings import load_settings, save_setting
+
+        settings = load_settings()
+        if not args.key:
+            # List all settings
+            if settings:
+                for key, value in settings.items():
+                    print(f"{key}: {value}")
+            else:
+                print("No settings configured.")
+        else:
+            # Set a setting: KEY on|off
+            value = args.value
+            if value not in ("on", "off"):
+                parser.error(f"Value must be 'on' or 'off', got '{value}'")
+            save_setting(args.key, value)
+            print(f"Set {args.key} to {value}.")
+        return
 
     if args.command == "update":
         if remainder:

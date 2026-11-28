@@ -434,6 +434,7 @@ class TraceApp(App[None]):
         Binding("N", "new_note_editor", "Editor note"),
         Binding("N", "new_note_editor_any", "Editor note", show=False),
         Binding("r", "refresh_view", "Refresh"),
+        Binding("E", "toggle_exit_note", "Exit note", show=False),
         Binding("T", "cycle_theme", "Theme"),
         Binding("f2", "cycle_theme", "Theme", show=False),
         Binding("1", "goto('overview')", "Resume", show=False),
@@ -452,6 +453,7 @@ class TraceApp(App[None]):
         intro: bool = True,
         theme: str | None = None,
         unregistered_root: Path | None = None,
+        now: Callable[[], datetime] | None = None,
     ) -> None:
         super().__init__()
         apply_theme(theme or load_settings().get("theme", DEFAULT_THEME))
@@ -475,6 +477,10 @@ class TraceApp(App[None]):
         self._overview_state: dict[str, tuple[GitStatus, list[int]]] = {}
         self._width = 120
         self._wide = False
+        self._now = now or (lambda: datetime.now(UTC))
+        self._project_opened_at: datetime | None = None
+        self._note_added_this_session: bool = False
+        self._exit_note_asked: bool = False
 
     def get_css_variables(self) -> dict[str, str]:
         variables = super().get_css_variables()
@@ -515,9 +521,7 @@ class TraceApp(App[None]):
         for project in projects:
             self._add_project_row(project)
         if self.active_project:
-            self._since[self.active_project.id] = self.active_project.last_opened_at
-            self.registry.mark_opened(self.active_project.id)
-            self._render_view("overview")
+            self._activate_project(self.active_project)
         else:
             self._render_view("home")
         self._start_state_load(projects)
@@ -740,11 +744,7 @@ class TraceApp(App[None]):
                 return
             self.notify(str(error), title="Could not open project", severity="error")
             return
-        self.unregistered_root = None
-        self.active_project = project
-        self._since[project.id] = project.last_opened_at
-        self.registry.mark_opened(project.id)
-        self._render_view("overview")
+        self._activate_project(project)
 
     def _offer_git_init(self, folder: Path) -> None:
         self.push_screen(
@@ -766,8 +766,55 @@ class TraceApp(App[None]):
         self.unregistered_root = None
         self.active_project = project
         self._since[project.id] = project.last_opened_at
+        self._project_opened_at = self._now()
+        self._note_added_this_session = False
+        self._exit_note_asked = False
         self.registry.mark_opened(project.id)
         self._render_view("overview")
+
+    def _exit_note_due(self) -> bool:
+        project = self.active_project
+        if project is None or self._project_opened_at is None or self.current_view == "home":
+            return False
+        if self._exit_note_asked or self._note_added_this_session:
+            return False
+        if load_settings().get("exit_note", "on") == "off":
+            return False
+        return (self._now() - self._project_opened_at).total_seconds() >= 120
+
+    def _offer_exit_note(self, on_done: Callable[[], None]) -> bool:
+        if not self._exit_note_due():
+            return False
+        project = self.active_project
+        assert project is not None
+        self._exit_note_asked = True
+        self.push_screen(
+            FormScreen(
+                "LEAVE A NOTE FOR NEXT TIME?",
+                [("text", "Note (optional; Enter skips)", "")],
+                hint="Saved as 'Next time'. Empty Enter continues without saving.",
+                required=(),
+            ),
+            lambda values: self._handle_exit_note(values, project, on_done),
+        )
+        return True
+
+    async def action_quit(self) -> None:
+        if self._offer_exit_note(self.exit):
+            return
+        self.exit()
+
+    def _handle_exit_note(
+        self, values: dict[str, str] | None, project: Project, on_done: Callable[[], None]
+    ) -> None:
+        text = (values or {}).get("text", "").strip()
+        if text:
+            self._note_added_this_session = True
+            try:
+                JournalStore(self.registry.db_path).add_note(project, "Next time", text)
+            except (ValueError, RuntimeError):
+                self.notify("Note was not saved.", severity="warning")
+        on_done()
 
     def _open_project_by_id(self, project_id: str) -> None:
         if self.screen is not self._main:
@@ -839,14 +886,11 @@ class TraceApp(App[None]):
         if event.row_key is None:
             return
         project_id = str(event.row_key.value)
-        self.active_project = next(
-            (item for item in self.registry.list_projects() if item.id == project_id),
-            None,
+        project = next(
+            (item for item in self.registry.list_projects() if item.id == project_id), None
         )
-        if self.active_project:
-            self._since[self.active_project.id] = self.active_project.last_opened_at
-            self.registry.mark_opened(self.active_project.id)
-            self._render_view("overview")
+        if project is not None:
+            self._activate_project(project)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """Show only the keys that make sense here: project choice and adding repos are
@@ -876,6 +920,12 @@ class TraceApp(App[None]):
     def action_goto(self, view: str) -> None:
         if self.screen is not self._main:
             return
+        if (
+            view == "home"
+            and self.current_view != "home"
+            and self._offer_exit_note(lambda: self._render_view("home"))
+        ):
+            return
         if view != "home" and self.active_project is None:
             self.notify(
                 "Select a project in the lobby and press Enter.",
@@ -888,6 +938,14 @@ class TraceApp(App[None]):
         if self.screen is not self._main:
             return
         self.push_screen(ProjectPicker(self.unregistered_root), self._handle_project_pick)
+
+    def action_toggle_exit_note(self) -> None:
+        if self.current_view != "settings":
+            self.notify("Open Settings with 7 to change the exit note.", severity="warning")
+            return
+        current = load_settings().get("exit_note", "on")
+        save_setting("exit_note", "off" if current != "off" else "on")
+        self.action_refresh_view()
 
     def action_show_help(self) -> None:
         if isinstance(self.screen, HelpScreen):
@@ -941,6 +999,7 @@ class TraceApp(App[None]):
 
     def _save_note(self, project: Project, values: dict[str, str] | None) -> None:
         if values:
+            self._note_added_this_session = True
             self._journal_call(
                 "Note saved.",
                 lambda store: store.add_note(project, values["title"], values.get("body", "")),
@@ -1109,6 +1168,7 @@ class TraceApp(App[None]):
         if not title:
             self.notify("Nothing written; note cancelled.")
             return
+        self._note_added_this_session = True
         self._journal_call("Note saved.", lambda store: store.add_note(project, title, body))
 
     def action_import_todos_any(self) -> None:
@@ -1142,14 +1202,10 @@ class TraceApp(App[None]):
 
     def _adopt_project(self, project: Project) -> None:
         """Show a just-registered project in the list and open it."""
-        self.unregistered_root = None
         self._boot_ids.append(project.id)
         self._add_project_row(project)
         self._start_state_load([project])
-        self.active_project = project
-        self._since[project.id] = project.last_opened_at
-        self.registry.mark_opened(project.id)
-        self._render_view("overview")
+        self._activate_project(project)
 
     def action_new_project(self) -> None:
         if self.screen is not self._main or self.current_view != "home":
@@ -2414,6 +2470,9 @@ class TraceApp(App[None]):
                 "Create a portable backup: breezy-trace backup",
                 "Restore explicitly: breezy-trace restore FILE --yes",
                 "Inspect this project: breezy-trace status · inspect · branches · resume",
+                "",
+                "EXIT NOTE",
+                f"Leave a note on exit: {'on' if load_settings().get('exit_note', 'on') != 'off' else 'off'}  (press E to toggle, or: breezy-trace config exit_note off)",
                 "",
                 "INTEGRATIONS",
                 "Claude Code and OpenCode metadata discovery are available.",
