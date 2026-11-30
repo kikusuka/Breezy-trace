@@ -5,9 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.3.0rc1] - 2026-11-30
+
+Release candidate: a preview used to test the release process. The stable 0.3.0 follows. Normal installs (`pip install breezy-trace`) do not pick up pre-releases.
 
 ### Added
+- Standalone programs for six platforms: Windows x64/ARM64, macOS x64/ARM64, and Linux x64/ARM64.
 - CLI shortcuts: `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project like `open`, with registration, home-folder protection, and plain-folder confirmation.
 - Command palette (Ctrl+P and `:`) offers a searchable list of actions valid for the current screen, with "Go to <project name>" entries for registered projects; built-in Theme and screenshot entries removed, Quit kept.
 - "Leave a note for next time": on quit or lobby return after ≥2 minutes in a project with no note this session, a dialog prompts for a note titled "Next time"; Enter on empty carries on; setting `exit_note` default on, toggleable via `breezy-trace config exit_note off`.
@@ -16,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - Breezy Trace no longer treats your home folder, any folder above it, or a filesystem or drive root as a project. Launching inside an unregistered repository now opens the lobby with a hint instead of a blocking registration prompt, and already-registered home-folder entries are flagged for removal.
+
+## Unreleased
 
 ## [0.2.0] - 2026-11-18
 
