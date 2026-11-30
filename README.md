@@ -97,7 +97,7 @@ cd ~/code/my-project
 breezy-trace register .
 ```
 
-Then run `breezy-trace` (or `trace` / `btrace`) from that registered repository to open its overview. From an unregistered Git repository, launch either command and the lobby shows a hint; press `o` to add it. From outside a repository, the command opens the global project selector.
+Then run `breezy-trace` (or `trace` / `btrace`) from that registered repository to open its overview. From an unregistered Git repository, launch either command and the lobby shows a hint; press `o` to add it. From outside a repository, the command opens the global project selector. Shortcuts `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project the same way; an unregistered repository is offered for registration and a plain folder asks first.
 
 ## What counts as a project
 
@@ -128,6 +128,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `Delete` | Remove a project from Trace. Its files are never touched. |
 | Arrow keys, `Enter` | Select and open a project. |
 | `/` | Search notes, tasks, and decisions across all projects. |
+| `Ctrl+P` or `:` | Open the command palette (actions valid here, plus "Go to <project>"). |
 | `?` or `F1` | Open help from anywhere. |
 
 ### Inside a project
@@ -149,6 +150,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `b` | Back up local data. |
 | `u` | Show the standup. Press again for 3 and 7 days. |
 | `/` | Search across all projects. |
+| `Ctrl+P` or `:` | Open the command palette with actions for this project. |
 | `r` | Refresh. |
 | `T` or `F2` | Switch between the blue and midnight-blue themes. The choice is remembered. |
 | `?` or `F1` | Open help. |
@@ -158,11 +160,22 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 
 On the classic Windows console, thin block characters are replaced with widely available ones automatically. Set `BREEZY_TRACE_GLYPHS=full` or `basic` to override, or use Windows Terminal for the full look. Nested repositories resolve to their own Git root.
 
+## First screen
+
+An empty lobby shows three buttons: **Add this folder**, **New project**, and **Clone from URL**. Each does the same thing as its `o`, `n`, and `c` key. On the old Windows console (when Windows Terminal's `WT_SESSION` is absent), a dismissible **Got it** tip recommends Windows Terminal for these buttons. If you start in an unregistered Git repository, the lobby keeps the single "Press o to add it" hint from the project-root fix; the Windows Terminal tip is hidden so the two hints do not overlap.
+
+## Exit note
+
+After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "Leave a note for next time?" The note is saved with the title **Next time**. Press `Enter` on an empty field to carry on without saving; it will not ask again in that session. Turn the prompt off with `breezy-trace config exit_note off`, back on with `breezy-trace config exit_note on`, or press `E` on the Settings page. Run `breezy-trace config` to list local settings. These settings stay in the local data directory; nothing is uploaded.
+
 ## CLI reference
 
 | Command | Purpose |
 | --- | --- |
 | `breezy-trace` (or `trace` / `btrace`) | Open the current project or global home. |
+| `breezy-trace .` / `PATH` / `NAME` | Open a project by folder or name; names are case-insensitive and allow a unique prefix. |
+| `breezy-trace config` | List local settings. |
+| `breezy-trace config exit_note off` | Turn off the exit-note prompt (`on` restores it). |
 | `breezy-trace register <path>` | Register a Git repository. |
 | `breezy-trace register . --name "Display name"` | Register with a display name. |
 | `breezy-trace projects` | List registered projects. |
