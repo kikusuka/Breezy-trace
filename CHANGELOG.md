@@ -22,6 +22,9 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+### Changed
+- Centralised shared terminal UI copy for navigation, command palette, Help, dialogs, first-run actions, intro, and journal action feedback. The wording is now maintained in one catalogue and follows the project’s calm, direct voice.
+
 ### Fixed
 - Opening a plain folder inside an accidental Git repository rooted at a home folder now offers to initialise that folder as its own repository, while the home-folder safety wall remains in place.
 

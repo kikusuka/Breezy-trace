@@ -14,11 +14,12 @@ from textual.app import ComposeResult
 from textual.screen import Screen
 from textual.widgets import Static
 
+from breezy_trace import copy as ui_copy
 from breezy_trace.theme import BLUE_RAMP, LOGO_ROW_COLORS, PALETTE
 from breezy_trace.visuals import CHECK, LOGO_WIDTH, SPINNER, logo_frame, reveal_text, trace_path
 
-KICKER = "B R E E Z Y"
-SMALL_TITLE = "T R A C E"
+KICKER = ui_copy.INTRO_KICKER
+SMALL_TITLE = ui_copy.INTRO_SMALL_TITLE
 
 TICK_SECONDS = 0.04
 LOGO_START = 6
@@ -125,20 +126,28 @@ class IntroScreen(Screen[None]):
 
         if tick >= LOG_STARTS[0]:
             value = "empty" if total == 0 else f"{total} project{'s' if total != 1 else ''}"
-            lines.append(entry(CHECK, PALETTE["clean"], "registry", value, PALETTE["text"]))
+            lines.append(
+                entry(CHECK, PALETTE["clean"], ui_copy.INTRO_REGISTRY, value, PALETTE["text"])
+            )
         else:
             lines.append(Text())
         if tick >= LOG_STARTS[1] and total:
             if ready:
                 lines.append(
-                    entry(CHECK, PALETTE["clean"], "git state", f"{total}/{total}", PALETTE["text"])
+                    entry(
+                        CHECK,
+                        PALETTE["clean"],
+                        ui_copy.INTRO_GIT_STATE,
+                        f"{total}/{total}",
+                        PALETTE["text"],
+                    )
                 )
             else:
                 lines.append(
                     entry(
                         SPINNER[tick % len(SPINNER)],
                         PALETTE["primary"],
-                        "git state",
+                        ui_copy.INTRO_GIT_STATE,
                         f"{loaded}/{total}",
                         PALETTE["muted"],
                     )
@@ -151,8 +160,8 @@ class IntroScreen(Screen[None]):
                     entry(
                         "›",
                         PALETTE["primary"],
-                        "next",
-                        "press o to add a repository",
+                        ui_copy.INTRO_NEXT,
+                        ui_copy.INTRO_ADD_REPOSITORY,
                         PALETTE["text"],
                     )
                 )
@@ -161,14 +170,20 @@ class IntroScreen(Screen[None]):
                     entry(
                         "!",
                         PALETTE["dirty"],
-                        "attention",
+                        ui_copy.INTRO_ATTENTION,
                         f"{attention} need attention",
                         PALETTE["dirty"],
                     )
                 )
             else:
                 lines.append(
-                    entry(CHECK, PALETTE["clean"], "attention", "all clean", PALETTE["clean"])
+                    entry(
+                        CHECK,
+                        PALETTE["clean"],
+                        ui_copy.INTRO_ATTENTION,
+                        ui_copy.INTRO_ALL_CLEAN,
+                        PALETTE["clean"],
+                    )
                 )
         else:
             lines.append(Text())
@@ -192,7 +207,7 @@ class IntroScreen(Screen[None]):
         lines.append(Text())
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
         lines.append(Text())
-        lines.append(Text(_centered("any key to skip", width), style=PALETTE["faint"]))
+        lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=PALETTE["faint"]))
         art.update(Text("\n").join(lines))
         return ready
 

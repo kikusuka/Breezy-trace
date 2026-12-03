@@ -30,6 +30,7 @@ from textual.widgets import Button, DataTable, DirectoryTree, Footer, Input, Sta
 from textual.widgets.data_table import CellDoesNotExist, RowDoesNotExist
 
 from breezy_trace import actions, launchers
+from breezy_trace import copy as ui_copy
 from breezy_trace.activity import FileActivityStore
 from breezy_trace.agents import AgentSessionStore
 from breezy_trace.config import data_dir, database_path
@@ -144,19 +145,9 @@ Footer .footer-key--description, FooterKey .footer-key--description { color: $tr
 """
 
 # (view id, tab label, short tab label for narrow terminals, panel title)
-TABS: tuple[tuple[str, str, str, str], ...] = (
-    ("home", "‹ Lobby", "‹ Lobby", "LOBBY"),
-    ("overview", "Resume", "Resume", "RESUME"),
-    ("metrics", "Metrics", "Stats", "METRICS"),
-    ("journal", "Journal", "Note", "JOURNAL"),
-    ("git", "Git", "Git", "GIT"),
-    ("activity", "Activity", "Act", "ACTIVITY"),
-    ("code", "Code", "Code", "CODE"),
-    ("settings", "Settings", "Set", "SETTINGS"),
-)
+TABS = ui_copy.TABS
 VIEW_TITLES = {view: title for view, _label, _short, title in TABS}
-VIEW_TITLES["search"] = "SEARCH"
-VIEW_TITLES["standup"] = "STANDUP"
+VIEW_TITLES.update(ui_copy.EXTRA_VIEW_TITLES)
 LOBBY_VIEWS = ("home", "search", "standup")
 ASYNC_VIEWS = frozenset({"overview", "git", "activity", "code"})
 PROJECT_VIEWS = frozenset({"overview", "metrics", "journal", "git", "activity", "code", "settings"})
@@ -180,21 +171,7 @@ CONTEXT_KEYS: dict[str, frozenset[str]] = {
 
 # Keys that only make sense inside a project. Outside one they explain themselves
 # instead of silently doing nothing.
-PROJECT_KEY_HINTS: dict[str, str] = {
-    "n": "add a note",
-    "t": "add a task",
-    "d": "record a decision",
-    "x": "complete a task",
-    "e": "export a handoff",
-    "w": "open the project on the web",
-    "i": "index its code",
-    "a": "scan its activity",
-    "s": "sync agent sessions",
-    "m": "import its TODOs",
-    "N": "write a note in your editor",
-    "v": "open it in your editor, file manager or terminal",
-    "R": "run its tests or build",
-}
+PROJECT_KEY_HINTS = ui_copy.PROJECT_KEY_HINTS
 LOBBY_ONLY_ACTIONS = frozenset({"open_project", "remove_project", "new_project", "clone_project"})
 
 
@@ -209,47 +186,10 @@ class PaletteAction:
 
 
 # Commands offered in the lobby. Project names are added at runtime.
-LOBBY_PALETTE_ACTIONS: tuple[PaletteAction, ...] = (
-    PaletteAction("Help", "Show every key and manual feature.", "show_help"),
-    PaletteAction("Add a repository", "Add an existing Git repository.", "open_project"),
-    PaletteAction("New project", "Create a folder with an empty Git repository.", "new_project"),
-    PaletteAction("Clone from URL", "Clone a Git repository and add it.", "clone_project"),
-    PaletteAction(
-        "Remove project",
-        "Forget the highlighted project; files are untouched.",
-        "remove_project",
-    ),
-    PaletteAction("Switch theme", "Switch between blue and midnight blue.", "cycle_theme"),
-    PaletteAction("Quit", "Close Breezy Trace.", "quit"),
-)
+LOBBY_PALETTE_ACTIONS = tuple(PaletteAction(*entry) for entry in ui_copy.LOBBY_PALETTE)
 
 # Commands offered inside a project.
-PROJECT_PALETTE_ACTIONS: tuple[PaletteAction, ...] = (
-    PaletteAction("New note", "Add a note to this project's journal.", "new_note"),
-    PaletteAction("New task", "Add a task to this project.", "new_task"),
-    PaletteAction("Record a decision", "Record what was decided and why.", "new_decision"),
-    PaletteAction("Complete a task", "Mark one of this project's tasks done.", "complete_task"),
-    PaletteAction("Export a handoff", "Write a Markdown handoff.", "export_handoff"),
-    PaletteAction("Run tests or build", "Run one of the project's own commands.", "run_command"),
-    PaletteAction("Search everything", "Search notes, tasks and decisions.", "search"),
-    PaletteAction("Standup", "Commits, finished tasks and what is next.", "standup_any"),
-    PaletteAction("Index code", "Index symbols and imports.", "index_code_any"),
-    PaletteAction("Scan activity", "Take a read-only file activity snapshot.", "scan_activity_any"),
-    PaletteAction("Sync agent sessions", "Discover local session metadata.", "sync_sessions_any"),
-    PaletteAction("Back up data", "Create a portable database backup.", "backup_data_any"),
-    PaletteAction("Import TODOs", "Turn TODO and FIXME comments into tasks.", "import_todos_any"),
-    PaletteAction("Refresh", "Reload the current view.", "refresh_view"),
-    PaletteAction("Go to Resume", "Open the project's Resume page.", "goto", ("overview",)),
-    PaletteAction("Go to Metrics", "Open the project's Metrics page.", "goto", ("metrics",)),
-    PaletteAction("Go to Journal", "Open the project's Journal page.", "goto", ("journal",)),
-    PaletteAction("Go to Git", "Open the project's Git page.", "goto", ("git",)),
-    PaletteAction("Go to Activity", "Open the project's Activity page.", "goto", ("activity",)),
-    PaletteAction("Go to Code", "Open the project's Code page.", "goto", ("code",)),
-    PaletteAction("Go to Settings", "Open the project's Settings page.", "goto", ("settings",)),
-    PaletteAction("Go to lobby", "Return to the project lobby.", "goto", ("home",)),
-    PaletteAction("Switch theme", "Switch between blue and midnight blue.", "cycle_theme"),
-    PaletteAction("Quit", "Close Breezy Trace.", "quit"),
-)
+PROJECT_PALETTE_ACTIONS = tuple(PaletteAction(*entry) for entry in ui_copy.PROJECT_PALETTE)
 
 NARROW_WIDTH = 80
 WIDE_WIDTH = 100
@@ -372,17 +312,19 @@ class ProjectPicker(ModalScreen[Path | None]):
     def compose(self) -> ComposeResult:
         start = self.initial_path or Path.home()
         with Vertical(id="picker-dialog"):
-            yield Static("OPEN A PROJECT FOLDER", id="picker-title")
+            yield Static(ui_copy.OPEN_PROJECT_TITLE, id="picker-title")
             yield Static(
-                "Tip: drag a folder from Explorer into the box below, or paste its path.",
+                ui_copy.OPEN_PROJECT_HINT,
                 id="picker-hint",
             )
-            yield Input(value=str(start), placeholder="Enter any folder path", id="folder-path")
+            yield Input(
+                value=str(start), placeholder=ui_copy.OPEN_PROJECT_PLACEHOLDER, id="folder-path"
+            )
             yield DirectoryTree(str(start), id="directory-tree")
             with Horizontal(id="picker-actions"):
-                yield Button("Open path", id="open-path", variant="primary")
-                yield Button("Use selected folder", id="open-selected")
-                yield Button("Cancel", id="cancel-picker")
+                yield Button(ui_copy.OPEN_PATH, id="open-path", variant="primary")
+                yield Button(ui_copy.USE_SELECTED_FOLDER, id="open-selected")
+                yield Button(ui_copy.CANCEL, id="cancel-picker")
 
     def action_cancel(self) -> None:
         self.dismiss(None)
@@ -405,8 +347,8 @@ class ProjectPicker(ModalScreen[Path | None]):
 class TraceApp(App[None]):
     """Lobby of all projects, plus a full-width page for the project you open."""
 
-    TITLE = "Breezy Trace"
-    SUB_TITLE = "by Breezy Labs"
+    TITLE = ui_copy.APP_TITLE
+    SUB_TITLE = ui_copy.APP_SUBTITLE
     CSS = THEME_CSS
     BINDINGS: ClassVar[list[Binding]] = [
         Binding("q", "quit", "Quit"),
@@ -512,9 +454,9 @@ class TraceApp(App[None]):
             with VerticalScroll(id="content-panel"):
                 yield Static(id="content", markup=False)
                 with Horizontal(id="welcome-actions"):
-                    yield Button("Add this folder", id="welcome-add", variant="primary")
-                    yield Button("New project", id="welcome-new")
-                    yield Button("Clone from URL", id="welcome-clone")
+                    yield Button(ui_copy.WELCOME_ADD, id="welcome-add", variant="primary")
+                    yield Button(ui_copy.WELCOME_NEW, id="welcome-new")
+                    yield Button(ui_copy.WELCOME_CLONE, id="welcome-clone")
                 with Horizontal(id="welcome-hint"):
                     yield Static(
                         "Tip: Windows Terminal renders these buttons better. Use the 'Got it' "
@@ -522,7 +464,7 @@ class TraceApp(App[None]):
                         id="terminal-hint-text",
                         markup=False,
                     )
-                    yield Button("Got it", id="welcome-dismiss-hint")
+                    yield Button(ui_copy.WELCOME_GOT_IT, id="welcome-dismiss-hint")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -782,22 +724,20 @@ class TraceApp(App[None]):
             ):
                 self._offer_git_init(selected_path)
                 return
-            self.notify(str(error), title="Could not open project", severity="error")
+            self.notify(str(error), title=ui_copy.COULD_NOT_OPEN_PROJECT, severity="error")
             return
         self._activate_project(project)
 
     def _offer_git_init(self, folder: Path) -> None:
         self.push_screen(
             ConfirmScreen(
-                "NOT A GIT REPOSITORY",
+                ui_copy.NOT_GIT_TITLE,
                 [
                     str(folder),
                     "",
-                    "Breezy Trace works with Git repositories.",
-                    "Create an empty Git repository in this folder and add it?",
-                    "Your existing files are not changed.",
+                    *ui_copy.NOT_GIT_LINES,
                 ],
-                "Create repository",
+                ui_copy.CREATE_REPOSITORY,
             ),
             lambda confirmed: self._init_folder(folder, bool(confirmed)),
         )
@@ -808,10 +748,10 @@ class TraceApp(App[None]):
         try:
             project = actions.adopt_folder(self.registry, folder)
         except (ProjectError, OSError) as error:
-            self.notify(str(error), title="Could not add the folder", severity="error")
+            self.notify(str(error), title=ui_copy.COULD_NOT_ADD_FOLDER, severity="error")
             return
         self._adopt_project(project)
-        self.notify(f'Added "{project.name}" to Breezy Trace.')
+        self.notify(ui_copy.ADDED_PROJECT.format(name=project.name))
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         if event.row_key is not None and event.row_key.value is not None:
@@ -870,9 +810,9 @@ class TraceApp(App[None]):
         self._exit_note_asked = True
         self.push_screen(
             FormScreen(
-                "LEAVE A NOTE FOR NEXT TIME?",
-                [("text", "Note (optional; Enter skips)", "")],
-                hint="Saved as 'Next time'. Empty Enter continues without saving.",
+                ui_copy.EXIT_NOTE_TITLE,
+                [("text", ui_copy.EXIT_NOTE_FIELD, "")],
+                hint=ui_copy.EXIT_NOTE_HINT,
                 required=(),
             ),
             lambda values: self._handle_exit_note(values, project, on_done),
@@ -893,7 +833,7 @@ class TraceApp(App[None]):
             try:
                 JournalStore(self.registry.db_path).add_note(project, "Next time", text)
             except (ValueError, RuntimeError):
-                self.notify("Note was not saved.", severity="warning")
+                self.notify(ui_copy.NOTE_NOT_SAVED, severity="warning")
         on_done()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -925,7 +865,7 @@ class TraceApp(App[None]):
             (item for item in self.registry.list_projects() if item.id == project_id), None
         )
         if project is None:
-            self.notify("That project is no longer registered.", severity="warning")
+            self.notify(ui_copy.PROJECT_GONE, severity="warning")
             return
         self._activate_project(project)
 
@@ -972,7 +912,7 @@ class TraceApp(App[None]):
             return
         if view != "home" and self.active_project is None:
             self.notify(
-                "Select a project in the lobby and press Enter.",
+                ui_copy.NO_PROJECT,
                 title="No project open",
             )
             return
@@ -1013,7 +953,7 @@ class TraceApp(App[None]):
         elif self.current_view == "metrics" and self.active_project is not None:
             self._metrics.pop(self.active_project.id, None)
         self._render_view(self.current_view)
-        self.notify("Refreshed.")
+        self.notify(ui_copy.REFRESHED)
 
     # --------------------------------------------------------- manual features
 
@@ -1037,12 +977,9 @@ class TraceApp(App[None]):
             return
         self.push_screen(
             FormScreen(
-                "NEW NOTE",
-                [
-                    ("title", "Title", "What happened, or what comes next?"),
-                    ("body", "Details (optional)", ""),
-                ],
-                hint="Saved to this project's journal. Nothing is inferred.",
+                ui_copy.NEW_NOTE_TITLE,
+                list(ui_copy.NEW_NOTE_FIELDS),
+                hint=ui_copy.NEW_NOTE_HINT,
             ),
             lambda values: self._save_note(project, values),
         )
@@ -1051,7 +988,7 @@ class TraceApp(App[None]):
         if values:
             self._note_added_this_session = True
             self._journal_call(
-                "Note saved.",
+                ui_copy.NOTE_SAVED,
                 lambda store: store.add_note(project, values["title"], values.get("body", "")),
             )
 
@@ -1061,8 +998,8 @@ class TraceApp(App[None]):
             return
         self.push_screen(
             FormScreen(
-                "NEW TASK",
-                [("title", "Task", "What needs doing?"), ("details", "Details (optional)", "")],
+                ui_copy.NEW_TASK_TITLE,
+                list(ui_copy.NEW_TASK_FIELDS),
             ),
             lambda values: self._save_task(project, values),
         )
@@ -1070,7 +1007,7 @@ class TraceApp(App[None]):
     def _save_task(self, project: Project, values: dict[str, str] | None) -> None:
         if values:
             self._journal_call(
-                "Task added.",
+                ui_copy.TASK_ADDED,
                 lambda store: store.add_task(project, values["title"], values.get("details", "")),
             )
 
@@ -1080,13 +1017,9 @@ class TraceApp(App[None]):
             return
         self.push_screen(
             FormScreen(
-                "RECORD A DECISION",
-                [
-                    ("title", "Topic", "What was decided about?"),
-                    ("decision", "Decision", "What did you decide?"),
-                    ("context", "Why (optional)", ""),
-                ],
-                hint="Decisions are shown on Resume so you remember the reasoning later.",
+                ui_copy.NEW_DECISION_TITLE,
+                list(ui_copy.NEW_DECISION_FIELDS),
+                hint=ui_copy.NEW_DECISION_HINT,
                 required=("title", "decision"),
             ),
             lambda values: self._save_decision(project, values),
@@ -1096,7 +1029,7 @@ class TraceApp(App[None]):
         if not values:
             return
         self._journal_call(
-            "Decision recorded.",
+            ui_copy.DECISION_RECORDED,
             lambda store: store.add_decision(
                 project, values["title"], values["decision"], values.get("context", "")
             ),
@@ -1108,11 +1041,12 @@ class TraceApp(App[None]):
             return
         open_tasks = JournalStore(self.registry.db_path).list_tasks(project, "open")
         if not open_tasks:
-            self.notify("This project has no open tasks.")
+            self.notify(ui_copy.NO_OPEN_TASKS)
             return
         self.push_screen(
             ChoiceScreen(
-                "COMPLETE A TASK", [(row["id"], _clean(row["title"])) for row in open_tasks]
+                ui_copy.COMPLETE_TASK_TITLE,
+                [(row["id"], _clean(row["title"])) for row in open_tasks],
             ),
             lambda task_id: self._complete_task(project, task_id),
         )
@@ -1120,11 +1054,11 @@ class TraceApp(App[None]):
     def _complete_task(self, project: Project, task_id: str | None) -> None:
         if task_id:
             self._journal_call(
-                "Task completed.", lambda store: store.complete_task(project, task_id)
+                ui_copy.TASK_COMPLETED, lambda store: store.complete_task(project, task_id)
             )
 
     def _start_job(self, label: str, work) -> None:
-        self.notify(f"{label}…", title="Working")
+        self.notify(ui_copy.JOB_IN_PROGRESS.format(label=label), title=ui_copy.WORKING)
         self.run_worker(
             lambda: self._run_job(label, work),
             thread=True,
@@ -1145,7 +1079,7 @@ class TraceApp(App[None]):
     def _job_done(self, label: str, message: str, failed: bool) -> None:
         self.notify(
             message,
-            title=f"{label} failed" if failed else label,
+            title=ui_copy.JOB_FAILED.format(label=label) if failed else label,
             severity="error" if failed else "information",
             timeout=8,
         )
@@ -1212,14 +1146,14 @@ class TraceApp(App[None]):
             with self.suspend():
                 text = edit_text(NOTE_TEMPLATE)
         except Exception as error:  # noqa: BLE001
-            self.notify(str(error), title="Could not open an editor", severity="error")
+            self.notify(str(error), title=ui_copy.COULD_NOT_OPEN_EDITOR, severity="error")
             return
         title, body = parse_note_text(text)
         if not title:
-            self.notify("Nothing written; note cancelled.")
+            self.notify(ui_copy.NOTE_CANCELLED)
             return
         self._note_added_this_session = True
-        self._journal_call("Note saved.", lambda store: store.add_note(project, title, body))
+        self._journal_call(ui_copy.NOTE_SAVED, lambda store: store.add_note(project, title, body))
 
     def action_import_todos_any(self) -> None:
         self.action_import_todos()
