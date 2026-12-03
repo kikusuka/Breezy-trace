@@ -10,8 +10,8 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, OptionList, Static
 from textual.widgets.option_list import Option
 
+from breezy_trace import copy as ui_copy
 from breezy_trace.theme import PALETTE, current_theme, theme_label
-from breezy_trace.visuals import CHECK
 
 DIALOG_CSS = """
 #form-dialog, #choice-dialog {
@@ -59,8 +59,8 @@ class FormScreen(ModalScreen["dict[str, str] | None"]):
             if self._hint:
                 yield Static(self._hint, id="form-hint", markup=False)
             with Horizontal(id="form-actions"):
-                yield Button("Save", id="form-save", variant="primary")
-                yield Button("Cancel", id="form-cancel")
+                yield Button(ui_copy.SAVE, id="form-save", variant="primary")
+                yield Button(ui_copy.CANCEL, id="form-cancel")
 
     def on_mount(self) -> None:
         self.query(Input).first().focus()
@@ -89,7 +89,7 @@ class FormScreen(ModalScreen["dict[str, str] | None"]):
         }
         for key, label, _placeholder in self._fields:
             if key in self._required and not values[key]:
-                self.app.notify(f"{label} is required.", severity="warning")
+                self.app.notify(ui_copy.REQUIRED_FIELD.format(label=label), severity="warning")
                 self.query_one(f"#field-{key}", Input).focus()
                 return
         self.dismiss(values)
@@ -123,7 +123,7 @@ class ConfirmScreen(ModalScreen[bool]):
             yield Static(Text("\n".join(self._lines)), id="confirm-body")
             with Horizontal(id="confirm-actions"):
                 yield Button(self._confirm_label, id="confirm-yes", variant="error")
-                yield Button("Cancel", id="confirm-no", variant="primary")
+                yield Button(ui_copy.CANCEL, id="confirm-no", variant="primary")
 
     def on_mount(self) -> None:
         self.query_one("#confirm-no", Button).focus()
@@ -153,7 +153,7 @@ class ChoiceScreen(ModalScreen["str | None"]):
                 *[Option(Text(label), id=option_id) for option_id, label in self._options],
                 id="choice-list",
             )
-            yield Static("Enter to choose · Esc to cancel", id="form-hint", markup=False)
+            yield Static(ui_copy.CHOOSE_OR_CANCEL, id="form-hint", markup=False)
 
     def on_mount(self) -> None:
         self.query_one("#choice-list", OptionList).focus()
@@ -165,149 +165,12 @@ class ChoiceScreen(ModalScreen["str | None"]):
         self.dismiss(event.option.id)
 
 
-HELP_KEYS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
-    (
-        "Navigate",
-        (
-            ("Enter", "Open the selected project (lobby)"),
-            ("↑ ↓", "Move through projects; scroll a page"),
-            ("Esc", "Back to the lobby; close any dialog"),
-            ("1 … 7", "Resume · Metrics · Journal · Git · Activity · Code · Settings"),
-            (
-                "o",
-                "Add a repository that already exists on this machine (lobby)  ·  CLI: breezy-trace register PATH",
-            ),
-            (
-                "n (lobby)",
-                "New project: makes a folder with an empty Git repository and adds it  ·  CLI: breezy-trace new NAME",
-            ),
-            (
-                "c (lobby)",
-                "Clone from a GitHub / GitLab / any Git URL and add it  ·  CLI: breezy-trace clone URL",
-            ),
-            (
-                "Delete",
-                "Remove the highlighted project from Trace; asks first and never touches your files  ·  CLI: breezy-trace unregister NAME",
-            ),
-            ("w", "Open the project's GitHub / GitLab page in your browser (inside a project)"),
-            (
-                "v",
-                "Open the project in your editor (VS Code, Cursor, ...), File Explorer or a terminal (inside a project)",
-            ),
-            (
-                "R",
-                "Run one of the project's own commands: pytest, npm scripts, cargo, go, gradle, make, dotnet (inside a project)",
-            ),
-            (
-                "u",
-                "Standup across all projects: commits, finished tasks, what is next; press again for 3 and 7 days  ·  CLI: breezy-trace standup [--days N]",
-            ),
-            (
-                "/",
-                "Search notes, tasks and decisions in every project  ·  CLI: breezy-trace search QUERY",
-            ),
-            ("r", "Refresh the current view"),
-            ("T / F2", "Switch theme: blue / midnight blue (remembered)"),
-            ("? / F1", "This help, from anywhere"),
-            ("q", "Quit"),
-        ),
-    ),
-    (
-        "Do things (inside a project; every key works on every tab)",
-        (
-            ("n", 'New note  ·  CLI: breezy-trace note "Title" --body "..."'),
-            (
-                "N",
-                "Write a note in your own editor ($VISUAL / $EDITOR)  ·  CLI: breezy-trace note  (no title)",
-            ),
-            ("t", 'New task  ·  CLI: breezy-trace task "Title"'),
-            ("d", 'Record a decision  ·  CLI: breezy-trace decision "Title" "Decision"'),
-            ("x", "Complete a task  ·  CLI: breezy-trace done TASK_ID"),
-            ("i", "Index code symbols and imports  ·  CLI: breezy-trace code index"),
-            ("a", "Scan the working tree for file activity  ·  CLI: breezy-trace activity scan"),
-            (
-                "s",
-                "Sync Claude Code / OpenCode session metadata  ·  CLI: breezy-trace sessions --sync",
-            ),
-            (
-                "m",
-                "Turn TODO/FIXME comments into tasks, never duplicating  ·  CLI: breezy-trace todos [--import]",
-            ),
-            (
-                "e",
-                "Export a Markdown handoff for any agent or teammate  ·  CLI: breezy-trace handoff [--out FILE]",
-            ),
-            ("b", "Back up the local database (any screen)  ·  CLI: breezy-trace backup"),
-        ),
-    ),
-    (
-        "Also from the shell",
-        (
-            ("status", "breezy-trace status · inspect · branches · resume"),
-            (
-                "code",
-                "breezy-trace code search QUERY · imports [QUERY] · calls [QUERY] · languages",
-            ),
-            (
-                "open",
-                "breezy-trace open [PATH]  adds a folder if needed (offers git init for plain folders) and opens it",
-            ),
-            (
-                "explorer",
-                "breezy-trace integrate install|uninstall|status  adds a right-click 'Open with Breezy Trace' to Windows Explorer",
-            ),
-            (
-                "prompt",
-                "breezy-trace prompt --init powershell|bash|zsh|starship  prints setup for a prompt that shows the project state",
-            ),
-            ("journal", "breezy-trace journal · tasks [--all] · activity log · sessions"),
-            ("projects", "breezy-trace register PATH · unregister · projects · restore FILE --yes"),
-        ),
-    ),
-    (
-        "Reading the screen",
-        (
-            (
-                "●",
-                "Project state: green clean · amber uncommitted · blue unpushed · coral behind · grey unknown",
-            ),
-            (
-                f"± ↑ ↓ {CHECK}",
-                f"± changed files · ↑ commits not pushed · ↓ commits behind upstream · {CHECK} clean",
-            ),
-            ("30 DAYS", "Commits per 3-day block; taller (or darker) is busier (sparkline)"),
-            (
-                "■ grid",
-                "Commits per week for 12 weeks; darker blue is busier, scaled across all projects",
-            ),
-            (
-                "Since you…",
-                "Resume: commits, authors and line changes since you last opened the project",
-            ),
-            ("Branch graph", "Git tab: commit lanes with branch, remote and tag labels"),
-            (
-                "Dependency map",
-                "Code tab (after indexing): which Python modules import which, hubs and cycles",
-            ),
-            ("TODO / FIXME", "Metrics tab: comment markers found by git grep in tracked files"),
-            ("Streak", "Consecutive days with a commit; a quiet today does not break it yet"),
-            ("Churn", "Lines added and removed over 30 days, summed from Git history"),
-            ("Hot files", "Files changed in the most commits over 30 days"),
-            ("Rhythm", "When commits happen, by weekday and hour, in the author's local time"),
-        ),
-    ),
-)
-
-
 def build_help_text() -> Text:
     out = Text()
-    out.append("Breezy Trace", style=f"bold {PALETTE['primary']}")
-    out.append("  ·  project memory for the terminal\n", style=PALETTE["muted"])
-    out.append(
-        "Local-first: your data stays on this machine. Git is only ever read, never changed.\n",
-        style=PALETTE["muted"],
-    )
-    for title, rows in HELP_KEYS:
+    out.append(ui_copy.APP_TITLE, style=f"bold {PALETTE['primary']}")
+    out.append(f"  ·  {ui_copy.APP_TAGLINE}\n", style=PALETTE["muted"])
+    out.append(f"{ui_copy.PRIVACY_PROMISE}\n", style=PALETTE["muted"])
+    for title, rows in ui_copy.HELP_KEYS:
         out.append(f"\n{title.upper()}\n", style=f"bold {PALETTE['primary']}")
         width = max(len(key) for key, _ in rows) + 2
         for key, meaning in rows:
@@ -341,7 +204,7 @@ class HelpScreen(ModalScreen[None]):
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="help-dialog"):
             yield Static(build_help_text(), id="help-body")
-        yield Static("Esc, ? or F1 to close · ↑ ↓ to scroll", id="help-foot", markup=False)
+        yield Static(ui_copy.HELP_FOOTER, id="help-foot", markup=False)
 
     def on_mount(self) -> None:
         self.query_one("#help-dialog").border_title = "HELP"
