@@ -75,9 +75,15 @@ class ProjectRegistry:
         return Path(result.stdout.strip()).resolve()
 
     def register(self, path: Path, name: str | None = None) -> Project:
-        root = self.resolve_git_root(path)
+        candidate = path.expanduser().resolve()
+        root = self.resolve_git_root(candidate)
         reason = project_root_reason(root)
         if reason is not None:
+            # A broad accidental repository (for example, a home directory) must
+            # never be registered. Its ordinary child folders can still become
+            # their own Git repositories, so let callers offer that safe action.
+            if project_root_reason(candidate) is None:
+                raise ProjectError(f"Not inside a Git repository: {candidate}")
             raise ProjectError(
                 f"This is {reason}, not a project. Register the project folder inside it instead."
             )

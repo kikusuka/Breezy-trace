@@ -22,6 +22,12 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+### Fixed
+- Opening a plain folder inside an accidental Git repository rooted at a home folder now offers to initialise that folder as its own repository, while the home-folder safety wall remains in place.
+
+### Documentation
+- Added the M0 operating agreement, roadmap, design and UX guidance, accessibility/testing strategy, baseline SVG captures, and current-screen audit.
+
 ## [0.2.0] - 2026-11-18
 
 ### Added

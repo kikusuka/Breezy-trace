@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from breezy_trace import actions, integrate, launchers, runners
 from breezy_trace.git import changed_files, parse_porcelain_z
 from breezy_trace.registry import ProjectError, ProjectRegistry
@@ -259,6 +261,27 @@ def test_open_from_explorer_reuses_registers_or_asks_before_initialising(tmp_pat
         pass
     else:
         raise AssertionError("expected ProjectError")
+
+
+def test_open_plain_folder_inside_forbidden_ancestor_repo_offers_initialisation(
+    tmp_path: Path, monkeypatch
+) -> None:
+    ancestor = tmp_path / "accidental-home-repository"
+    ancestor.mkdir()
+    subprocess.run(["git", "init", "-q", str(ancestor)], check=True, capture_output=True, text=True)
+    home = ancestor / "home"
+    home.mkdir()
+    plain = ancestor / "plain-folder"
+    plain.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    registry = ProjectRegistry(tmp_path / "trace.sqlite3")
+
+    with pytest.raises(ProjectError, match="Cancelled; nothing was changed"):
+        actions.resolve_open_target(registry, plain, lambda _message: False)
+
+    adopted = actions.resolve_open_target(registry, plain, lambda _message: True)
+    assert adopted.name == "plain-folder"
+    assert (plain / ".git").is_dir()
 
 
 def test_cli_integrate_is_windows_only_and_open_rejects_missing_folders(tmp_path: Path) -> None:
