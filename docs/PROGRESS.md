@@ -5,6 +5,7 @@
 - [x] M0 — Baseline audit and scaffolding (ready for maintainer review on `m00-baseline-and-scaffolding`).
 - [x] M1 — Copy centralisation and tone (ready for maintainer review on `m01-copy-centralisation-and-tone`).
 - [x] M2 — Time (ready for maintainer review on `m02-time`).
+- [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 
 ## M0 notes
 
@@ -21,3 +22,7 @@ M1 adds `breezy_trace.copy` as the central catalogue for shared navigation, pale
 ## M2 notes
 
 M2 adds `breezy_trace.core.time` (the first module in the future `core` package): UTC ISO-8601 storage helpers plus `format_when`/`format_detail`/`format_date` local display per ADR-003 (`docs/adr/003-time-handling.md`). Schema v5 adds the `visits` table; a visit opens while a project page is on screen and closes on lobby return, project switch, or quit, with stale open visits repaired on the next begin. All user-facing dates in the TUI and CLI now render through the formatter. `tzdata` was added to the dev extras (Windows only) so IANA timezone tests run on Windows. Fresh verification in a new venv completed with `301 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M3 notes
+
+M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.

@@ -136,10 +136,12 @@ def export_handoff(db_path: Path, project: Project, target_dir: Path) -> Path:
     return target.resolve()
 
 
-def import_todos(db_path: Path, project: Project, limit: int = 50) -> str:
+def import_todos(
+    db_path: Path, project: Project, limit: int = 50, source: str = "human:cli"
+) -> str:
     """Turn TODO/FIXME comments into tasks. Re-running never duplicates a task, and no
     more than ``limit`` are created at once so a noisy codebase cannot flood the list."""
-    store = JournalStore(db_path)
+    store = JournalStore(db_path, source=source)
     existing = {row["title"] for row in store.list_tasks(project)}
     added = skipped = deferred = 0
     for name, line, text in find_todos(Path(project.path)):

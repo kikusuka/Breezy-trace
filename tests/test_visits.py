@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from breezy_trace import visits
-from breezy_trace.database import connect
+from breezy_trace.database import SCHEMA_VERSION, connect
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
@@ -97,9 +97,14 @@ def test_visit_timestamps_are_utc_iso(tmp_path: Path) -> None:
     assert row["opened_at_utc"] == "2026-12-01T09:00:00+00:00"
 
 
-def test_connect_schema_version_is_five(tmp_path: Path) -> None:
+def test_connect_schema_version_is_current(tmp_path: Path) -> None:
     db = tmp_path / "fresh.sqlite3"
     with connect(db) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         columns = {row[1] for row in connection.execute("PRAGMA table_info(visits)")}
         assert columns == {"id", "project_id", "opened_at_utc", "closed_at_utc"}
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        assert "events" in tables

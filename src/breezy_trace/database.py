@@ -3,7 +3,9 @@
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 5
+from breezy_trace.core.time import utc_now
+
+SCHEMA_VERSION = 6
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -121,6 +123,8 @@ def connect(path: Path) -> sqlite3.Connection:
                 f"Database schema version {version} is newer than this Breezy Trace build "
                 f"supports ({SCHEMA_VERSION})."
             )
+        if 1 <= version < SCHEMA_VERSION:
+            _backup_before_migration(path, version)
         if version < 1:
             with connection:
                 connection.executescript(_SCHEMA)
@@ -202,7 +206,101 @@ def connect(path: Path) -> sqlite3.Connection:
                     """
                 )
                 connection.execute("PRAGMA user_version = 5")
+            version = 5
+        if version < 6:
+            with connection:
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS events (
+                        id TEXT PRIMARY KEY,
+                        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                        ts_utc TEXT NOT NULL,
+                        kind TEXT NOT NULL,
+                        source TEXT NOT NULL,
+                        ref TEXT,
+                        title TEXT NOT NULL,
+                        body TEXT NOT NULL DEFAULT '',
+                        meta_json TEXT NOT NULL DEFAULT '{}',
+                        deleted_at TEXT
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_events_project_ts
+                        ON events(project_id, ts_utc DESC);
+                    CREATE INDEX IF NOT EXISTS idx_events_project_kind
+                        ON events(project_id, kind);
+                    """
+                )
+                # Backfill the timeline from the editable tables (ADR-002).
+                # The original writer is unknowable, so backfilled rows are
+                # marked source='system' with meta_json.backfilled=true.
+                connection.executescript(
+                    """
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-' || entry_type || '-' || id,
+                           project_id, created_at, entry_type, 'system', id,
+                           title, body, '{"backfilled":true}'
+                    FROM journal_entries;
+
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-task-' || id || '-created',
+                           project_id, created_at, 'task', 'system', id,
+                           title, details,
+                           json_object('backfilled', true, 'status', status)
+                    FROM project_tasks;
+
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-task-' || id || '-completed',
+                           project_id, completed_at, 'task', 'system', id,
+                           title, details,
+                           '{"backfilled":true,"completed":true}'
+                    FROM project_tasks
+                    WHERE status = 'done' AND completed_at IS NOT NULL;
+
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-decision-' || id,
+                           project_id, created_at, 'decision', 'system', id,
+                           title, decision,
+                           json_object('backfilled', true, 'context', context)
+                    FROM project_decisions;
+
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-visit-' || id || '-open',
+                           project_id, opened_at_utc, 'visit', 'system', id,
+                           'Opened project', '', '{"backfilled":true}'
+                    FROM visits;
+
+                    INSERT INTO events
+                        (id, project_id, ts_utc, kind, source, ref, title, body, meta_json)
+                    SELECT 'backfill-visit-' || id || '-close',
+                           project_id, closed_at_utc, 'visit', 'system', id,
+                           'Closed visit', '', '{"backfilled":true}'
+                    FROM visits
+                    WHERE closed_at_utc IS NOT NULL;
+                    """
+                )
+                connection.execute("PRAGMA user_version = 6")
+            version = 6
         return connection
     except BaseException:
         connection.close()
         raise
+
+
+def _backup_before_migration(path: Path, version: int) -> None:
+    """Snapshot the database before the first pending schema migration (ADR-002).
+
+    The backup uses the same validated SQLite backup path as manual backups
+    and lands beside the database as
+    ``<name>.backup-v<old>-to-v<new>-<UTC stamp><suffix>``.
+    """
+    from breezy_trace.backup import backup_database
+
+    stamp = utc_now().strftime("%Y%m%dT%H%M%SZ")
+    target = path.with_name(
+        f"{path.stem}.backup-v{version}-to-v{SCHEMA_VERSION}-{stamp}{path.suffix}"
+    )
+    backup_database(path, target)

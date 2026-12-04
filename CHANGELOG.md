@@ -25,6 +25,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ### Added
 - `visits` table (schema v5) recording when each project page was opened and closed, for future welcome-back flows (ADR-003).
 - `breezy_trace.core.time`: the single UTC-storage and local-display time module, with `format_when` for relative-plus-absolute timestamps.
+- `events` table (schema v6): an append-only project timeline with provenance (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`). Notes, tasks, decisions and visits now append events in the same transaction as the row they describe; existing data is backfilled and honestly marked `system`/`backfilled`. The first pending migration now takes an automatic pre-migration backup beside the database (ADR-002).
 
 ### Changed
 - Centralised shared terminal UI copy for navigation, command palette, Help, dialogs, first-run actions, intro, and journal action feedback. The wording is now maintained in one catalogue and follows the project’s calm, direct voice.
