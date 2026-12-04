@@ -9,9 +9,9 @@ import re
 import subprocess
 import uuid
 from contextlib import closing
-from datetime import UTC, datetime
 from pathlib import Path
 
+from breezy_trace.core.time import iso_utc, utc_now
 from breezy_trace.database import connect
 from breezy_trace.models import Project
 
@@ -93,7 +93,7 @@ class FileActivityStore:
             raise RuntimeError(message or "Git status could not be read for this project.")
 
         snapshot = _parse_porcelain(result.stdout)
-        observed_at = datetime.now(UTC).isoformat()
+        observed_at = iso_utc(utc_now())
         events_created = 0
         with closing(connect(self.db_path)) as connection, connection:
             exists = connection.execute(

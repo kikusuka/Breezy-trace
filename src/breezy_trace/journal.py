@@ -3,16 +3,16 @@
 import sqlite3
 import uuid
 from contextlib import closing
-from datetime import UTC, datetime
 from pathlib import Path
 
 from breezy_trace.config import database_path
+from breezy_trace.core.time import iso_utc, utc_now
 from breezy_trace.database import connect
 from breezy_trace.models import Project
 
 
 def _now() -> str:
-    return datetime.now(UTC).isoformat()
+    return iso_utc(utc_now())
 
 
 class JournalStore:

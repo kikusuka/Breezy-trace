@@ -1,10 +1,11 @@
 import asyncio
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 from textual.widgets import Input
 
-from breezy_trace import theme
+from breezy_trace import theme, visits
 from breezy_trace.app import ProjectPicker, TraceApp
 from breezy_trace.intro import IntroScreen
 from breezy_trace.journal import JournalStore
@@ -90,6 +91,33 @@ def test_opening_a_project_swaps_the_window_to_the_project_page(
             assert app.current_view == "home"
             assert app.query_one("#project-list").display is True
             assert app.query_one("#tabs").display is False
+
+    asyncio.run(exercise())
+
+
+def test_project_page_records_a_visit_that_closes_in_the_lobby(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "visit-project")
+    db = tmp_path / "trace.sqlite3"
+    opened = datetime(2026, 12, 4, 12, 0, tzinfo=UTC)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, now=lambda: opened).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            project = app.active_project
+            assert project is not None
+            rows = visits.list_visits(project_id=project.id, db_path=db)
+            assert len(rows) == 1
+            assert rows[0]["opened_at_utc"] == "2026-12-04T12:00:00+00:00"
+            assert rows[0]["closed_at_utc"] is None
+
+            await pilot.press("escape")
+            await settle(pilot)
+            rows = visits.list_visits(project_id=project.id, db_path=db)
+            assert len(rows) == 1
+            assert rows[0]["closed_at_utc"] == "2026-12-04T12:00:00+00:00"
 
     asyncio.run(exercise())
 

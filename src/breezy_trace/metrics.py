@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from breezy_trace.core.time import parse_timestamp
 from breezy_trace.git import hot_files, run_git
 from breezy_trace.visuals import bucket_days, rebucket
 
@@ -104,13 +105,7 @@ class SinceDigest:
 
 def parse_since(value: str | None) -> datetime | None:
     """Parse a stored ISO timestamp (naive values are treated as UTC)."""
-    if not value:
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+    return parse_timestamp(value)
 
 
 def describe_elapsed(delta: timedelta) -> str:
