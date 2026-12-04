@@ -1,0 +1,37 @@
+trace  ·  by Breezy Labs   ? help
+Breezy Trace
+╭─ PROJECTS ─────────────────────────────╮╭─ LOBBY ─────────────────────────────────────────────────────────────────╮
+│ PROJECT         STATE    30 DAYS    ││Welcome to Breezy Trace│
+│││Project memory for the terminal: notes, tasks, decisions and Git state,│
+│││kept per project and stored only on this machine.│
+││││
+│││GET STARTED│
+│││o   add a repository that already exists on this machine│
+│││n   create a brand-new project (folder + empty Git repository)│
+│││c   clone a project from GitHub, GitLab or any Git URL│
+│││breezy-trace register .   or register the repository you are standing│
+│││in, from your shell│
+│││?   help: every key and manual feature│
+││││
+││││
+│││▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔│
+│││ Add this folder  New project  Clone from URL │
+│││▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁│
+││││
+│││╭─────────────────────────────────────────────────────────────────────╮│
+││││Tip: Windows Terminal renders these buttons better. Use the▔▔▔▔▔▔▔▔││
+││││'Got it' button to hide this tip.▁▁▁▁▁▁▁▁││
+│││╰─────────────────────────────────────────────────────────────────────╯│
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  o Add repo  n New  c Clone  del Remove  / Search  u Standup  b Backup  r Ref▏ctrl+p Palette

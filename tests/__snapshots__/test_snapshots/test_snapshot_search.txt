@@ -1,0 +1,37 @@
+trace  ·  by Breezy Labs   1 project   ? help
+Breezy Trace
+╭─ PROJECTS ─────────────────────────────╮╭─ SEARCH ────────────────────────────────────────────────────────────────╮
+│ PROJECT         STATE    30 DAYS    ││2 results for "sqlite"│
+│ ●  demo-project    √        ·········· │││
+│││decision  demo-project     Storage  just now│
+│││                           Keep SQLite - zero ops│
+││││
+│││note      demo-project     Chose SQLite  just now│
+│││                           Local-first, no server.│
+││││
+│││Esc returns to the lobby · / searches again│
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+││││
+╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  / Search  esc Lobby  r Refresh  T Theme ▏ctrl+p Palette

@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  √   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ JOURNAL ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│PROJECT JOURNAL│
+│Capture context explicitly with the CLI. Nothing here is inferred.│
+││
+│NOTES (1)│
+│• Chose SQLite  [just now]│
+││
+│OPEN TASKS (1)│
+│○ Wire up the picker│
+││
+│RECENT DECISIONS│
+│• Storage: Keep SQLite│
+││
+│Keys: n new note · N write a note in your editor · t new task · d record decision · x complete a task│
+│CLI: note TITLE · task TITLE · tasks [--all] · done TASK_ID│
+│CLI: decision TITLE DECISION · journal · resume│
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette

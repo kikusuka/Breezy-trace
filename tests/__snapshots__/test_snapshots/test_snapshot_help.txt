@@ -1,0 +1,37 @@
+trace  ·  by Breezy Labs   ? help
+Breezy Trace
+╭─ HELP ─────────────────────────────────────────────────────────────────────────────────────────────────────╮────────╮
+│Breezy Trace  ·  project memory for the terminal││
+│Local-first: your data stays on this machine. Git is only ever read, never changed.│ state,│
+│││
+│NAVIGATE││
+│Enter      Open the selected project (lobby)││
+│↑ ↓        Move through projects; scroll a page││
+│Esc        Back to the lobby; close any dialog││
+│1 … 7      Resume · Metrics · Journal · Git · Activity · Code · Settings││
+│o          Add an existing repository · CLI: breezy-trace register PATH│nding│
+│n (lobby)  Create a new project · CLI: breezy-trace new NAME││
+│c (lobby)  Clone a Git URL · CLI: breezy-trace clone URL││
+│Delete     Remove the highlighted project; asks first and leaves your files alone││
+│w          Open the project's Git host page in your browser││
+│v          Open the project in an editor, File Explorer, or terminal││
+│R          Run one of the project's detected commands││
+│u          Show standup; press again for 3 and 7 days · CLI: breezy-trace standup [--days N]▁││
+│/          Search notes, tasks, and decisions · CLI: breezy-trace search QUERY││
+│r          Refresh the current view│──────╮│
+│T / F2     Switch theme; your choice is remembered│▔▔▔▔▔││
+│? / F1     Show this help from anywhere│▁▁▁▁▁││
+│q          Quit│──────╯│
+│││
+│DO THINGS (INSIDE A PROJECT)││
+│n  Add a note · CLI: breezy-trace note "Title" --body "..."││
+│N  Write a note in your editor · CLI: breezy-trace note││
+│t  Add a task · CLI: breezy-trace task "Title"││
+│d  Record a decision · CLI: breezy-trace decision "Title" "Decision"││
+│x  Complete a task · CLI: breezy-trace done TASK_ID││
+│i  Index code symbols and imports · CLI: breezy-trace code index││
+│a  Scan the working tree for file activity · CLI: breezy-trace activity scan││
+│s  Sync Claude Code / OpenCode session metadata · CLI: breezy-trace sessions --sync││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯│
+Esc, ? or F1 to close · ↑ ↓ to scroll
+ q Quit  ? Help  : Palette  o Add repo  n New  c Clone  del Remove  / Search  u Standup  b Backup  r Ref▏ctrl+p Palette
