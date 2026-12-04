@@ -3,7 +3,7 @@
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -186,6 +186,22 @@ def connect(path: Path) -> sqlite3.Connection:
                     """
                 )
                 connection.execute("PRAGMA user_version = 4")
+            version = 4
+        if version < 5:
+            with connection:
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS visits (
+                        id TEXT PRIMARY KEY,
+                        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                        opened_at_utc TEXT NOT NULL,
+                        closed_at_utc TEXT
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_visits_project_opened
+                        ON visits(project_id, opened_at_utc DESC);
+                    """
+                )
+                connection.execute("PRAGMA user_version = 5")
         return connection
     except BaseException:
         connection.close()
