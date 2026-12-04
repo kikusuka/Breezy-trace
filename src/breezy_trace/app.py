@@ -833,7 +833,9 @@ class TraceApp(App[None]):
         if text:
             self._note_added_this_session = True
             try:
-                JournalStore(self.registry.db_path).add_note(project, "Next time", text)
+                JournalStore(self.registry.db_path, source="human:tui").add_note(
+                    project, "Next time", text
+                )
             except (ValueError, RuntimeError):
                 self.notify(ui_copy.NOTE_NOT_SAVED, severity="warning")
         on_done()
@@ -866,7 +868,7 @@ class TraceApp(App[None]):
             return
         self._close_active_visit()
         try:
-            begin_visit(project.id, self._now(), db_path=self.registry.db_path)
+            begin_visit(project.id, self._now(), db_path=self.registry.db_path, source="human:tui")
         except (OSError, sqlite3.Error):
             self.notify(ui_copy.VISIT_NOT_RECORDED, severity="warning")
         self._active_visit_project = project.id
@@ -878,7 +880,7 @@ class TraceApp(App[None]):
             return
         # An unrecorded end is repaired by the next begin_visit.
         with suppress(Exception):
-            end_visit(project_id, self._now(), db_path=self.registry.db_path)
+            end_visit(project_id, self._now(), db_path=self.registry.db_path, source="human:tui")
 
     def _leave_app(self) -> None:
         self._close_active_visit()
@@ -990,7 +992,7 @@ class TraceApp(App[None]):
 
     def _journal_call(self, message: str, operation) -> None:
         try:
-            operation(JournalStore(self.registry.db_path))
+            operation(JournalStore(self.registry.db_path, source="human:tui"))
         except (ValueError, RuntimeError) as error:
             self.notify(str(error), title="Not saved", severity="error")
             return
@@ -1160,7 +1162,8 @@ class TraceApp(App[None]):
         project = self._project_for_action()
         if project is not None:
             self._start_job(
-                "Importing TODOs", lambda: actions.import_todos(self.registry.db_path, project)
+                "Importing TODOs",
+                lambda: actions.import_todos(self.registry.db_path, project, source="human:tui"),
             )
 
     def action_new_note_editor(self) -> None:

@@ -8,6 +8,7 @@ from pathlib import Path
 from breezy_trace.config import database_path
 from breezy_trace.core.time import iso_utc, utc_now
 from breezy_trace.database import connect
+from breezy_trace.events import record_event
 from breezy_trace.models import Project
 
 
@@ -18,8 +19,9 @@ def _now() -> str:
 class JournalStore:
     """Persist human-authored project context in the local SQLite database."""
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    def __init__(self, db_path: Path | None = None, source: str = "human:cli") -> None:
         self.db_path = db_path or database_path()
+        self._source = source
 
     def _project(self, project: Project) -> None:
         with closing(connect(self.db_path)) as connection, connection:
@@ -42,6 +44,16 @@ class JournalStore:
                    VALUES (?, ?, ?, ?, 'note', ?, ?)""",
                 (entry_id, project.id, title, body, now, now),
             )
+            record_event(
+                project.id,
+                "note",
+                self._source,
+                title,
+                body,
+                ref=entry_id,
+                ts=now,
+                connection=connection,
+            )
         return entry_id
 
     def list_entries(self, project: Project, limit: int = 20) -> list[sqlite3.Row]:
@@ -62,12 +74,24 @@ class JournalStore:
             raise ValueError("A task needs a title.")
         self._project(project)
         task_id = str(uuid.uuid4())
+        now = _now()
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO project_tasks
                    (id, project_id, title, details, status, created_at)
                    VALUES (?, ?, ?, ?, 'open', ?)""",
-                (task_id, project.id, title, details, _now()),
+                (task_id, project.id, title, details, now),
+            )
+            record_event(
+                project.id,
+                "task",
+                self._source,
+                title,
+                details,
+                ref=task_id,
+                meta={"status": "open"},
+                ts=now,
+                connection=connection,
             )
         return task_id
 
@@ -87,13 +111,27 @@ class JournalStore:
 
     def complete_task(self, project: Project, task_id: str) -> bool:
         self._project(project)
+        completed = _now()
         with closing(connect(self.db_path)) as connection, connection:
-            cursor = connection.execute(
+            row = connection.execute(
                 """UPDATE project_tasks SET status = 'done', completed_at = ?
-                   WHERE id = ? AND project_id = ? AND status != 'done'""",
-                (_now(), task_id, project.id),
+                   WHERE id = ? AND project_id = ? AND status != 'done'
+                   RETURNING title""",
+                (completed, task_id, project.id),
+            ).fetchone()
+            if row is None:
+                return False
+            record_event(
+                project.id,
+                "task",
+                self._source,
+                row["title"],
+                ref=task_id,
+                meta={"completed": True},
+                ts=completed,
+                connection=connection,
             )
-        return cursor.rowcount == 1
+        return True
 
     def add_decision(self, project: Project, title: str, decision: str, context: str = "") -> str:
         title, decision = title.strip(), decision.strip()
@@ -101,12 +139,24 @@ class JournalStore:
             raise ValueError("A decision needs both a title and a decision.")
         self._project(project)
         decision_id = str(uuid.uuid4())
+        now = _now()
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO project_decisions
                    (id, project_id, title, context, decision, created_at)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (decision_id, project.id, title, context, decision, _now()),
+                (decision_id, project.id, title, context, decision, now),
+            )
+            record_event(
+                project.id,
+                "decision",
+                self._source,
+                title,
+                decision,
+                ref=decision_id,
+                meta={"context": context},
+                ts=now,
+                connection=connection,
             )
         return decision_id
 
