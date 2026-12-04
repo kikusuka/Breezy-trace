@@ -22,8 +22,13 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+### Added
+- `visits` table (schema v5) recording when each project page was opened and closed, for future welcome-back flows (ADR-003).
+- `breezy_trace.core.time`: the single UTC-storage and local-display time module, with `format_when` for relative-plus-absolute timestamps.
+
 ### Changed
 - Centralised shared terminal UI copy for navigation, command palette, Help, dialogs, first-run actions, intro, and journal action feedback. The wording is now maintained in one catalogue and follows the project’s calm, direct voice.
+- Dates and times across the terminal UI and CLI now show the user's local time as relative plus absolute (for example "3 days ago · Tue 14:20") instead of raw ISO strings or date-only slices.
 
 ### Fixed
 - Opening a plain folder inside an accidental Git repository rooted at a home folder now offers to initialise that folder as its own repository, while the home-folder safety wall remains in place.

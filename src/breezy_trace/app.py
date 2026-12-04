@@ -8,6 +8,7 @@ network call exists; background threads only run one-shot, read-only Git work.
 """
 
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -34,6 +35,7 @@ from breezy_trace import copy as ui_copy
 from breezy_trace.activity import FileActivityStore
 from breezy_trace.agents import AgentSessionStore
 from breezy_trace.config import data_dir, database_path
+from breezy_trace.core.time import format_date, format_when
 from breezy_trace.database import connect
 from breezy_trace.depgraph import build_dependency_graph, is_test_path
 from breezy_trace.editor import NOTE_TEMPLATE, edit_text, parse_note_text
@@ -57,10 +59,8 @@ from breezy_trace.metrics import (
     SinceDigest,
     collect_repo_metrics,
     describe_age,
-    describe_elapsed,
     lobby_metrics,
     parse_since,
-    relative_days,
     since_digest,
     streaks,
 )
@@ -91,6 +91,7 @@ from breezy_trace.theme import (
     state_segments,
     theme_label,
 )
+from breezy_trace.visits import begin_visit, end_visit
 from breezy_trace.visuals import (
     CHECK,
     bar,
@@ -432,6 +433,7 @@ class TraceApp(App[None]):
         self._wide = False
         self._now = now or (lambda: datetime.now(UTC))
         self._project_opened_at: datetime | None = None
+        self._active_visit_project: str | None = None
         self._note_added_this_session: bool = False
         self._exit_note_asked: bool = False
         self._terminal_hint_dismissed: bool = False
@@ -820,9 +822,9 @@ class TraceApp(App[None]):
         return True
 
     async def action_quit(self) -> None:
-        if self._offer_exit_note(self.exit):
+        if self._offer_exit_note(self._leave_app):
             return
-        self.exit()
+        self._leave_app()
 
     def _handle_exit_note(
         self, values: dict[str, str] | None, project: Project, on_done: Callable[[], None]
@@ -857,6 +859,30 @@ class TraceApp(App[None]):
         self._exit_note_asked = False
         self.registry.mark_opened(project.id)
         self._render_view("overview")
+
+    def _ensure_visit(self, project: Project) -> None:
+        """Keep a visit row open exactly while a project page is on screen."""
+        if self._active_visit_project == project.id:
+            return
+        self._close_active_visit()
+        try:
+            begin_visit(project.id, self._now(), db_path=self.registry.db_path)
+        except (OSError, sqlite3.Error):
+            self.notify(ui_copy.VISIT_NOT_RECORDED, severity="warning")
+        self._active_visit_project = project.id
+
+    def _close_active_visit(self) -> None:
+        project_id = self._active_visit_project
+        self._active_visit_project = None
+        if project_id is None:
+            return
+        # An unrecorded end is repaired by the next begin_visit.
+        with suppress(Exception):
+            end_visit(project_id, self._now(), db_path=self.registry.db_path)
+
+    def _leave_app(self) -> None:
+        self._close_active_visit()
+        self.exit()
 
     def _open_project_by_id(self, project_id: str) -> None:
         if self.screen is not self._main:
@@ -1535,7 +1561,7 @@ class TraceApp(App[None]):
             out.append(f"{label:<10}", style=f"bold {color}")
             out.append(f"{_clean(row['project_name'])[:16]:<17}", style=PALETTE["muted"])
             out.append(_clean(row["title"]), style=f"bold {PALETTE['text']}")
-            out.append(f"  {row['created_at'][:10]}\n", style=PALETTE["faint"])
+            out.append(f"  {format_when(row['created_at'], self._now())}\n", style=PALETTE["faint"])
             detail = " ".join(_clean(row["detail"] or "").split())
             if detail:
                 out.append(f"{'':<27}{detail[:90]}\n", style=PALETTE["muted"])
@@ -1545,7 +1571,7 @@ class TraceApp(App[None]):
     # ------------------------------------------------------ view building blocks
 
     def _append_digest(self, out: Text, digest: SinceDigest) -> None:
-        ago = describe_elapsed(datetime.now(UTC) - digest.since)
+        ago = format_when(digest.since, self._now())
         _heading(out, "Since you last opened", ago)
         if digest.total_commits == 0:
             out.append("No new commits.\n", style=PALETTE["muted"])
@@ -1700,12 +1726,15 @@ class TraceApp(App[None]):
             self._render("search", self._search_text())
             return
         if view == "home":
+            self._close_active_visit()
             self._render("home", self._home())
             return
         project = self.active_project
         if project is None:
+            self._close_active_visit()
             self._render("home", self._home())
             return
+        self._ensure_visit(project)
         if view == "standup":
             self._render_async("standup", self._standup_text)
         elif view in ASYNC_VIEWS:
@@ -2024,7 +2053,9 @@ class TraceApp(App[None]):
         if notes:
             note = notes[0]
             out.append(_clean(note["title"]), style=f"bold {PALETTE['text']}")
-            out.append(f"  {note['created_at'][:10]}\n", style=PALETTE["faint"])
+            out.append(
+                f"  {format_when(note['created_at'], self._now())}\n", style=PALETTE["faint"]
+            )
             body = _clean(note["body"]).strip()
             if body:
                 snippet = " ".join(body.split())
@@ -2058,7 +2089,7 @@ class TraceApp(App[None]):
         _heading(side, "Recent commits")
         for item in commits:
             side.append(f"{item['sha']}  ", style=PALETTE["primary"])
-            side.append(f"{item['date']}  ", style=PALETTE["faint"])
+            side.append(f"{format_date(item['date'])}  ", style=PALETTE["faint"])
             side.append(f"{item['subject']}\n")
         if not commits:
             side.append("No local commits found.\n", style=PALETTE["muted"])
@@ -2143,11 +2174,11 @@ class TraceApp(App[None]):
             _kv(
                 left,
                 "Age",
-                f"{describe_age(m.first_commit, today)}  (since {m.first_commit.isoformat()})",
+                f"{describe_age(m.first_commit, today)}  (since {format_date(m.first_commit)})",
             )
         _kv(left, "Commits", f"{m.total_commits:,} total")
         if m.last_commit is not None:
-            _kv(left, "Last commit", relative_days((today - m.last_commit.date()).days))
+            _kv(left, "Last commit", format_when(m.last_commit, self._now()))
         _kv(left, "Tracked files", f"{m.tracked_files:,}  ·  {_human_bytes(m.tracked_bytes)}")
         _kv(left, "Refs", f"{m.heads} branches · {m.remotes} remote · {m.tags} tags")
         _kv(left, "Contributors", f"{m.contributors} in the last {HISTORY_DAYS} days")
@@ -2283,7 +2314,9 @@ class TraceApp(App[None]):
             "",
             f"NOTES ({len(notes)})",
         ]
-        lines.extend(f"• {row['title']}  [{row['created_at'][:10]}]" for row in notes)
+        lines.extend(
+            f"• {row['title']}  [{format_when(row['created_at'], self._now())}]" for row in notes
+        )
         if not notes:
             lines.append('No notes recorded. Try: breezy-trace note "Next session" --body "..."')
         lines.extend(["", f"OPEN TASKS ({sum(row['status'] == 'open' for row in tasks)})"])
@@ -2312,7 +2345,8 @@ class TraceApp(App[None]):
             "",
         ]
         for item in sessions:
-            when = item["ended_at"] or item["started_at"] or "time unavailable"
+            stamp = item["ended_at"] or item["started_at"]
+            when = format_when(stamp, self._now()) if stamp else "time unavailable"
             lines.append(f"{item['provider']}  ·  {when}")
             lines.append(f"  Session: {item['external_id']}")
             metadata = item["metadata"]
@@ -2364,7 +2398,7 @@ class TraceApp(App[None]):
             "",
         ]
         for item in events:
-            lines.append(f"{item['observed_at'][:19]}  {item['event_type']}")
+            lines.append(f"{format_when(item['observed_at'], self._now())}  {item['event_type']}")
             lines.append(f"  {item['path']}")
             lines.append(f"  Evidence: {item['evidence']}")
         if not events:

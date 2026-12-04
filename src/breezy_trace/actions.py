@@ -13,6 +13,7 @@ from breezy_trace.activity import FileActivityStore
 from breezy_trace.agents import AgentSessionStore
 from breezy_trace.backup import backup_database
 from breezy_trace.code_index import PythonCodeIndex
+from breezy_trace.core.time import format_date, format_when
 from breezy_trace.git import hot_files, inspect_status, recent_commits
 from breezy_trace.journal import JournalStore
 from breezy_trace.metrics import find_todos
@@ -93,7 +94,9 @@ def build_handoff(db_path: Path, project: Project) -> str:
     notes = store.list_entries(project, limit=3)
     for note in notes:
         body = f": {_one_line(note['body'])}" if note["body"] else ""
-        out.append(f"- **{_one_line(note['title'], 100)}** ({note['created_at'][:10]}){body}")
+        out.append(
+            f"- **{_one_line(note['title'], 100)}** ({format_when(note['created_at'])}){body}"
+        )
     if not notes:
         out.append("- None recorded.")
 
@@ -113,9 +116,9 @@ def build_handoff(db_path: Path, project: Project) -> str:
 
     out += ["", "## Recent commits"]
     commits = recent_commits(path, limit=8)
-    out += [f"- `{c['sha']}` {c['date']} {_one_line(c['subject'], 120)}" for c in commits] or [
-        "- No commits available."
-    ]
+    out += [
+        f"- `{c['sha']}` {format_date(c['date'])} {_one_line(c['subject'], 120)}" for c in commits
+    ] or ["- No commits available."]
 
     hot = hot_files(path, days=30, limit=6)
     if hot:

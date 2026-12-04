@@ -5,10 +5,10 @@ import sqlite3
 import subprocess
 import uuid
 from contextlib import closing
-from datetime import UTC, datetime
 from pathlib import Path
 
 from breezy_trace.config import database_path
+from breezy_trace.core.time import iso_utc, utc_now
 from breezy_trace.database import connect
 from breezy_trace.models import Project
 
@@ -87,7 +87,7 @@ class ProjectRegistry:
             raise ProjectError(
                 f"This is {reason}, not a project. Register the project folder inside it instead."
             )
-        now = datetime.now(UTC).isoformat()
+        now = iso_utc(utc_now())
         project = Project(
             id=str(uuid.uuid4()),
             name=(name or root.name).strip(),
@@ -145,7 +145,7 @@ class ProjectRegistry:
         return Project(**dict(row)) if row else None
 
     def mark_opened(self, project_id: str) -> None:
-        now = datetime.now(UTC).isoformat()
+        now = iso_utc(utc_now())
         with closing(self._connect()) as connection, connection:
             connection.execute(
                 "UPDATE projects SET last_opened_at = ? WHERE id = ?",

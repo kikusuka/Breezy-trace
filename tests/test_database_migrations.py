@@ -43,6 +43,8 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.close()
 
     with sqlite3.connect(path) as connection:
+        if version < 5:
+            connection.execute("DROP TABLE visits")
         if version < 4:
             connection.execute("DROP INDEX idx_code_symbols_project_language")
             connection.execute("DROP INDEX idx_code_imports_project_language")
@@ -56,7 +58,7 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.execute(f"PRAGMA user_version = {version}")
 
 
-@pytest.mark.parametrize("old_version", [1, 2, 3])
+@pytest.mark.parametrize("old_version", [1, 2, 3, 4])
 def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_version: int) -> None:
     path = tmp_path / f"legacy-v{old_version}.sqlite3"
     _make_legacy_database(path, old_version)
@@ -80,6 +82,7 @@ def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_versio
             "commits",
             "remote_snapshots",
             "file_activity_state",
+            "visits",
             "code_indexed_files",
             "code_symbols",
             "code_imports",

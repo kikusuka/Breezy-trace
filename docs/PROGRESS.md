@@ -4,6 +4,7 @@
 
 - [x] M0 — Baseline audit and scaffolding (ready for maintainer review on `m00-baseline-and-scaffolding`).
 - [x] M1 — Copy centralisation and tone (ready for maintainer review on `m01-copy-centralisation-and-tone`).
+- [x] M2 — Time (ready for maintainer review on `m02-time`).
 
 ## M0 notes
 
@@ -16,3 +17,7 @@ Remote main was `1a033c2` when this branch was created. Open pull requests obser
 ## M1 notes
 
 M1 adds `breezy_trace.copy` as the central catalogue for shared navigation, palette, Help, dialog, welcome, intro, and action-feedback copy. Rendering modules keep only live project/Git/journal values and combine them with templates from the catalogue. `tests/test_copy.py` checks voice rules, retained Help sections/actions, and prevents these shared surfaces from drifting back into renderer modules. No layout or data behavior changes are intended. Fresh verification completed with `263 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M2 notes
+
+M2 adds `breezy_trace.core.time` (the first module in the future `core` package): UTC ISO-8601 storage helpers plus `format_when`/`format_detail`/`format_date` local display per ADR-003 (`docs/adr/003-time-handling.md`). Schema v5 adds the `visits` table; a visit opens while a project page is on screen and closes on lobby return, project switch, or quit, with stale open visits repaired on the next begin. All user-facing dates in the TUI and CLI now render through the formatter. `tzdata` was added to the dev extras (Windows only) so IANA timezone tests run on Windows. Fresh verification in a new venv completed with `301 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.

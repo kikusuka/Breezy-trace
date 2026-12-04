@@ -20,6 +20,7 @@ from breezy_trace.backup import backup_database, restore_database
 from breezy_trace.call_graph import PythonCallGraph
 from breezy_trace.code_index import PythonCodeIndex
 from breezy_trace.config import data_dir, database_path
+from breezy_trace.core.time import format_date, format_when
 from breezy_trace.editor import NOTE_TEMPLATE, EditorError, edit_text, parse_note_text
 from breezy_trace.git import branch_intelligence, inspect_details, inspect_status, recent_commits
 from breezy_trace.journal import JournalStore
@@ -385,7 +386,7 @@ def _print_resume(project, registry: ProjectRegistry) -> None:
     print("\nRECENT AGENT SESSIONS")
     for session in sessions:
         print(
-            f"- {session['provider']} {session['external_id']} ({session['started_at'] or 'unknown start'})"
+            f"- {session['provider']} {session['external_id']} ({format_when(session['started_at'])})"
         )
     if not sessions:
         print("- No sessions indexed. Run: breezy-trace sessions --sync")
@@ -393,7 +394,7 @@ def _print_resume(project, registry: ProjectRegistry) -> None:
     commits = recent_commits(Path(project.path), limit=5)
     print("\nRECENT COMMITS (local history)")
     for commit in commits:
-        print(f"- {commit['date']} {commit['sha']} {commit['subject']}")
+        print(f"- {format_date(commit['date'])} {commit['sha']} {commit['subject']}")
     if not commits:
         print("- No commits available.")
 
@@ -594,7 +595,8 @@ def main() -> None:
                         print("No file activity recorded. Run: breezy-trace activity scan")
                     for record in records:
                         print(
-                            f"{record['observed_at']}  {record['event_type']:<20} {record['path']}"
+                            f"{format_when(record['observed_at'])}  "
+                            f"{record['event_type']:<20} {record['path']}"
                         )
                 return
             if args.command == "note":
@@ -643,7 +645,8 @@ def main() -> None:
                     print("No agent sessions found. Run: breezy-trace sessions --sync")
                 for record in records:
                     print(
-                        f"- {record['provider']}  {record['external_id']}  {record['started_at'] or 'unknown start'}"
+                        f"- {record['provider']}  {record['external_id']}  "
+                        f"{format_when(record['started_at'])}"
                     )
                     metadata = record["metadata"]
                     if metadata.get("git_branch"):
@@ -655,7 +658,7 @@ def main() -> None:
                 if not entries:
                     print('No journal entries yet. Add one with: breezy-trace note "Title"')
                 for entry in entries:
-                    print(f"{entry['created_at']}  {entry['title']}")
+                    print(f"{format_when(entry['created_at'])}  {entry['title']}")
                     if entry["body"]:
                         print(f"  {entry['body']}")
             elif args.command == "decision":
@@ -737,7 +740,8 @@ def main() -> None:
             print("No matches.")
         for row in rows:
             print(
-                f"{row['created_at'][:10]}  {row['project_name']}  [{row['kind']}] {row['title']}"
+                f"{format_when(row['created_at'])}  {row['project_name']}  "
+                f"[{row['kind']}] {row['title']}"
             )
         return
 
@@ -818,12 +822,12 @@ def main() -> None:
                 print(f"- {item['name']} ({item['sha']})")
             print("\nLOCAL COMMITS NOT IN UPSTREAM")
             for item in details["unpushed_commits"]:
-                print(f"- {item['sha']} {item['date']} {item['subject']}")
+                print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
             if not details["unpushed_commits"]:
                 print("- None detected (or no upstream configured).")
             print("\nUPSTREAM COMMITS NOT IN LOCAL HEAD")
             for item in details["upstream_only_commits"]:
-                print(f"- {item['sha']} {item['date']} {item['subject']}")
+                print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
             if not details["upstream_only_commits"]:
                 print("- None detected (or no upstream configured).")
             print(f"\nStashes: {len(details['stashes'])}")

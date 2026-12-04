@@ -212,6 +212,7 @@ EXIT_NOTE_FIELD = "Note (optional; Enter skips)"
 EXIT_NOTE_HINT = "Saved as 'Next time'. Empty Enter continues without saving."
 NOTE_NOT_SAVED = "Your note was not saved. You can try again from the project journal."
 PROJECT_GONE = "That project is no longer registered. Return to the lobby and choose another one."
+VISIT_NOT_RECORDED = "Could not record this visit. Everything else still works."
 NO_PROJECT = "Choose a project in the lobby, then press Enter."
 REFRESHED = "Refreshed."
 
