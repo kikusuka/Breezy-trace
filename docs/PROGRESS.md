@@ -7,7 +7,7 @@
 - [x] M2 — Time (ready for maintainer review on `m02-time`).
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
-- [ ] M5 — Design system (in progress on `m05-design-system`).
+- [ ] M5 — Design system (ready for maintainer review on `m05-design-system`).
 
 ## M0 notes
 
@@ -28,6 +28,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M5 notes
+
+M5 implements the design-system foundation per `docs/DESIGN-SYSTEM.md`. `ui/theme.py` became the `ui/theme/` package: `__init__.py` holds the four themes (`sky`, `midnight`, new `contrast` and `mono`) and the extended colour roles (`accent`, `agent`, `warning` added to every palette); `glyphs.py` holds the named `GLYPHS` table with `full`/`basic`/`ascii` variants selected by `BREEZY_TRACE_GLYPHS` (`TERM=dumb` → `ascii`, classic Windows console → `basic`); `color.py` has the WCAG luminance/contrast maths. `NO_COLOR` or `TERM=dumb` forces `mono` inside `apply_theme`. `visuals.py` and every screen now take glyphs from the table instead of literals. Reduced motion: `BREEZY_TRACE_REDUCE_MOTION=1` or `breezy-trace config motion off` skips the intro (alongside `--no-intro`), and the Settings tab shows theme/motion/glyph info. `fit()` in `ui/text.py` truncates and pads by display cell width. `tests/test_theme_contrast.py` asserts ≥4.5:1 for text roles and ≥3:1 for borders against all three backgrounds in all four themes (`faint` ≥3:1 as decoration-only); failing pairs were adjusted and the changes are recorded in DESIGN-SYSTEM.md — `sky` needed the most darkening because its mid-blue background left little headroom. Theme cycling tests were updated for four themes and the settings snapshot regenerated. Fresh verification in a new venv: Ruff clean; full suite totals below; build, twine check, and clean-wheel `--version`/`--self-test` passed.
 
 ## M4 notes
 
