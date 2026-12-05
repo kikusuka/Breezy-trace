@@ -35,8 +35,8 @@ attention, blue identity/unpushed, violet decisions, teal agents.
 
 | Theme      | Description                                              |
 |------------|----------------------------------------------------------|
-| `sky`      | Light blue (logo aqua-blue), default                     |
-| `midnight` | Dark navy (website)                                      |
+| `midnight` | Dark navy, default — quiet canvas, colour as signal      |
+| `sky`      | Pale ice light theme; brand blue lives in borders/accents |
 | `contrast` | High contrast: black/white, yellow focus ring            |
 | `mono`     | Achromatic grey; auto-selected by `NO_COLOR`/`TERM=dumb` |
 
@@ -58,6 +58,12 @@ needs ≥ 3:1. Pairs that failed were adjusted and are recorded here:
 - `midnight`: `primary`/`ahead` lightened (`#4D94FF` → `#5B9DFF`); `border`
   lightened (`#1D4286` → `#6A83B0`).
 - `mono`: `border` lightened (`#5A5A5A` → `#676767`).
+
+Post-M5 retune: `midnight` is now the default theme (dark-first matches terminal
+conventions; saturated blue canvas caused eye strain). `sky` was rebuilt as a
+pale-ice light theme (`#F0F9FF` background) with the Breezy blue moved into
+borders (`#0284C7`), focus (`#075985`) and accents, and its semantic roles
+retuned to stay ≥ 4.5:1 on the lighter `raised` surface.
 - `contrast`: new theme; all pairs pass by construction.
 
 ### Glyph sets
