@@ -37,25 +37,21 @@ class CodeView:
             "",
             "INDEXED FILES",
         ]
-        lines.extend(
-            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in files
-        )
+        lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in files)
         if not files:
             lines.append("No files indexed yet. Run: breezy-trace code index")
         lines.extend(["", "SYMBOLS"])
-        lines.extend(
-            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in symbols
-        )
+        lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in symbols)
         if not symbols:
             lines.append("No symbols indexed.")
         lines.extend(["", "IMPORT RECORDS"])
-        lines.extend(
-            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in imports
-        )
+        lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in imports)
         if not imports:
             lines.append("No imports indexed.")
         lines.extend(["", "PARSER SUPPORT"])
-        lines.extend(f"{glyph('bullet')} {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)])
+        lines.extend(
+            f"{glyph('bullet')} {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)]
+        )
         lines.extend(
             [
                 "",

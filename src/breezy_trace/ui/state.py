@@ -57,7 +57,10 @@ class TraceState:
         table = self._main.query_one("#project-table", DataTable)
         try:
             table.update_cell(
-                project_id, "state", Text(glyph("node"), style=state_color(status)), update_width=False
+                project_id,
+                "state",
+                Text(glyph("node"), style=state_color(status)),
+                update_width=False,
             )
             table.update_cell(project_id, "delta", _segments_text(status), update_width=False)
             history = self._history.get(project_id)

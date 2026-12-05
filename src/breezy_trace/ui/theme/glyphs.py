@@ -54,9 +54,7 @@ def glyph(name: str) -> str:
 
 
 def spark_levels() -> str:
-    return {"full": SPARK_FULL, "basic": SPARK_BASIC, "ascii": SPARK_ASCII}[
-        glyph_mode()
-    ]
+    return {"full": SPARK_FULL, "basic": SPARK_BASIC, "ascii": SPARK_ASCII}[glyph_mode()]
 
 
 def spinner_frames() -> str:

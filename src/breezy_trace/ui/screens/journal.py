@@ -23,12 +23,7 @@ class JournalView:
         bullet = glyph("bullet")
         open_node = glyph("node_open")
         lines.extend(
-            bullet
-            + " "
-            + row["title"]
-            + "  ["
-            + format_when(row["created_at"], self._now())
-            + "]"
+            bullet + " " + row["title"] + "  [" + format_when(row["created_at"], self._now()) + "]"
             for row in notes
         )
         if not notes:
@@ -38,9 +33,7 @@ class JournalView:
         if not any(row["status"] == "open" for row in tasks):
             lines.append("No open tasks.")
         lines.extend(["", "RECENT DECISIONS"])
-        lines.extend(
-            bullet + " " + row["title"] + ": " + row["decision"] for row in decisions
-        )
+        lines.extend(bullet + " " + row["title"] + ": " + row["decision"] for row in decisions)
         if not decisions:
             lines.append("No decisions recorded.")
         lines.extend(

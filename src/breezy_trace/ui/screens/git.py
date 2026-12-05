@@ -39,7 +39,8 @@ class GitView:
         )
         lines.extend(["", f"UNPUSHED COMMITS ({len(data['unpushed_commits'])})"])
         lines.extend(
-            f"{glyph('bullet')} {item['sha']}  {item['subject']}" for item in data["unpushed_commits"]
+            f"{glyph('bullet')} {item['sha']}  {item['subject']}"
+            for item in data["unpushed_commits"]
         )
         lines.extend(["", f"UPSTREAM-ONLY COMMITS ({len(data['upstream_only_commits'])})"])
         lines.extend(
