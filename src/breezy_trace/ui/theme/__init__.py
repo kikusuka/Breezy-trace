@@ -70,8 +70,8 @@ THEMES: dict[str, dict] = {
             "warning": "#FBBF24",
         },
         "heat": ("#102A5C", "#1D4FA3", "#2F7AE0", "#6DB0FF", "#BFF3F6"),
-        "ramp": ("#1D4FA3", "#2F7AE0", "#4D94FF", "#6DD5DD", "#BFF3F6"),
-        "logo": ("#BFF3F6", "#6DD5DD", "#4D94FF", "#3C7FE6", "#2F6BD0"),
+        "ramp": ("#1E40AF", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD"),
+        "logo": ("#BAE6FD", "#7DD3FC", "#38BDF8", "#0EA5E9", "#0284C7"),
         "category": ("#4D94FF", "#6DD5DD", "#B79BFF", "#4FD1C5", "#7C9CFF", "#6C84B0"),
     },
     "contrast": {

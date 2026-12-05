@@ -15,7 +15,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from breezy_trace.ui import copy as ui_copy
-from breezy_trace.ui.theme import BLUE_RAMP, LOGO_ROW_COLORS, PALETTE
+from breezy_trace.ui.theme import BLUE_RAMP, LOGO_ROW_COLORS, PALETTE, current_theme
 from breezy_trace.ui.visuals import (
     CHECK,
     LOGO_WIDTH,
@@ -40,6 +40,24 @@ ART_WIDTH = 56
 LOG_WIDTH = 36
 MAX_NODES = 9
 
+# The intro is the brand moment: on the blue-family themes it plays on a fixed
+# Breezy-blue backdrop with its own azure ramp, regardless of the app theme.
+# ``contrast`` and ``mono`` keep their own colours (high-contrast and
+# achromatic promises apply here too).
+SPLASH_THEMES = {"sky", "midnight"}
+SPLASH_BG = "#1D3A86"
+SPLASH_PALETTE = {
+    "text": "#F0F7FF",
+    "muted": "#C7D6F8",
+    "faint": "#9DB1D6",
+    "primary": "#93C5FD",
+    "clean": "#6EE7B7",
+    "dirty": "#FCD34D",
+    "ice": "#7DD3FC",
+}
+SPLASH_LOGO = ("#BAE6FD", "#7DD3FC", "#38BDF8", "#0EA5E9", "#0284C7")
+SPLASH_RAMP = ("#1E40AF", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD")
+
 
 def _centered(text: str, width: int) -> str:
     return " " * max(0, (width - len(text)) // 2) + text
@@ -59,11 +77,16 @@ class IntroScreen(Screen[None]):
         self._done = False
         self._ready_tick: int | None = None
         self._timer = None
+        self._pal = PALETTE
+        self._logo_cols = LOGO_ROW_COLORS
+        self._ramp = BLUE_RAMP
 
     def compose(self) -> ComposeResult:
         yield Static(id="intro-art", markup=False)
 
     def on_mount(self) -> None:
+        if current_theme() in SPLASH_THEMES:
+            self.styles.background = SPLASH_BG
         self._draw()
         self._timer = self.set_interval(TICK_SECONDS, self._advance)
 
@@ -82,23 +105,24 @@ class IntroScreen(Screen[None]):
     # ------------------------------------------------------------------ drawing
 
     def _logo_lines(self, tick: int, width: int) -> list[Text]:
+        pal = self._pal
         if width < LOGO_WIDTH:
             return [
                 Text(
                     _centered(reveal_text(SMALL_TITLE, tick, LOGO_START), width),
-                    style=f"bold {PALETTE['ice']}",
+                    style=f"bold {pal['ice']}",
                 )
             ]
         pad = " " * ((width - LOGO_WIDTH) // 2)
         kind_styles = {
-            "flash": f"bold {PALETTE['text']}",
-            "trail": f"bold {PALETTE['ice']}",
+            "flash": f"bold {pal['text']}",
+            "trail": f"bold {pal['ice']}",
         }
         lines: list[Text] = []
         for row_index, row in enumerate(logo_frame(tick, start=LOGO_START)):
             line = Text(pad)
             for char, kind in row:
-                style = kind_styles.get(kind) or f"bold {LOGO_ROW_COLORS[row_index]}"
+                style = kind_styles.get(kind) or f"bold {self._logo_cols[row_index]}"
                 line.append(char, style=style)
             lines.append(line)
         return lines
@@ -109,33 +133,32 @@ class IntroScreen(Screen[None]):
             return line
         nodes = max(2, min(total, MAX_NODES)) if total else 3
         cells = trace_path(tick - PATH_START, width, nodes)
-        last = len(BLUE_RAMP) - 1
+        last = len(self._ramp) - 1
         for x, (char, node) in enumerate(cells):
             if node >= 0:
-                color = colors[node] if node < len(colors) and colors[node] else PALETTE["ice"]
+                color = colors[node] if node < len(colors) and colors[node] else self._pal["ice"]
                 line.append(char, style=f"bold {color}")
             else:
-                line.append(char, style=BLUE_RAMP[min(last, x * len(BLUE_RAMP) // max(1, width))])
+                line.append(char, style=self._ramp[min(last, x * len(self._ramp) // max(1, width))])
         return line
 
     def _log_lines(
         self, tick: int, width: int, total: int, loaded: int, attention: int, ready: bool
     ) -> list[Text]:
         pad = " " * max(0, (width - LOG_WIDTH) // 2)
+        pal = self._pal
         lines: list[Text] = []
 
         def entry(icon: str, color: str, label: str, value: str, value_color: str) -> Text:
             line = Text(pad)
             line.append(f"{icon} ", style=f"bold {color}")
-            line.append(f"{label:<11}", style=PALETTE["muted"])
+            line.append(f"{label:<11}", style=pal["muted"])
             line.append(value, style=value_color)
             return line
 
         if tick >= LOG_STARTS[0]:
             value = "empty" if total == 0 else f"{total} project{'s' if total != 1 else ''}"
-            lines.append(
-                entry(CHECK, PALETTE["clean"], ui_copy.INTRO_REGISTRY, value, PALETTE["text"])
-            )
+            lines.append(entry(CHECK, pal["clean"], ui_copy.INTRO_REGISTRY, value, pal["text"]))
         else:
             lines.append(Text())
         if tick >= LOG_STARTS[1] and total:
@@ -143,20 +166,20 @@ class IntroScreen(Screen[None]):
                 lines.append(
                     entry(
                         CHECK,
-                        PALETTE["clean"],
+                        pal["clean"],
                         ui_copy.INTRO_GIT_STATE,
                         f"{total}/{total}",
-                        PALETTE["text"],
+                        pal["text"],
                     )
                 )
             else:
                 lines.append(
                     entry(
                         SPINNER[tick % len(SPINNER)],
-                        PALETTE["primary"],
+                        pal["primary"],
                         ui_copy.INTRO_GIT_STATE,
                         f"{loaded}/{total}",
-                        PALETTE["muted"],
+                        pal["muted"],
                     )
                 )
         else:
@@ -166,30 +189,30 @@ class IntroScreen(Screen[None]):
                 lines.append(
                     entry(
                         "›",
-                        PALETTE["primary"],
+                        pal["primary"],
                         ui_copy.INTRO_NEXT,
                         ui_copy.INTRO_ADD_REPOSITORY,
-                        PALETTE["text"],
+                        pal["text"],
                     )
                 )
             elif attention:
                 lines.append(
                     entry(
                         "!",
-                        PALETTE["dirty"],
+                        pal["dirty"],
                         ui_copy.INTRO_ATTENTION,
                         f"{attention} need attention",
-                        PALETTE["dirty"],
+                        pal["dirty"],
                     )
                 )
             else:
                 lines.append(
                     entry(
                         CHECK,
-                        PALETTE["clean"],
+                        pal["clean"],
                         ui_copy.INTRO_ATTENTION,
                         ui_copy.INTRO_ALL_CLEAN,
-                        PALETTE["clean"],
+                        pal["clean"],
                     )
                 )
         else:
@@ -203,10 +226,19 @@ class IntroScreen(Screen[None]):
         total, loaded, attention, colors = self.app.boot_status()
         ready = total == 0 or loaded >= total
 
+        splash = current_theme() in SPLASH_THEMES
+        self._pal = SPLASH_PALETTE if splash else PALETTE
+        self._logo_cols = SPLASH_LOGO if splash else LOGO_ROW_COLORS
+        self._ramp = SPLASH_RAMP if splash else BLUE_RAMP
+
         art = self.query_one("#intro-art", Static)
         art.styles.width = width
+        pal = self._pal
         lines: list[Text] = [
-            Text(_centered(reveal_text(KICKER, tick, 0), width), style=f"bold {PALETTE['muted']}")
+            Text(
+                _centered(reveal_text(KICKER, tick, 0), width),
+                style=f"bold {pal['muted']}",
+            )
         ]
         lines.extend(self._logo_lines(tick, width))
         lines.append(Text())
@@ -214,7 +246,7 @@ class IntroScreen(Screen[None]):
         lines.append(Text())
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
         lines.append(Text())
-        lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=PALETTE["faint"]))
+        lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
         art.update(Text("\n").join(lines))
         return ready
 
