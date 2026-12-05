@@ -58,7 +58,9 @@ def _isolate(tmp_path: Path, monkeypatch) -> Path:
     import breezy_trace.services.settings as settings_module
     import breezy_trace.ui.actions as actions_module
 
-    work = Path(tempfile.mkdtemp(prefix="bt-"))
+    # resolve() canonicalises the path the same way the registry does, so the
+    # mask matches even where mkdtemp returns an 8.3 short name (Windows CI).
+    work = Path(tempfile.mkdtemp(prefix="bt-")).resolve()
     monkeypatch.setattr(registry_module, "database_path", lambda: work / "trace.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: work / "settings.json")
     monkeypatch.setattr(actions_module, "data_dir", lambda: work / "data")
