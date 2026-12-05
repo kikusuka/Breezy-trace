@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace import cli, updater
+from breezy_trace import cli
+from breezy_trace.services import updater
 
 
 def _notices_module():
@@ -59,7 +60,7 @@ def test_cli_self_test_reports_failures(monkeypatch, capsys):
         def __init__(self, *args, **kwargs):
             raise RuntimeError("simulated broken bundle")
 
-    import breezy_trace.app as app_module
+    import breezy_trace.ui.app as app_module
 
     monkeypatch.setattr(app_module, "TraceApp", BrokenApp)
 

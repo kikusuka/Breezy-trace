@@ -6,6 +6,7 @@
 - [x] M1 — Copy centralisation and tone (ready for maintainer review on `m01-copy-centralisation-and-tone`).
 - [x] M2 — Time (ready for maintainer review on `m02-time`).
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
+- [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
 
 ## M0 notes
 
@@ -26,3 +27,7 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M4 notes
+
+M4 splits the flat `breezy_trace` package into layers per ADR-001 (`docs/adr/001-layering-and-package-split.md`): `core` (models, database, config, time, events, series, backup), `services` (registry, journal, git, metrics and the rest of the domain logic), `ui` (Textual app split into `app.py` shell plus `actions.py`, `render.py`, `state.py`, `text.py`, `views.py`, `widgets.py`, `screens/`), and `cli` (entry point plus prompt helper). `TraceApp` keeps its behaviour; view builders live in `ui/screens/*` mixins and palette/help actions in `ui/actions.py`. `bucket_days`/`rebucket` moved to `core/series.py`; backup helpers to `core/backup.py`. Before moving, 13 text screen snapshots were captured in `tests/test_snapshots.py` (syrupy `SingleFileSnapshotExtension`, volatile paths masked) and re-verified after the split — rendering is unchanged. `tests/test_layering.py` enforces the import rules mechanically. Fresh verification in a new venv completed with `327 passed, 3 skipped` (13 text snapshots included); Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.

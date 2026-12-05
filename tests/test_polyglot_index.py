@@ -6,9 +6,9 @@ import sys
 import types
 from pathlib import Path
 
-from breezy_trace.code_index import PythonCodeIndex
-from breezy_trace.polyglot_index import TreeSitterCodeIndex
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.code_index import PythonCodeIndex
+from breezy_trace.services.polyglot_index import TreeSitterCodeIndex
+from breezy_trace.services.registry import ProjectRegistry
 
 
 class Point:

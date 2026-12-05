@@ -71,7 +71,7 @@ jobs:
       - name: Verify the checked-out code has --self-test
         shell: bash
         run: |
-          if ! git grep -q self-test -- src/breezy_trace/cli.py; then
+          if ! git grep -q self-test -- src/breezy_trace/cli/__init__.py; then
             echo "::error::The checked-out code does not have the --self-test option."
             echo "::error::This tag predates the standalone self-test. Publish a tag that contains it before building binaries."
             exit 1

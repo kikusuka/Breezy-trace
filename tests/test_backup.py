@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.backup import backup_database, restore_database
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.core.backup import backup_database, restore_database
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def make_database(path: Path) -> None:
@@ -88,7 +88,7 @@ def test_failed_restore_does_not_replace_existing_destination(tmp_path: Path) ->
 
 
 def test_backup_cleans_temporary_file_when_replace_fails(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.backup as backup_module
+    import breezy_trace.core.backup as backup_module
 
     live = tmp_path / "live.sqlite3"
     destination = tmp_path / "backup.sqlite3"

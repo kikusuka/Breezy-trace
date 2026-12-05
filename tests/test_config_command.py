@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-import breezy_trace.settings as settings_module
+import breezy_trace.services.settings as settings_module
 from breezy_trace import cli
 
 

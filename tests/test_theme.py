@@ -1,5 +1,5 @@
-from breezy_trace import theme, visuals
-from breezy_trace.models import GitStatus
+from breezy_trace.core.models import GitStatus
+from breezy_trace.ui import theme, visuals
 
 
 def _status(**overrides) -> GitStatus:

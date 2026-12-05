@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from breezy_trace.git import inspect_details
+from breezy_trace.services.git import inspect_details
 
 
 def test_git_details_reports_staged_and_unstaged_changes(tmp_path: Path) -> None:

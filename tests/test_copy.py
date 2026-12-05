@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from breezy_trace import copy
+from breezy_trace.ui import copy
 
 
 def test_copy_catalogue_keeps_help_sections_and_next_actions() -> None:
@@ -34,14 +34,15 @@ def test_copy_catalogue_uses_the_product_voice() -> None:
 
 def test_shared_ui_surfaces_use_the_copy_catalogue() -> None:
     source_root = Path(__file__).parents[1] / "src" / "breezy_trace"
-    app_source = (source_root / "app.py").read_text(encoding="utf-8")
-    screens_source = (source_root / "screens.py").read_text(encoding="utf-8")
-    intro_source = (source_root / "intro.py").read_text(encoding="utf-8")
+    app_source = (source_root / "ui" / "app.py").read_text(encoding="utf-8")
+    actions_source = (source_root / "ui" / "actions.py").read_text(encoding="utf-8")
+    screens_source = (source_root / "ui" / "screens" / "dialogs.py").read_text(encoding="utf-8")
+    intro_source = (source_root / "ui" / "screens" / "intro.py").read_text(encoding="utf-8")
 
-    assert "from breezy_trace import copy as ui_copy" in app_source
-    assert "from breezy_trace import copy as ui_copy" in screens_source
-    assert "from breezy_trace import copy as ui_copy" in intro_source
+    assert "from breezy_trace.ui import copy as ui_copy" in app_source
+    assert "from breezy_trace.ui import copy as ui_copy" in screens_source
+    assert "from breezy_trace.ui import copy as ui_copy" in intro_source
     assert "HELP_KEYS =" not in screens_source
-    assert 'PaletteAction("Help"' not in app_source
+    assert 'PaletteAction("Help"' not in actions_source
     assert 'yield Button("Save"' not in screens_source
     assert '"any key to skip"' not in intro_source

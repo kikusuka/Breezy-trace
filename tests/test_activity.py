@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.activity import FileActivityStore, _parse_porcelain
-from breezy_trace.database import connect
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.core.database import connect
+from breezy_trace.services.activity import FileActivityStore, _parse_porcelain
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def make_project(tmp_path: Path):
@@ -124,7 +124,7 @@ def test_scan_sanitizes_git_error_terminal_controls(tmp_path: Path, monkeypatch)
 
     _root, project, db_path = make_project(tmp_path)
     monkeypatch.setattr(
-        "breezy_trace.activity.subprocess.run",
+        "breezy_trace.services.activity.subprocess.run",
         lambda *_args, **_kwargs: SimpleNamespace(
             returncode=128, stderr=b"\x1b[31munsafe git error\x1b[0m"
         ),

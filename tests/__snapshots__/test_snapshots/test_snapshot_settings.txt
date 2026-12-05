@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  ✓   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ SETTINGS ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│PROJECT SETTINGS│
+││
+│Active project: demo-project│
+│Project path: <VOLATILE>\demo-project│
+│Database: <VOLATILE>│
+││
+│APPEARANCE│
+│Theme: Breezy Light (logo aqua-blue)  (press T or F2 to switch)│
+││
+│BACKUP & RESTORE│
+│Key: b  back up the database now│
+│Create a portable backup: breezy-trace backup│
+│Restore explicitly: breezy-trace restore FILE --yes│
+│Inspect this project: breezy-trace status · inspect · branches · resume│
+││
+│EXIT NOTE│
+│Leave a note on exit: on  (press E to toggle, or: breezy-trace config exit_note off)│
+││
+│INTEGRATIONS│
+│Claude Code and OpenCode metadata discovery are available.│
+│Other editor integrations are not yet implemented.│
+││
+│HELP│
+│Press ? or F1 anywhere for every key and every manual feature.│
+││
+││
+││
+││
+││
+││
+││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette

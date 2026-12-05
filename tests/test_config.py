@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from breezy_trace.config import data_dir
+from breezy_trace.core.config import data_dir
 
 
 def test_data_dir_can_be_overridden(tmp_path: Path, monkeypatch) -> None:

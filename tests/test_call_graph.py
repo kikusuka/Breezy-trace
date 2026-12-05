@@ -1,8 +1,8 @@
 import subprocess
 from pathlib import Path
 
-from breezy_trace.call_graph import PythonCallGraph
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.call_graph import PythonCallGraph
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def test_reports_call_sites_without_claiming_target_resolution(tmp_path: Path) -> None:

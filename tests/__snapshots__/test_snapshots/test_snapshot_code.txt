@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  ✓   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ CODE ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│CODE INTELLIGENCE│
+│Local symbol/import index. Source text is not persisted.│
+││
+│INDEXED FILES│
+│No files indexed yet. Run: breezy-trace code index│
+││
+│SYMBOLS│
+│No symbols indexed.│
+││
+│IMPORT RECORDS│
+│No imports indexed.│
+││
+│PARSER SUPPORT│
+│• python│
+│• c│
+│• cpp│
+│• csharp│
+│• go│
+│• java│
+│• javascript│
+│• php│
+│• ruby│
+│• rust│
+│• tsx│
+│• typescript│
+││
+│Key: i  index symbols and imports now│
+│▄│
+│COMMANDS│
+│breezy-trace code index│
+│breezy-trace code languages│
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette

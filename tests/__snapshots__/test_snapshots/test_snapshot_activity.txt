@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  ✓   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ ACTIVITY ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│FILE ACTIVITY│
+│Recorded Git path/status transitions only. File contents are never stored.│
+││
+│No activity snapshots recorded.│
+│Run: breezy-trace activity scan│
+││
+│Keys: a scan the working tree now · s sync agent sessions│
+│Scanning is explicit; no background watcher is running.│
+││
+│AGENT SESSIONS│
+│Metadata only. Breezy Trace does not read prompts or transcripts.│
+││
+│No sessions indexed yet.│
+│Run: breezy-trace sessions --sync│
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette
