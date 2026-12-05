@@ -1,4 +1,4 @@
-trace  ·  by Breezy Labs   ? help
+Breezy Trace  ·  by Breezy Labs   ? help
 Breezy Trace
 ╭─ PROJECTS ─────────────────────────────╮╭─ LOBBY ─────────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││Welcome to Breezy Trace│
@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Palette  o Add repo  n New  c Clone  del Remove  / Search  u Standup  b Backup  r Ref▏ctrl+p Palette
+ q Quit  ? Help  : Commands  o Add repo  n New  c Clone  / Search  u Standup  T Theme

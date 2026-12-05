@@ -1,4 +1,4 @@
-trace  ·  by Breezy Labs   1 project   ? help
+Breezy Trace  ·  by Breezy Labs   1 project   ? help
 Breezy Trace
 ╭─ PROJECTS ─────────────────────────────╮╭─ SEARCH ────────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││2 results for "sqlite"│
@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Palette  / Search  esc Lobby  r Refresh  T Theme ▏ctrl+p Palette
+ q Quit  ? Help  : Commands  / Search  esc Lobby  T Theme
