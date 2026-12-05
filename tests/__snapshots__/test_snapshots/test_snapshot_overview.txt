@@ -2,27 +2,27 @@ Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ RESUME ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│demo-project│
-│<VOLATILE>/demo-project│
-│Local only · no Git remote│
+│demo-project   main  ✓│
+│<VOLATILE>/demo-project  ·  Local only│
 ││
-│WORKING TREERECENT COMMITS│
-│main✓e5b9f46  5 Jan 2026  first                               │
-│0 staged · 0 modified · 0 untracked│
-│Commits 30d  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  0HOT FILES  most changed · 30 days│
-│7d 0 · streak 0d (best 0d) · more on the Metrics tab No changes in the last 30 days.│
-│(2)│
+│WELCOME BACKTIMELINE  what happened, newest first│
+│First time in this project. Press n to leave a note.just now ◆ decision Storage — Keep SQLite  · cli│
+│just now ○ task     Wire up the picker — polish the flow│
+│NEXT UP  at most 3 · why each· cli│
+│○ Wire up the pickerjust now ● note     Chose SQLite — Local-first, no       │
+│  why: open task · added just nowserver.  · cli│
+│just now • visit    Opened project  · you│
+│WORKING TREE│
+│main✓RECENT COMMITS│
+│0 staged · 0 modified · 0 untrackede5b9f46  5 Jan 2026  first                               │
 ││
-│LAST NOTE│
-│Chose SQLite  just now│
-│Local-first, no server.│
 ││
-│OPEN TASKS (1)│
-│○ Wire up the picker                                  │
-│t add · x complete│
 ││
-│LATEST DECISION│
-│Storage  Keep SQLite                                  │
+││
+││
+││
+││
+││
 ││
 ││
 ││

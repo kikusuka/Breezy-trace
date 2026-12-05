@@ -7,7 +7,8 @@
 - [x] M2 — Time (ready for maintainer review on `m02-time`).
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
-- [ ] M5 — Design system (ready for maintainer review on `m05-design-system`).
+- [x] M5 — Design system (merged via PR #45; follow-ups #46 footer polish, #47 theme identity, #48 intro splash).
+- [ ] M6 — Resume v2 view model and welcome-back/timeline preview (ready for maintainer review on `m06-resume-v2`).
 
 ## M0 notes
 
@@ -28,6 +29,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M6 notes
+
+M6 implements the Resume v2 view model per UX-SPEC 6.3 and ADR-004's pure-view-model direction. `breezy_trace.core.resume` is a new pure module: `ResumeInput` carries everything the screen gathers (visit times, last note, since-last-opened Git digest, open tasks, timeline rows, working-tree counts, detected commands) and `build_resume(data, now)` derives a render-ready `ResumeVM` — welcome-back block, ≤3 next-up items with reasons, bounded timeline preview, working tree, run-here. No widgets, I/O or clock reads inside the model, so `tests/test_resume_vm.py` covers it deterministically. `ui/screens/overview.py` was rewritten as gather → `build_resume` → styled render in the two-column hero layout (welcome-back/next-up/working-tree/run-here left, timeline + recent commits right); the old `_append_digest` helper in `parts.py` is gone. Timeline rows come from the `events` table via `timeline_row_from_event` with kind glyphs and provenance badges (`you`/`cli`/`git`/`system`/`agent:*`). First-visit shows "First time in this project. Press n to leave a note."; no remote shows "Local only"; Git-unavailable shows a calm error with `r` to retry. The next-up rules are a placeholder (oldest open tasks) until the M19 engine. The huge-repo progress line from the spec is not yet implemented — gathering is still synchronous inside the async render worker. Snapshot `test_snapshot_overview` regenerated for the new layout; timeline timestamps render through `format_when` so snapshots stay stable. Fresh verification in a new venv completed with `357 passed, 3 skipped` (360 collected, 13 text snapshots included), exit 0; Ruff check and format, build, twine check, and clean-wheel `--version`/`--self-test` also passed.
 
 ## M5 notes
 

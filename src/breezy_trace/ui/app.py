@@ -200,7 +200,6 @@ class TraceApp(
         self._parts: dict[str, tuple[Text, Text, Text]] = {}
         self._metrics: dict[str, tuple[float, RepoMetrics | None]] = {}
         self._metrics_pending: set[str] = set()
-        self._since: dict[str, str | None] = {}
         self._last_search: tuple[str, list] = ("", [])
         self._standup_days = 1
         self._highlighted: str | None = None

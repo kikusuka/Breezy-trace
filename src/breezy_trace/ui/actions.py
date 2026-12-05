@@ -228,7 +228,6 @@ class TraceActions:
     def _activate_project(self, project: Project) -> None:
         self.unregistered_root = None
         self.active_project = project
-        self._since[project.id] = project.last_opened_at
         self._project_opened_at = self._now()
         self._note_added_this_session = False
         self._exit_note_asked = False
@@ -717,7 +716,6 @@ class TraceActions:
         self._states.pop(project.id, None)
         self._history.pop(project.id, None)
         self._metrics.pop(project.id, None)
-        self._since.pop(project.id, None)
         self._boot_ids = [item for item in self._boot_ids if item != project.id]
         self._highlighted = None
         if self.active_project is not None and self.active_project.id == project.id:
