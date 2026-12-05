@@ -28,7 +28,7 @@ class TraceRendering:
     def _refresh_topbar(self) -> None:
         assert self._main is not None
         bar_text = Text()
-        bar_text.append("trace", style=f"bold {PALETTE['primary']}")
+        bar_text.append("Breezy Trace", style=f"bold {PALETTE['primary']}")
         project = self.active_project
         if self.current_view in LOBBY_VIEWS or project is None:
             bar_text.append("  ·  by Breezy Labs", style=PALETTE["muted"])

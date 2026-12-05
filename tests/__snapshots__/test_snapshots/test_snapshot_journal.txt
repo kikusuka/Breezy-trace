@@ -1,4 +1,4 @@
-trace  ›  demo-project   main  ✓   ? help
+Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ JOURNAL ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -34,4 +34,4 @@ Breezy Trace
 ││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette
+ q Quit  ? Help  : Commands  n Note  / Search  esc Lobby  t Task  d Decision  x Done  T Theme

@@ -1,4 +1,4 @@
-trace  ·  by Breezy Labs   ? help
+Breezy Trace  ·  by Breezy Labs   ? help
 Breezy Trace
 ╭─ PROJECTS ─────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    │
@@ -16,4 +16,4 @@ Breezy Trace
 │tasks, decisions and Git state,│
 │kept per project and stored only on this│
 │machine.│
- q Quit  ? Help  : Palette  o Ad▏ctrl+p Palette
+ q Quit  ? Help  : Commands  o Add repo  n New

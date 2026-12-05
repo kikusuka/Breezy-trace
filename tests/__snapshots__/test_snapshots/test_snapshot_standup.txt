@@ -1,4 +1,4 @@
-trace  ·  by Breezy Labs   1 project   ? help
+Breezy Trace  ·  by Breezy Labs   1 project   ? help
 Breezy Trace
 ╭─ PROJECTS ─────────────────────────────╮╭─ STANDUP ───────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││Standup · last 24 hours   u cycles 1 / 3 / 7 days · Esc lobby│
@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Palette  / Search  u Standup  esc Lobby  r Refresh  T Theme ▏ctrl+p Palette
+ q Quit  ? Help  : Commands  / Search  u Standup  esc Lobby  T Theme
