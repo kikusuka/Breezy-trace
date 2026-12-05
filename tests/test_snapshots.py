@@ -62,7 +62,9 @@ def _init_repo(path: Path, commit: bool = True) -> Path:
         ["git", "init", "-b", "main", str(path)], check=True, capture_output=True, text=True
     )
     if commit:
-        (path / "app.py").write_text("print('hi')\n", encoding="utf-8")
+        # Bytes, not write_text: text mode would turn "\n" into CRLF on Windows
+        # and change both the file size and the commit SHA shown in views.
+        (path / "app.py").write_bytes(b"print('hi')\n")
         subprocess.run(
             ["git", "-C", str(path), "add", "."], check=True, capture_output=True, text=True
         )
@@ -111,6 +113,9 @@ def _snap(pilot, tmp_path: Path, snapshot) -> None:
     text = _screen_text(pilot.app.export_screenshot())
     for volatile in (str(tmp_path), str(database_path()), str(data_dir())):
         text = text.replace(volatile, "<VOLATILE>")
+    # Path separators differ per OS; everything left is display text, so
+    # normalise to forward slashes for a platform-independent snapshot.
+    text = text.replace("\\", "/")
     snap = snapshot.use_extension(TextSnapshotExtension)
     assert text == snap
 
