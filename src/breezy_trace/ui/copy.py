@@ -109,6 +109,8 @@ HELP_KEYS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
                 "Show standup; press again for 3 and 7 days · CLI: breezy-trace standup [--days N]",
             ),
             ("/", "Search notes, tasks, and decisions · CLI: breezy-trace search QUERY"),
+            ("S (lobby)", "Cycle project order: recent, name, attention"),
+            ("F (lobby)", "Cycle project filter: all, needs attention"),
             (": / Ctrl+P", "Open the command palette with every action"),
             ("r", "Refresh the current view"),
             ("T / F2", "Switch theme; your choice is remembered"),

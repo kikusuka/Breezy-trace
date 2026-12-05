@@ -53,6 +53,8 @@ class TraceRendering:
     def _render(self, view: str, body: RenderableType) -> None:
         assert self._main is not None
         lobby = view in LOBBY_VIEWS
+        if view == "home":
+            self._sync_project_table()
         self._view_seq += 1
         self.current_view = view
         self._main.query_one("#project-list").display = lobby

@@ -1,6 +1,6 @@
 Breezy Trace  ·  by Breezy Labs   ? help
 Breezy Trace
-╭─ PROJECTS ─────────────────────────────────╮
+╭─ PROJECTS · recent · all ──────────────────╮
 │ PROJECT         STATE    30 DAYS    │
 ││
 ││

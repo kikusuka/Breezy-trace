@@ -1,6 +1,6 @@
 Breezy Trace  ·  by Breezy Labs   1 project   ? help
 Breezy Trace
-╭─ PROJECTS ─────────────────────────────╮╭─ SEARCH ────────────────────────────────────────────────────────────────╮
+╭─ PROJECTS · recent · all ──────────────╮╭─ SEARCH ────────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││2 results for "sqlite"│
 │ ●  demo-project    ✓        ▁▁▁▁▁▁▁▁▁▁ │││
 │││decision  demo-project     Storage  just now│

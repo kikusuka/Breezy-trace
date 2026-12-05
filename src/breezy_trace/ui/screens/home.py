@@ -5,8 +5,10 @@ from pathlib import Path
 
 from rich.text import Text
 
+from breezy_trace.core.lobby import build_lobby, left_off_label, state_age_label
 from breezy_trace.core.series import rebucket
 from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.lobby import left_off_summaries
 from breezy_trace.services.metrics import WEEKDAY_NAMES, lobby_metrics
 from breezy_trace.services.registry import project_root_reason
 from breezy_trace.ui.text import _clean, _heading, _kv
@@ -75,6 +77,13 @@ class LobbyView:
             out.append(f"  ·  {len(attention)} need attention", style=PALETTE["dirty"])
         else:
             out.append("  ·  all clean", style=PALETTE["clean"])
+        loaded_at = [
+            self._state_loaded_at[pid] for pid in self._states if pid in self._state_loaded_at
+        ]
+        if loaded_at:
+            stale = state_age_label(min(loaded_at), self._now())
+            if stale is not None:
+                out.append(f"  ·  {stale}", style=PALETTE["muted"])
         out.append("\n")
         if self.unregistered_root is not None:
             out.append(
@@ -88,6 +97,29 @@ class LobbyView:
                 "to remove it from Breezy Trace; your files are not touched.\n",
                 style=f"bold {PALETTE['dirty']}",
             )
+
+        left_off = left_off_summaries(self.registry.db_path)
+        picked: list[tuple] = []
+        for item in build_lobby(self._lobby_items(), "recent", self._lobby_filter):
+            left = left_off.get(item.project_id)
+            if left is not None and (left.last_seen or left.last_note or left.open_tasks):
+                picked.append((item, left))
+            if len(picked) == 3:
+                break
+        if picked:
+            _heading(out, "Pick up where you left off", "most recent first")
+            for item, left in picked:
+                status = self._states.get(item.project_id)
+                out.append(
+                    glyph("node") + " ",
+                    style=state_color(status) if status is not None else PALETTE["faint"],
+                )
+                out.append(item.name, style=f"bold {PALETTE['text']}")
+                label = left_off_label(left, self._now())
+                if label:
+                    out.append(f"   {label}\n", style=PALETTE["muted"])
+                else:
+                    out.append("\n")
 
         names = {item.id: item.name for item in projects}
         overall = lobby_metrics(
@@ -184,7 +216,7 @@ class LobbyView:
             style=PALETTE["faint"],
         )
         out.append(
-            "Enter open · o add existing repo · n new project · c clone from URL · "
+            "Enter open · S sort · F filter · o add repo · n new · c clone · "
             "Delete remove · ? help\n",
             style=PALETTE["faint"],
         )
