@@ -1,0 +1,114 @@
+"""Unit tests for the Resume v2 view model (core/resume.py)."""
+
+from datetime import UTC, datetime
+
+from breezy_trace.core.resume import ResumeInput, TimelineRow, build_resume
+
+NOW = datetime(2026, 2, 10, 12, 0, tzinfo=UTC)
+
+
+def _base(**over):
+    kwargs = {
+        "name": "demo",
+        "path": "/tmp/demo",
+        "previous_visit_opened": "2026-02-09T09:00:00+00:00",
+        "previous_visit_closed": "2026-02-09T10:30:00+00:00",
+    }
+    kwargs.update(over)
+    return ResumeInput(**kwargs)
+
+
+def test_first_visit_state():
+    vm = build_resume(_base(previous_visit_opened=None, previous_visit_closed=None), NOW)
+    assert vm.first_visit is True
+    assert vm.welcome_back is None
+    assert vm.next_up == []
+
+
+def test_welcome_back_last_seen_duration_and_stats():
+    vm = build_resume(
+        _base(
+            last_note_title="fixed the bug",
+            last_note_body="root cause was a race " * 20,
+            since_commits=3,
+            since_files=2,
+            since_added=40,
+            since_deleted=10,
+        ),
+        NOW,
+    )
+    wb = vm.welcome_back
+    assert wb is not None
+    assert wb.last_seen  # format_when relative to NOW, tz-dependent
+    assert wb.duration == "1 hour"  # 09:00 -> 10:30 is 90 min -> "1 hour"
+    assert wb.note_title == "fixed the bug"
+    assert wb.note_snippet is not None and len(wb.note_snippet) <= 140
+    assert wb.commits == 3 and wb.files_changed == 2
+    assert wb.lines_added == 40 and wb.lines_deleted == 10
+
+
+def test_welcome_back_open_visit_has_no_duration():
+    vm = build_resume(_base(previous_visit_closed=None), NOW)
+    assert vm.welcome_back is not None
+    assert vm.welcome_back.duration is None
+
+
+def test_next_up_oldest_open_tasks_limited_with_why():
+    tasks = [(f"task {i}", f"2026-02-0{i + 1}T00:00:00+00:00") for i in range(5)]
+    vm = build_resume(_base(open_tasks=tasks), NOW)
+    assert len(vm.next_up) == 3
+    assert all(item.why.startswith("open task") for item in vm.next_up)
+    assert all(item.hint for item in vm.next_up)
+
+
+def test_timeline_entries_carry_glyph_badge_and_done_flag():
+    rows = [
+        TimelineRow("2026-02-09T09:00:00+00:00", "note", "human:tui", "hello"),
+        TimelineRow("2026-02-09T08:00:00+00:00", "task", "human:tui", "ship it", done=True),
+        TimelineRow("2026-02-09T07:00:00+00:00", "decision", "agent:claude", "use sqlite"),
+        TimelineRow("2026-02-09T06:00:00+00:00", "visit", "system", "opened"),
+    ]
+    vm = build_resume(_base(events=rows), NOW)
+    assert [e.kind for e in vm.timeline] == ["note", "task", "decision", "visit"]
+    assert vm.timeline[0].badge == "you"
+    assert vm.timeline[1].glyph == "clean"  # done task upgrades glyph
+    assert vm.timeline[2].badge == "agent:claude"  # unknown source falls back to raw
+
+
+def test_timeline_bounded_to_preview_size():
+    rows = [
+        TimelineRow(f"2026-02-09T{i:02d}:00:00+00:00", "note", "human:tui", f"n{i}")
+        for i in range(20)
+    ]
+    vm = build_resume(_base(events=rows), NOW)
+    assert len(vm.timeline) == 8
+
+
+def test_git_unavailable_leaves_status_none():
+    vm = build_resume(_base(status=None), NOW)
+    assert vm.status is None
+    assert vm.name == "demo"
+
+
+def test_remote_label_passthrough():
+    vm = build_resume(_base(remote_label="origin · github.com/x/y"), NOW)
+    assert vm.remote_label == "origin · github.com/x/y"
+
+
+def test_working_tree_counts_passthrough():
+    vm = build_resume(_base(staged=1, modified=2, untracked=3, conflicts=1, stashes=2), NOW)
+    assert (vm.staged, vm.modified, vm.untracked) == (1, 2, 3)
+    assert vm.conflicts == 1 and vm.stashes == 2
+
+
+def test_commands_passthrough():
+    vm = build_resume(
+        _base(commands=[("pytest", "pyproject.toml"), ("breezy-trace", "entry point")]), NOW
+    )
+    assert vm.commands == [("pytest", "pyproject.toml"), ("breezy-trace", "entry point")]
+
+
+def test_note_snippet_collapses_whitespace():
+    vm = build_resume(_base(last_note_body="line one\n\n  line   two"), NOW)
+    assert vm.welcome_back is not None
+    assert vm.welcome_back.note_snippet == "line one line two"
