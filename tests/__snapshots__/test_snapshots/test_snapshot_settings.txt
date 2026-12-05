@@ -10,6 +10,8 @@ Breezy Trace
 ││
 │APPEARANCE│
 │Theme: Breezy Light (logo aqua-blue)  (press T or F2 to switch)│
+│Motion: on  (breezy-trace config motion off)│
+│Glyphs: full / basic / ascii via BREEZY_TRACE_GLYPHS│
 ││
 │BACKUP & RESTORE│
 │Key: b  back up the database now│
@@ -26,8 +28,6 @@ Breezy Trace
 ││
 │HELP│
 │Press ? or F1 anywhere for every key and every manual feature.│
-││
-││
 ││
 ││
 ││

@@ -23,6 +23,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ## Unreleased
 
 ### Added
+- Design system (`docs/DESIGN-SYSTEM.md`): colour-role tokens incl. new `agent`, `warning` and `accent` roles; `contrast` (high-contrast black/white, yellow focus) and `mono` (achromatic) themes alongside `sky`/`midnight`; `NO_COLOR`/`TERM=dumb` auto-selects `mono`; `ascii` glyph set via `BREEZY_TRACE_GLYPHS`; reduced motion via `BREEZY_TRACE_REDUCE_MOTION=1` or `breezy-trace config motion off`; `fit()` display-cell-width truncation helper; WCAG contrast test over all themes/roles.
 - `visits` table (schema v5) recording when each project page was opened and closed, for future welcome-back flows (ADR-003).
 - `breezy_trace.core.time`: the single UTC-storage and local-display time module, with `format_when` for relative-plus-absolute timestamps.
 - `events` table (schema v6): an append-only project timeline with provenance (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`). Notes, tasks, decisions and visits now append events in the same transaction as the row they describe; existing data is backfilled and honestly marked `system`/`backfilled`. The first pending migration now takes an automatic pre-migration backup beside the database (ADR-002).

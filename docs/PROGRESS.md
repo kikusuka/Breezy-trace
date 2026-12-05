@@ -7,6 +7,7 @@
 - [x] M2 — Time (ready for maintainer review on `m02-time`).
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
+- [ ] M5 — Design system (in progress on `m05-design-system`).
 
 ## M0 notes
 
