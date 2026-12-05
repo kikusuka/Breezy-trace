@@ -1,4 +1,4 @@
-trace  ›  demo-project   main  √   ? help
+trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ RESUME ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -7,9 +7,9 @@ Breezy Trace
 │Local only · no Git remote│
 ││
 │WORKING TREERECENT COMMITS│
-│main√e5b9f46  5 Jan 2026  first                               │
+│main✓e5b9f46  5 Jan 2026  first                               │
 │0 staged · 0 modified · 0 untracked│
-│Commits 30d  ······························  0HOT FILES  most changed · 30 days│
+│Commits 30d  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  0HOT FILES  most changed · 30 days│
 │7d 0 · streak 0d (best 0d) · more on the Metrics tab No changes in the last 30 days.│
 │(2)│
 ││

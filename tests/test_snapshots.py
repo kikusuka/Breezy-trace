@@ -26,7 +26,7 @@ class TextSnapshotExtension(SingleFileSnapshotExtension):
     text is what a refactor must preserve, so that is what we compare.
     """
 
-    _file_extension = "txt"
+    file_extension = "txt"
     _write_mode = WriteMode.TEXT
 
 

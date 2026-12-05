@@ -12,7 +12,7 @@ Breezy Trace
 
 ╭─ LOBBY ────────────────────────────────────╮
 │Welcome to Breezy Trace│
-│Project memory for the terminal: notes,▆│
+│Project memory for the terminal: notes,▂│
 │tasks, decisions and Git state,│
 │kept per project and stored only on this│
 │machine.│

@@ -1,4 +1,4 @@
-trace  ›  demo-project   main  √   ? help
+trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ SETTINGS ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮

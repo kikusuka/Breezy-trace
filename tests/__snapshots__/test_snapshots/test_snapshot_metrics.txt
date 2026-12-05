@@ -1,4 +1,4 @@
-trace  ›  demo-project   main  √   ? help
+trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ METRICS ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
@@ -12,13 +12,13 @@ Breezy Trace
 │Refs          1 branches · 0 remote · 0 tagsFri   0│
 │Contributors  0 in the last 84 daysSat   0│
 │Sun   0│
-│VELOCITYHours  ························│
+│VELOCITYHours  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁│
 │7 days        0 commits       00    06    12    18    │
 │30 days       0 commits│
 │84 days       0 commitsCONTRIBUTORS  last 84 days│
 │Active days   0 of the last 30No commits in this window.│
 │Streak        0 days now · best 0│
-│12 weeks      ············LANGUAGES  by tracked file size│
+│12 weeks      ▁▁▁▁▁▁▁▁▁▁▁▁LANGUAGES  by tracked file size│
 │████████████████████████████████████│
 │CHURN  last 30 days● Python      100.0%  13 B│
 │Added         +0 lines│
