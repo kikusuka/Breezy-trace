@@ -9,7 +9,7 @@ Breezy Trace
 │Database: <VOLATILE>│
 ││
 │APPEARANCE│
-│Theme: Breezy Light (logo aqua-blue)  (press T or F2 to switch)│
+│Theme: Breezy Light (pale ice)  (press T or F2 to switch)│
 │Motion: on  (breezy-trace config motion off)│
 │Glyphs: full / basic / ascii via BREEZY_TRACE_GLYPHS│
 ││

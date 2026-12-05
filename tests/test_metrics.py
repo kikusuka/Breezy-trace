@@ -116,7 +116,7 @@ def test_collect_repo_metrics_handles_empty_and_missing_repositories(tmp_path: P
 def test_themes_switch_in_place_and_stay_blue_family() -> None:
     try:
         assert theme.apply_theme("sky") == "sky"
-        assert theme.is_light_theme() and theme.PALETTE["bg"] == "#3E9FD8"
+        assert theme.is_light_theme() and theme.PALETTE["bg"] == "#F0F9FF"
         light_heat = list(theme.HEAT)
         assert theme.apply_theme("midnight") == "midnight"
         assert not theme.is_light_theme() and theme.PALETTE["bg"] == "#04122E"

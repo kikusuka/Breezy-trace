@@ -3,10 +3,10 @@
 Colour carries meaning here, never decoration: green is clean, amber is uncommitted
 work, coral needs attention, blue is Breezy identity and unpushed commits, violet marks
 decisions, teal marks agent-sourced entries, and soft amber is a warning. Four themes
-ship: ``sky`` (light blue, the default), ``midnight`` (dark blue), ``contrast``
-(high contrast black/white with a yellow focus ring) and ``mono`` (achromatic, no
-colour at all). ``mono`` is selected automatically when ``NO_COLOR`` is set or the
-terminal reports ``TERM=dumb``.
+ship: ``midnight`` (dark navy, the default), ``sky`` (pale ice light theme with
+ocean-blue accents), ``contrast`` (high contrast black/white with a yellow focus
+ring) and ``mono`` (achromatic, no colour at all). ``mono`` is selected
+automatically when ``NO_COLOR`` is set or the terminal reports ``TERM=dumb``.
 
 ``PALETTE``, ``HEAT``, ``BLUE_RAMP``, ``LOGO_ROW_COLORS`` and ``CATEGORY`` are mutated
 in place by :func:`apply_theme`, so every module that imported them sees the active theme.
@@ -19,32 +19,32 @@ from breezy_trace.ui.theme.glyphs import glyph
 
 THEMES: dict[str, dict] = {
     "sky": {
-        "label": "Breezy Light (logo aqua-blue)",
+        "label": "Breezy Light (pale ice)",
         "light": True,
         "palette": {
-            "bg": "#3E9FD8",
-            "surface": "#6FD3E0",
-            "raised": "#B4F1F5",
-            "border": "#06496F",
-            "border-focus": "#031A3D",
-            "text": "#031A3D",
-            "muted": "#083156",
-            "faint": "#194A6F",
-            "primary": "#062B66",
-            "accent": "#062C62",
-            "ice": "#062964",
-            "clean": "#003523",
-            "dirty": "#492600",
-            "danger": "#640019",
-            "ahead": "#062B66",
-            "decision": "#371B6F",
-            "agent": "#063430",
-            "warning": "#412A00",
+            "bg": "#F0F9FF",
+            "surface": "#E0F2FE",
+            "raised": "#BAE6FD",
+            "border": "#0284C7",
+            "border-focus": "#075985",
+            "text": "#0F172A",
+            "muted": "#475569",
+            "faint": "#64748B",
+            "primary": "#075985",
+            "accent": "#1D4ED8",
+            "ice": "#0C4A6E",
+            "clean": "#166534",
+            "dirty": "#9A3412",
+            "danger": "#B91C1C",
+            "ahead": "#075985",
+            "decision": "#6D28D9",
+            "agent": "#115E59",
+            "warning": "#854D0E",
         },
-        "heat": ("#5BC2D6", "#3AA3D0", "#1B7DC4", "#0B55A8", "#06306B"),
-        "ramp": ("#0B5AA8", "#0A4A94", "#083A80", "#052B6B", "#031A3D"),
-        "logo": ("#031A3D", "#052A5C", "#073B7C", "#0A4B98", "#0E5BB0"),
-        "category": ("#0B4DB8", "#031A3D", "#5B2DB8", "#00796B", "#A61E6E", "#1F5F8F"),
+        "heat": ("#E0F2FE", "#BAE6FD", "#7DD3FC", "#38BDF8", "#0369A1"),
+        "ramp": ("#38BDF8", "#0284C7", "#0369A1", "#075985", "#0C4A6E"),
+        "logo": ("#082F49", "#0C4A6E", "#075985", "#0369A1", "#0284C7"),
+        "category": ("#2563EB", "#7C3AED", "#0D9488", "#DB2777", "#EA580C", "#475569"),
     },
     "midnight": {
         "label": "Breezy Dark (website navy)",
@@ -131,7 +131,7 @@ THEMES: dict[str, dict] = {
         "category": ("#FFFFFF", "#C8C8C8", "#9E9E9E", "#737373", "#4D4D4D", "#333333"),
     },
 }
-DEFAULT_THEME = "sky"
+DEFAULT_THEME = "midnight"
 
 # Roles drawn as text; each must reach WCAG AA (4.5:1) against every background
 # surface, except ``faint`` which is decoration-only and needs 3:1 (see the
