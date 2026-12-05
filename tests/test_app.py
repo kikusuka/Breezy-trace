@@ -1006,3 +1006,110 @@ def test_lobby_hint_prefills_the_open_dialog(tmp_path: Path, monkeypatch) -> Non
             await pilot.pause()
 
     asyncio.run(exercise())
+
+
+def test_lobby_sort_and_filter_cycle(tmp_path: Path, monkeypatch) -> None:
+    import breezy_trace.services.registry as registry_module
+
+    _isolate(tmp_path, monkeypatch)
+    zebra = _init_repo(tmp_path / "zebra")
+    alpha = _init_repo(tmp_path / "alpha")
+    mid = _init_repo(tmp_path / "mid")
+    (zebra / "dirty.txt").write_text("x", encoding="utf-8")  # attention: untracked
+    registry = registry_module.ProjectRegistry()
+    ids = {
+        p.name: p.id
+        for p in (registry.register(zebra), registry.register(alpha), registry.register(mid))
+    }
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            await settle(pilot)
+            await app.workers.wait_for_complete()
+            await settle(pilot)
+            table = app.query_one("#project-table")
+            # name sort puts alpha first regardless of registration order
+            app.action_cycle_lobby_sort()  # recent -> name
+            await settle(pilot)
+            assert table.ordered_rows[0].key.value == ids["alpha"]
+            assert app._lobby_sort == "name"
+            app.action_cycle_lobby_sort()  # name -> attention
+            await settle(pilot)
+            # attention sort floats the dirty project to the top
+            assert table.ordered_rows[0].key.value == ids["zebra"]
+            # filter attention leaves only the dirty project
+            app.action_cycle_lobby_filter()  # all -> attention
+            await settle(pilot)
+            assert table.row_count == 1
+            assert table.ordered_rows[0].key.value == ids["zebra"]
+            assert app._lobby_filter == "attention"
+            # cycling again returns to all projects
+            app.action_cycle_lobby_filter()
+            await settle(pilot)
+            assert table.row_count == 3
+            # sort/filter keys are lobby-only in the footer
+            assert app.check_action("cycle_lobby_sort", ()) is True
+            app._handle_project_pick(alpha)
+            await settle(pilot)
+            assert app.check_action("cycle_lobby_sort", ()) is False
+
+    asyncio.run(exercise())
+
+
+def test_lobby_pick_up_where_you_left_off(tmp_path: Path, monkeypatch) -> None:
+    import breezy_trace.services.registry as registry_module
+
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "resume-me")
+    registry_module.ProjectRegistry().register(repository)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            project = app.active_project
+            store = JournalStore(app.registry.db_path, source="human:tui")
+            store.add_note(project, "Chose SQLite", "Local-first, no server.")
+            store.add_task(project, "Wire up the picker")
+            await pilot.press("escape")
+            await settle(pilot)
+            assert app.current_view == "home"
+            text = app._home().plain
+            assert "PICK UP WHERE YOU LEFT OFF" in text
+            assert "resume-me" in text
+            assert "note 'Chose SQLite'" in text
+            assert "1 open task" in text
+            assert "last seen" in text
+
+    asyncio.run(exercise())
+
+
+def test_lobby_state_cache_skips_fresh_entries(tmp_path: Path, monkeypatch) -> None:
+    import breezy_trace.services.registry as registry_module
+
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "cached-project")
+    registry_module.ProjectRegistry().register(repository)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            await settle(pilot)
+            await app.workers.wait_for_complete()
+            await settle(pilot)
+            project = app.registry.list_projects()[0]
+            assert project.id in app._states
+            assert project.id in app._state_loaded_at
+            # a second non-forced load finds nothing stale and spawns no worker
+            before = len(app.workers)
+            app._start_state_load(app.registry.list_projects())
+            assert len(app.workers) == before
+            # r forces a fresh check even inside the TTL
+            app.action_refresh_view()
+            await app.workers.wait_for_complete()
+            await settle(pilot)
+            assert project.id in app._states
+
+    asyncio.run(exercise())

@@ -145,6 +145,8 @@ class TraceApp(
         Binding("slash", "search", "Search", key_display="/"),
         Binding("u", "standup", "Standup"),
         Binding("u", "standup_any", "Standup", show=False),
+        Binding("S", "cycle_lobby_sort", "Sort"),
+        Binding("F", "cycle_lobby_filter", "Filter"),
         Binding("escape", "goto('home')", "Lobby"),
         Binding("n", "new_note", "Note"),
         Binding("t", "new_task", "Task"),
@@ -200,6 +202,9 @@ class TraceApp(
         self._parts: dict[str, tuple[Text, Text, Text]] = {}
         self._metrics: dict[str, tuple[float, RepoMetrics | None]] = {}
         self._metrics_pending: set[str] = set()
+        self._state_loaded_at: dict[str, datetime] = {}
+        self._lobby_sort = "recent"
+        self._lobby_filter = "all"
         self._last_search: tuple[str, list] = ("", [])
         self._standup_days = 1
         self._highlighted: str | None = None

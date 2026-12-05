@@ -30,7 +30,16 @@ CONTEXT_KEYS: dict[str, frozenset[str]] = {
 # Keys that only make sense inside a project. Outside one they explain themselves
 # instead of silently doing nothing.
 PROJECT_KEY_HINTS = ui_copy.PROJECT_KEY_HINTS
-LOBBY_ONLY_ACTIONS = frozenset({"open_project", "remove_project", "new_project", "clone_project"})
+LOBBY_ONLY_ACTIONS = frozenset(
+    {
+        "open_project",
+        "remove_project",
+        "new_project",
+        "clone_project",
+        "cycle_lobby_sort",
+        "cycle_lobby_filter",
+    }
+)
 
 NARROW_WIDTH = 80
 WIDE_WIDTH = 100

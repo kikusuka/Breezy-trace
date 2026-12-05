@@ -1,6 +1,6 @@
 Breezy Trace  ·  by Breezy Labs   ? help
 Breezy Trace
-╭─ PROJECTS ─────────────────────────────╮╭─ LOBBY ─────────────────────────────────────────────────────────────────╮
+╭─ PROJECTS · recent · all ──────────────╮╭─ LOBBY ─────────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││Welcome to Breezy Trace│
 │││Project memory for the terminal: notes, tasks, decisions and Git state,│
 │││kept per project and stored only on this machine.│
@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Commands  o Add repo  n New  c Clone  / Search  u Standup  T Theme
+ q Quit  ? Help  : Commands  o Add repo  n New  c Clone  / Search  u Standup  S Sort  F Filter  T Theme

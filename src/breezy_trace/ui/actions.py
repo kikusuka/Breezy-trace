@@ -23,6 +23,7 @@ from textual.widgets import DataTable
 from textual.widgets.data_table import RowDoesNotExist
 
 from breezy_trace.core.config import data_dir
+from breezy_trace.core.lobby import FILTERS, SORT_ORDERS, cycle_order
 from breezy_trace.core.models import Project
 from breezy_trace.services import actions, launchers
 from breezy_trace.services.editor import NOTE_TEMPLATE, edit_text, parse_note_text
@@ -329,6 +330,27 @@ class TraceActions:
             return
         self.push_screen(ProjectPicker(self.unregistered_root), self._handle_project_pick)
 
+    def action_cycle_lobby_sort(self) -> None:
+        """Cycle the lobby project order: recent, name, attention (S)."""
+        if self.screen is not self._main or self.current_view != "home":
+            return
+        self._lobby_sort = cycle_order(self._lobby_sort, SORT_ORDERS)
+        self._render_view("home")
+        self.notify(f"Projects sorted by {self._lobby_sort}.", title="Lobby")
+
+    def action_cycle_lobby_filter(self) -> None:
+        """Cycle the lobby project filter: all, needs attention (F)."""
+        if self.screen is not self._main or self.current_view != "home":
+            return
+        self._lobby_filter = cycle_order(self._lobby_filter, FILTERS)
+        self._render_view("home")
+        self.notify(
+            "Showing every project."
+            if self._lobby_filter == "all"
+            else "Showing projects that need attention.",
+            title="Lobby",
+        )
+
     def action_toggle_exit_note(self) -> None:
         if self.current_view != "settings":
             self.notify("Open Settings with 7 to change the exit note.", severity="warning")
@@ -349,7 +371,7 @@ class TraceActions:
         if self.screen is not self._main:
             return
         if self.current_view == "home":
-            self._start_state_load(self.registry.list_projects())
+            self._start_state_load(self.registry.list_projects(), force=True)
         elif self.current_view == "metrics" and self.active_project is not None:
             self._metrics.pop(self.active_project.id, None)
         self._render_view(self.current_view)
