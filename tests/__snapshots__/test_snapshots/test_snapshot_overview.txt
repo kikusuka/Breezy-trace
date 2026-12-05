@@ -3,7 +3,7 @@ Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ RESUME ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │demo-project│
-│<VOLATILE>\demo-project│
+│<VOLATILE>/demo-project│
 │Local only · no Git remote│
 ││
 │WORKING TREERECENT COMMITS│
