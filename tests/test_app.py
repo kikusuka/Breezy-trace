@@ -190,9 +190,9 @@ def test_resume_page_renders_at_narrow_and_wide_sizes(tmp_path: Path, monkeypatc
                 store.add_decision(project, "Storage", "Keep SQLite")
                 pilot.app.action_goto("overview")
                 await settle(pilot)
-                _header, left, _right = pilot.app._parts["overview"]
+                _header, left, right = pilot.app._parts["overview"]
                 assert "Wire up the picker" in left.plain
-                assert "Keep SQLite" in left.plain
+                assert "Keep SQLite" in right.plain
 
     asyncio.run(exercise())
 
@@ -497,11 +497,22 @@ def test_resume_shows_what_changed_since_the_project_was_last_opened(
             app._handle_project_pick(repository)
             await settle(pilot)
             project = app.active_project
-            app._since[project.id] = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+            # Backdate the open visit into a closed one from three hours ago so
+            # the welcome-back block has a "since then" window to summarise.
+            from breezy_trace.core.database import connect
+
+            opened = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
+            closed = (datetime.now(UTC) - timedelta(hours=2)).isoformat()
+            with connect(app.registry.db_path) as connection, connection:
+                connection.execute(
+                    """UPDATE visits SET opened_at_utc = ?, closed_at_utc = ?
+                       WHERE project_id = ? AND closed_at_utc IS NULL""",
+                    (opened, closed, project.id),
+                )
             app.action_goto("overview")
             await settle(pilot)
             left = app._parts["overview"][1].plain
-            assert "SINCE YOU LAST OPENED" in left and "1 commit by 1 author" in left
+            assert "Since then:" in left and "1 commit" in left
 
     asyncio.run(exercise())
 
@@ -894,8 +905,8 @@ def test_run_lists_detected_commands_and_explains_when_there_are_none(
             app._handle_project_pick(testable)
             await settle(pilot)
             assert (
-                "RUN HERE" in app._parts["overview"][2].plain
-                and "pytest" in app._parts["overview"][2].plain
+                "RUN HERE" in app._parts["overview"][1].plain
+                and "pytest" in app._parts["overview"][1].plain
             )
             app.action_run_command()
             await settle(pilot)

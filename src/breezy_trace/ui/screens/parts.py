@@ -7,10 +7,8 @@ from rich.text import Text
 
 from breezy_trace.core.database import connect
 from breezy_trace.core.models import Project
-from breezy_trace.core.time import format_when
 from breezy_trace.services.depgraph import build_dependency_graph, is_test_path
 from breezy_trace.services.git import commit_graph, parse_graph_line
-from breezy_trace.services.metrics import SinceDigest
 from breezy_trace.ui.text import _clean, _heading
 from breezy_trace.ui.theme import PALETTE
 from breezy_trace.ui.visuals import bar
@@ -18,28 +16,6 @@ from breezy_trace.ui.visuals import bar
 
 class ViewParts:
     """Appendices reused by the overview, git and code screens."""
-
-    def _append_digest(self, out: Text, digest: SinceDigest) -> None:
-        ago = format_when(digest.since, self._now())
-        _heading(out, "Since you last opened", ago)
-        if digest.total_commits == 0:
-            out.append("No new commits.\n", style=PALETTE["muted"])
-            return
-        plural = "s" if digest.total_commits != 1 else ""
-        authors = "s" if digest.authors != 1 else ""
-        out.append(
-            f"{digest.total_commits} commit{plural} by {digest.authors} author{authors}",
-            style=f"bold {PALETTE['text']}",
-        )
-        out.append(f"  +{digest.added}", style=PALETTE["clean"])
-        out.append(f" -{digest.deleted}", style=PALETTE["danger"])
-        out.append(f"  in {digest.files} files\n", style=PALETTE["muted"])
-        for sha, author, subject in digest.commits[:4]:
-            out.append(f"{sha} ", style=PALETTE["primary"])
-            out.append(_clean(subject)[:56])
-            out.append(f"  {_clean(author)}\n", style=PALETTE["faint"])
-        if digest.total_commits > 4:
-            out.append(f"+{digest.total_commits - 4} more\n", style=PALETTE["muted"])
 
     def _append_graph(self, out: Text, path: Path) -> None:
         lines = commit_graph(path, limit=28)
