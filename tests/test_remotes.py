@@ -1,9 +1,14 @@
 import subprocess
 from pathlib import Path
 
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
-from breezy_trace.remotes import list_remotes, parse_remote_url, primary_remote, provider_for
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
+from breezy_trace.services.remotes import (
+    list_remotes,
+    parse_remote_url,
+    primary_remote,
+    provider_for,
+)
 
 
 def test_common_remote_url_shapes_are_parsed() -> None:

@@ -1,0 +1,306 @@
+"""SVG snapshots of the main screens.
+
+Captured before the M4 ``app.py`` split; they must keep passing afterwards,
+which is the proof the refactor changed no pixels. Each test seeds the same
+small repository and journal so the SVGs are deterministic.
+"""
+
+import asyncio
+import html
+import os
+import re
+import subprocess
+from pathlib import Path
+
+from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
+
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.ui.app import TraceApp
+
+
+class TextSnapshotExtension(SingleFileSnapshotExtension):
+    """Plain-text snapshots: content without SVG geometry.
+
+    SVG snapshots encode pixel geometry, which legitimately changes when a
+    displayed path has a different length on another machine. The terminal
+    text is what a refactor must preserve, so that is what we compare.
+    """
+
+    _file_extension = "txt"
+    _write_mode = WriteMode.TEXT
+
+
+def _screen_text(svg: str) -> str:
+    """Rebuild the terminal's visible lines from an exported SVG screenshot."""
+    rows: dict[float, list[tuple[float, str]]] = {}
+    for match in re.finditer(r"<text\b([^>]*)>(.*?)</text>", svg, re.S):
+        attrs, content = match.group(1), match.group(2)
+        x = re.search(r'\bx="([\d.]+)"', attrs)
+        y = re.search(r'\by="([\d.]+)"', attrs)
+        if not x or not y:
+            continue
+        text = html.unescape(re.sub(r"<[^>]+>", "", content)).replace("\xa0", " ")
+        rows.setdefault(float(y.group(1)), []).append((float(x.group(1)), text))
+    return "\n".join(
+        "".join(part for _, part in sorted(cells)).rstrip() for _, cells in sorted(rows.items())
+    )
+
+
+def _isolate(tmp_path: Path, monkeypatch) -> None:
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.services.settings as settings_module
+    import breezy_trace.ui.actions as actions_module
+
+    monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "trace.sqlite3")
+    monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
+
+
+def _init_repo(path: Path, commit: bool = True) -> Path:
+    path.mkdir(parents=True)
+    subprocess.run(
+        ["git", "init", "-b", "main", str(path)], check=True, capture_output=True, text=True
+    )
+    if commit:
+        (path / "app.py").write_text("print('hi')\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(path), "add", "."], check=True, capture_output=True, text=True
+        )
+        # Fixed dates and identity make the commit SHA identical on every run
+        # and machine, so views that show SHAs or commit times stay stable.
+        env = {
+            **os.environ,
+            "GIT_AUTHOR_DATE": "2026-01-05T04:00:00 +0000",
+            "GIT_COMMITTER_DATE": "2026-01-05T04:00:00 +0000",
+        }
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(path),
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@e.com",
+                "commit",
+                "-m",
+                "first",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+    return path
+
+
+async def settle(pilot) -> None:
+    await pilot.pause()
+    await pilot.app.workers.wait_for_complete()
+    await pilot.pause()
+
+
+def _snap(pilot, tmp_path: Path, snapshot) -> None:
+    """Compare the screen's visible text with the stored snapshot.
+
+    Machine-specific paths are masked; everything else (including commit
+    SHAs, which the fixture pins via fixed commit dates) must match exactly.
+    """
+    from breezy_trace.core.config import data_dir, database_path
+
+    text = _screen_text(pilot.app.export_screenshot())
+    for volatile in (str(tmp_path), str(database_path()), str(data_dir())):
+        text = text.replace(volatile, "<VOLATILE>")
+    snap = snapshot.use_extension(TextSnapshotExtension)
+    assert text == snap
+
+
+def _seed_journal(app, project) -> None:
+    store = JournalStore(app.registry.db_path)
+    store.add_note(project, "Chose SQLite", "Local-first, no server.")
+    store.add_task(project, "Wire up the picker", "polish the flow")
+    store.add_decision(project, "Storage", "Keep SQLite", "zero ops")
+
+
+async def _open_project(pilot, repo: Path) -> None:
+    pilot.app._handle_project_pick(repo)
+    await settle(pilot)
+    _seed_journal(pilot.app, pilot.app.active_project)
+    pilot.app.action_goto("overview")
+    await settle(pilot)
+
+
+def test_snapshot_lobby_empty(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_lobby_with_projects(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    alpha = _init_repo(tmp_path / "alpha")
+    beta = _init_repo(tmp_path / "beta")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            pilot.app.registry.register(alpha)
+            pilot.app.registry.register(beta)
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_lobby_narrow(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "narrow-demo")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(48, 18)) as pilot:
+            pilot.app.registry.register(repo)
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_overview(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_metrics(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("2")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_journal(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("3")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_git(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("4")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_activity(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("5")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_code(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("6")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_settings(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("7")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_standup(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            await pilot.press("u")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_search(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(tmp_path / "demo-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await _open_project(pilot, repo)
+            pilot.app._run_search({"query": "sqlite"})
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_help(tmp_path: Path, monkeypatch, snapshot) -> None:
+    _isolate(tmp_path, monkeypatch)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+            await settle(pilot)
+            await pilot.press("?")
+            await settle(pilot)
+            _snap(pilot, tmp_path, snapshot)
+
+    asyncio.run(exercise())

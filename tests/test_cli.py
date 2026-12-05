@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from breezy_trace import cli
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def test_module_entrypoint_reports_version() -> None:

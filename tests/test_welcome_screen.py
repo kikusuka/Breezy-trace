@@ -7,18 +7,20 @@ from types import SimpleNamespace
 
 from textual.widgets import Button
 
-import breezy_trace.app as app_module
-from breezy_trace.app import ProjectPicker, TraceApp
-from breezy_trace.screens import FormScreen
+import breezy_trace.ui.actions as actions_module
+import breezy_trace.ui.render as render_module
+from breezy_trace.ui.app import TraceApp
+from breezy_trace.ui.screens.dialogs import FormScreen
+from breezy_trace.ui.widgets import ProjectPicker
 
 
 def _isolate(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.registry as registry_module
-    import breezy_trace.settings as settings_module
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.services.settings as settings_module
 
     monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "welcome.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(app_module, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
 
 
 def _repo(path: Path) -> Path:
@@ -37,7 +39,7 @@ def test_first_screen_buttons_open_the_same_actions_as_the_keys(
     tmp_path: Path, monkeypatch
 ) -> None:
     _isolate(tmp_path, monkeypatch)
-    monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(render_module, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.delenv("WT_SESSION", raising=False)
 
     async def exercise() -> None:
@@ -65,7 +67,7 @@ def test_first_screen_buttons_open_the_same_actions_as_the_keys(
 
 def test_old_console_tip_can_be_dismissed(tmp_path: Path, monkeypatch) -> None:
     _isolate(tmp_path, monkeypatch)
-    monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(render_module, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.delenv("WT_SESSION", raising=False)
 
     async def exercise() -> None:
@@ -99,7 +101,7 @@ def test_welcome_widgets_hide_once_a_project_is_open(tmp_path: Path, monkeypatch
 
 def test_unregistered_repository_hides_the_second_hint(tmp_path: Path, monkeypatch) -> None:
     _isolate(tmp_path, monkeypatch)
-    monkeypatch.setattr(app_module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(render_module, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.delenv("WT_SESSION", raising=False)
     repository = _repo(tmp_path / "unregistered")
 

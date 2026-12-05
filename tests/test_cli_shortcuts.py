@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from breezy_trace import cli
-from breezy_trace.registry import ProjectError, ProjectRegistry
+from breezy_trace.services.registry import ProjectError, ProjectRegistry
 
 
 def make_repo(path: Path) -> Path:
@@ -39,7 +39,7 @@ def run_cli(monkeypatch, *arguments: str) -> None:
 @pytest.fixture
 def opened(monkeypatch, tmp_path):
     """Run the CLI against a temporary registry and capture the project it opens."""
-    import breezy_trace.registry as registry_module
+    import breezy_trace.services.registry as registry_module
 
     database = tmp_path / "trace.sqlite3"
     monkeypatch.setattr(registry_module, "database_path", lambda: database)

@@ -3,7 +3,7 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
-from breezy_trace.git import commit_activity, hot_files
+from breezy_trace.services.git import commit_activity, hot_files
 
 
 def _git(repo: Path, *args: str) -> None:
@@ -50,7 +50,7 @@ def test_history_helpers_return_empty_outside_a_repository(tmp_path: Path) -> No
 
 
 def test_commit_graph_and_line_parsing(tmp_path: Path) -> None:
-    from breezy_trace.git import commit_graph, parse_graph_line
+    from breezy_trace.services.git import commit_graph, parse_graph_line
 
     repo = tmp_path / "repo"
     repo.mkdir()

@@ -2,7 +2,8 @@ from datetime import date
 
 import pytest
 
-from breezy_trace import visuals
+from breezy_trace.core import series
+from breezy_trace.ui import visuals
 
 
 def test_sparkline_scales_to_peak_and_keeps_zero_lowest() -> None:
@@ -36,14 +37,14 @@ def test_bar_has_minimum_one_cell_for_activity() -> None:
 def test_bucket_days_orders_oldest_first() -> None:
     today = date(2026, 11, 7)
     counts = {date(2026, 11, 7): 3, date(2026, 11, 5): 1}
-    assert visuals.bucket_days(counts, 4, today) == [0, 1, 0, 3]
+    assert series.bucket_days(counts, 4, today) == [0, 1, 0, 3]
 
 
 def test_rebucket_aligns_to_newest_values() -> None:
-    assert visuals.rebucket([1, 1, 1, 1, 1, 1, 1], 3) == [3, 3]
-    assert visuals.rebucket(list(range(84)), 7).__len__() == 12
+    assert series.rebucket([1, 1, 1, 1, 1, 1, 1], 3) == [3, 3]
+    assert series.rebucket(list(range(84)), 7).__len__() == 12
     with pytest.raises(ValueError):
-        visuals.rebucket([1], 0)
+        series.rebucket([1], 0)
 
 
 def test_reveal_text_types_out() -> None:

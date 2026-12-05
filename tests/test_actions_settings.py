@@ -1,9 +1,9 @@
 import subprocess
 from pathlib import Path
 
-from breezy_trace import actions, settings
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services import actions, settings
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def _repo(path: Path) -> Path:

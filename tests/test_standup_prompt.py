@@ -4,9 +4,10 @@ import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from breezy_trace import prompt, standup
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.cli import prompt
+from breezy_trace.services import standup
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 
 ME = "me@example.com"
 

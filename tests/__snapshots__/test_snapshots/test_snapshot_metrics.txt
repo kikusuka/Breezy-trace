@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  √   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ METRICS ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│demo-project  metrics from local Git history · r to recompute│
+││
+│OVERVIEWRHYTHM  when commits happen│
+│Age           11mo  (since 5 Jan 2026)Mon   0│
+│Commits       1 totalTue   0│
+│Last commit   5 JanWed   0│
+│Tracked files 1  ·  13 BThu   0│
+│Refs          1 branches · 0 remote · 0 tagsFri   0│
+│Contributors  0 in the last 84 daysSat   0│
+│Sun   0│
+│VELOCITYHours  ························│
+│7 days        0 commits       00    06    12    18    │
+│30 days       0 commits│
+│84 days       0 commitsCONTRIBUTORS  last 84 days│
+│Active days   0 of the last 30No commits in this window.│
+│Streak        0 days now · best 0│
+│12 weeks      ············LANGUAGES  by tracked file size│
+│████████████████████████████████████│
+│CHURN  last 30 days● Python      100.0%  13 B│
+│Added         +0 lines│
+│Removed       -0 linesHOT FILES  most changed · 30 days│
+│Net           +0 linesNo changes in the last 30 days.│
+│Files touched 0│
+│TODO / FIXME  0 in tracked files│
+│None found.│
+││
+││
+││
+││
+││
+││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette

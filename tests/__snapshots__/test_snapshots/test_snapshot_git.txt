@@ -1,0 +1,37 @@
+trace  ›  demo-project   main  √   ? help
+Breezy Trace
+‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+╭─ GIT ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│GIT INTELLIGENCE · READ ONLY│
+│Current branch: main│
+│Upstream: not configured│
+│Ahead: unknown | Behind: unknown│
+│Remote branch data is cached locally; no fetch is performed.│
+││
+│LOCAL BRANCHES (1)│
+│• main  e5b9f46│
+││
+│CACHED REMOTE BRANCHES (0)│
+││
+│UNPUSHED COMMITS (0)│
+││
+│UPSTREAM-ONLY COMMITS (0)│
+││
+│STASHES (0)│
+││
+│BRANCH GRAPH  local branches, cached remotes, HEAD│
+│*e5b9f46 (HEAD -> main) first│
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ q Quit  ? Help  : Palette  n Note  w Web  v Open in  R Run  / Search  esc Lobby  t Task  d Decision  x ▏ctrl+p Palette

@@ -3,10 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from breezy_trace import actions, editor
-from breezy_trace.depgraph import build_dependency_graph, module_map
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services import actions, editor
+from breezy_trace.services.depgraph import build_dependency_graph, module_map
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 
 FILES = [
     "src/pkg/__init__.py",
@@ -162,7 +162,7 @@ def test_import_todos_creates_tasks_once(tmp_path: Path) -> None:
 
 
 def test_test_paths_are_recognised() -> None:
-    from breezy_trace.depgraph import is_test_path
+    from breezy_trace.services.depgraph import is_test_path
 
     assert is_test_path("tests/test_app.py") and is_test_path("pkg/tests/helpers.py")
     assert is_test_path("pkg/thing_test.py") and not is_test_path("src/pkg/app.py")

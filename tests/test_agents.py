@@ -2,12 +2,12 @@ import json
 import subprocess
 from pathlib import Path
 
-from breezy_trace.agents import (
+from breezy_trace.services.agents import (
     AgentSessionStore,
     discover_claude_sessions,
     discover_opencode_sessions,
 )
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def make_project(tmp_path: Path):
@@ -114,7 +114,7 @@ def test_session_sync_is_repeatable_and_project_scoped(tmp_path: Path, monkeypat
 
 
 def test_agent_metadata_rejects_oversized_json_and_invalid_timestamps(tmp_path: Path) -> None:
-    from breezy_trace.agents import MAX_METADATA_BYTES, _iso, _read_json
+    from breezy_trace.services.agents import MAX_METADATA_BYTES, _iso, _read_json
 
     oversized = tmp_path / "oversized.json"
     oversized.write_text(" " * (MAX_METADATA_BYTES + 1), encoding="utf-8")
@@ -124,7 +124,7 @@ def test_agent_metadata_rejects_oversized_json_and_invalid_timestamps(tmp_path: 
 
 
 def test_agent_metadata_path_limit_is_deterministic(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.agents as agents_module
+    import breezy_trace.services.agents as agents_module
 
     paths = [tmp_path / name for name in ("z.json", "a.json", "m.json")]
     monkeypatch.setattr(agents_module, "MAX_DISCOVERY_FILES", 2)
@@ -136,7 +136,7 @@ def test_agent_metadata_path_limit_is_deterministic(tmp_path: Path, monkeypatch)
 
 
 def test_agent_metadata_reader_rejects_symlinks_and_deep_json(tmp_path: Path) -> None:
-    from breezy_trace.agents import _read_json
+    from breezy_trace.services.agents import _read_json
 
     target = tmp_path / "target.json"
     target.write_text('{"safe": true}', encoding="utf-8")

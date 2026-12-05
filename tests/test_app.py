@@ -5,11 +5,13 @@ from pathlib import Path
 
 from textual.widgets import Input
 
-from breezy_trace import theme, visits
-from breezy_trace.app import ProjectPicker, TraceApp
-from breezy_trace.intro import IntroScreen
-from breezy_trace.journal import JournalStore
-from breezy_trace.screens import ChoiceScreen, FormScreen, HelpScreen
+from breezy_trace.services import visits
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.ui import theme
+from breezy_trace.ui.app import TraceApp
+from breezy_trace.ui.screens.dialogs import ChoiceScreen, FormScreen, HelpScreen
+from breezy_trace.ui.screens.intro import IntroScreen
+from breezy_trace.ui.widgets import ProjectPicker
 
 
 async def settle(pilot) -> None:
@@ -20,13 +22,13 @@ async def settle(pilot) -> None:
 
 
 def _isolate(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.app as app_module
-    import breezy_trace.registry as registry_module
-    import breezy_trace.settings as settings_module
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.services.settings as settings_module
+    import breezy_trace.ui.actions as actions_module
 
     monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "trace.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(app_module, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
 
 
 def _init_repo(path: Path, commit: bool = False) -> Path:
@@ -375,7 +377,7 @@ def test_background_state_loads_while_the_intro_is_showing(tmp_path: Path, monke
     """Regression: results must land on the main screen even with the intro on top."""
     _isolate(tmp_path, monkeypatch)
     repository = _init_repo(tmp_path / "behind-the-intro")
-    import breezy_trace.registry as registry_module
+    import breezy_trace.services.registry as registry_module
 
     registry_module.ProjectRegistry().register(repository)
 
@@ -636,8 +638,8 @@ def _register_with_origin(registry_module, repository: Path, url: str) -> None:
 
 
 def test_remove_project_asks_first_and_never_touches_files(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.registry as registry_module
-    from breezy_trace.screens import ConfirmScreen
+    import breezy_trace.services.registry as registry_module
+    from breezy_trace.ui.screens.dialogs import ConfirmScreen
 
     _isolate(tmp_path, monkeypatch)
     keep = _init_repo(tmp_path / "keep-me")
@@ -675,15 +677,15 @@ def test_remove_project_asks_first_and_never_touches_files(tmp_path: Path, monke
 
 
 def test_resume_shows_where_the_project_lives_and_w_opens_it(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.app as app_module
-    import breezy_trace.registry as registry_module
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.ui.actions as actions_module
 
     _isolate(tmp_path, monkeypatch)
     hosted = _init_repo(tmp_path / "hosted")
     local_only = _init_repo(tmp_path / "local-only")
     _register_with_origin(registry_module, hosted, "git@github.com:example/hosted.git")
     opened: list[str] = []
-    monkeypatch.setattr(app_module.webbrowser, "open", lambda url: opened.append(url) or True)
+    monkeypatch.setattr(actions_module.webbrowser, "open", lambda url: opened.append(url) or True)
 
     async def exercise() -> None:
         async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
@@ -709,11 +711,14 @@ def test_slow_git_never_blocks_the_interface(tmp_path: Path, monkeypatch) -> Non
     """Regression: a slow repository used to freeze every key until its Git calls finished."""
     import threading
 
-    import breezy_trace.app as app_module
+    import breezy_trace.services.git as git_module
+    import breezy_trace.ui.screens.git as git_view_module
+    import breezy_trace.ui.screens.overview as overview_module
+    import breezy_trace.ui.state as state_module
 
     _isolate(tmp_path, monkeypatch)
     repository = _init_repo(tmp_path / "slow-project", commit=True)
-    real = app_module.inspect_status
+    real = git_module.inspect_status
 
     inspect_event = threading.Event()
 
@@ -722,7 +727,8 @@ def test_slow_git_never_blocks_the_interface(tmp_path: Path, monkeypatch) -> Non
         inspect_event.wait(timeout=20.0)
         return real(path)
 
-    monkeypatch.setattr(app_module, "inspect_status", slow)
+    for module in (overview_module, git_view_module, state_module):
+        monkeypatch.setattr(module, "inspect_status", slow)
 
     async def exercise() -> None:
         async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
@@ -825,8 +831,8 @@ def test_clone_project_adds_the_clone_to_the_lobby(tmp_path: Path, monkeypatch) 
 
 
 def test_open_in_offers_editor_folder_and_terminal(tmp_path: Path, monkeypatch) -> None:
-    from breezy_trace import launchers
-    from breezy_trace.screens import ChoiceScreen
+    from breezy_trace.services import launchers
+    from breezy_trace.ui.screens.dialogs import ChoiceScreen
 
     _isolate(tmp_path, monkeypatch)
     repository = _init_repo(tmp_path / "open-in-project")
@@ -864,8 +870,8 @@ def test_open_in_offers_editor_folder_and_terminal(tmp_path: Path, monkeypatch) 
 def test_run_lists_detected_commands_and_explains_when_there_are_none(
     tmp_path: Path, monkeypatch
 ) -> None:
-    from breezy_trace.runners import RunCommand
-    from breezy_trace.screens import ChoiceScreen
+    from breezy_trace.services.runners import RunCommand
+    from breezy_trace.ui.screens.dialogs import ChoiceScreen
 
     _isolate(tmp_path, monkeypatch)
     bare = _init_repo(tmp_path / "bare-project")
@@ -919,7 +925,7 @@ def test_resume_lists_the_changed_files(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_adding_a_plain_folder_offers_to_create_a_repository(tmp_path: Path, monkeypatch) -> None:
-    from breezy_trace.screens import ConfirmScreen
+    from breezy_trace.ui.screens.dialogs import ConfirmScreen
 
     _isolate(tmp_path, monkeypatch)
     plain = tmp_path / "plain-folder"
@@ -947,7 +953,7 @@ def test_adding_a_plain_folder_offers_to_create_a_repository(tmp_path: Path, mon
 
 
 def test_lobby_warns_about_a_registered_home_folder(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.registry as registry_module
+    import breezy_trace.services.registry as registry_module
 
     _isolate(tmp_path, monkeypatch)
     stray = _init_repo(tmp_path / "stray")

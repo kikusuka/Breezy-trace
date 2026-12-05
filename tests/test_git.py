@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.git import inspect_status, recent_commits
+from breezy_trace.services.git import inspect_status, recent_commits
 
 
 def test_git_status_reports_untracked_file(tmp_path: Path) -> None:
@@ -60,7 +60,7 @@ def test_recent_commits_returns_local_history(tmp_path: Path) -> None:
 def test_git_status_labels_detached_head(tmp_path: Path) -> None:
     import subprocess
 
-    from breezy_trace.git import inspect_status
+    from breezy_trace.services.git import inspect_status
 
     subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
     subprocess.run(
@@ -88,7 +88,7 @@ def test_git_status_labels_detached_head(tmp_path: Path) -> None:
 def test_git_status_handles_missing_git(monkeypatch, tmp_path: Path) -> None:
     import subprocess
 
-    from breezy_trace.git import inspect_status
+    from breezy_trace.services.git import inspect_status
 
     def missing_git(*_args, **_kwargs):
         raise FileNotFoundError("git executable not found")
@@ -111,7 +111,7 @@ def test_git_status_counts_newline_filename_as_one_path(tmp_path: Path) -> None:
 
 
 def test_terminal_text_replaces_control_characters() -> None:
-    from breezy_trace.git import _clean_terminal_text
+    from breezy_trace.services.git import _clean_terminal_text
 
     cleaned = _clean_terminal_text("safe\x1b[31mred\x07\nnext")
     assert "\x1b" not in cleaned
@@ -125,7 +125,7 @@ def test_git_status_parses_nul_records_without_creating_newline_filename(
 ) -> None:
     from subprocess import CompletedProcess
 
-    import breezy_trace.git as git_module
+    import breezy_trace.services.git as git_module
 
     monkeypatch.setattr(
         git_module,
@@ -146,6 +146,6 @@ def test_git_status_parses_nul_records_without_creating_newline_filename(
 
 
 def test_terminal_sanitizer_preserves_git_protocol_delimiters() -> None:
-    from breezy_trace.git import _clean_terminal_text
+    from breezy_trace.services.git import _clean_terminal_text
 
     assert _clean_terminal_text("branch\0sha\x1fsubject") == "branch\0sha\x1fsubject"

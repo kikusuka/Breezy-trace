@@ -1,12 +1,12 @@
-"""Tests for breezy_trace.visits: open/close visit records (schema v5)."""
+"""Tests for breezy_trace.services.visits: open/close visit records (schema v5)."""
 
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-from breezy_trace import visits
-from breezy_trace.database import SCHEMA_VERSION, connect
+from breezy_trace.core.database import SCHEMA_VERSION, connect
+from breezy_trace.services import visits
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 

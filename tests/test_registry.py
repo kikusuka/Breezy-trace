@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectError, ProjectRegistry
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectError, ProjectRegistry
 
 
 def make_repo(path: Path) -> Path:
@@ -57,7 +57,7 @@ def test_non_git_directory_is_rejected(tmp_path: Path, monkeypatch) -> None:
             stderr="fatal: not a git repository",
         )
 
-    monkeypatch.setattr("breezy_trace.registry.subprocess.run", git_reports_non_repository)
+    monkeypatch.setattr("breezy_trace.services.registry.subprocess.run", git_reports_non_repository)
 
     with pytest.raises(ProjectError, match="Not inside a Git repository"):
         registry.register(directory)
@@ -102,7 +102,7 @@ def test_non_git_directory_ignores_inherited_git_dir(tmp_path: Path, monkeypatch
             stderr="fatal: not a git repository",
         )
 
-    monkeypatch.setattr("breezy_trace.registry.subprocess.run", git_reports_non_repository)
+    monkeypatch.setattr("breezy_trace.services.registry.subprocess.run", git_reports_non_repository)
 
     with pytest.raises(ProjectError, match="Not inside a Git repository"):
         registry.register(directory)
