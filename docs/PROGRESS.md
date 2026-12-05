@@ -8,7 +8,8 @@
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
 - [x] M5 — Design system (merged via PR #45; follow-ups #46 footer polish, #47 theme identity, #48 intro splash).
-- [ ] M6 — Resume v2 view model and welcome-back/timeline preview (ready for maintainer review on `m06-resume-v2`).
+- [ ] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
+- [ ] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (ready for maintainer review on `m07-lobby-v2`).
 
 ## M0 notes
 
@@ -29,6 +30,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M7 notes
+
+M7 rebuilds the lobby per the roadmap line. `core/lobby.py` is a pure view-model module (`LeftOff`, `LobbyItem`, `build_lobby` sort/filter, `left_off_label`, `state_age_label`, `STATE_TTL_SECONDS`) and `services/lobby.py` adds `left_off_summaries` — three queries total for newest visit, newest note title and open-task count per project. The project table gained sort (`S`: recent → name → attention) and filter (`F`: all → needs attention) keys, lobby-only in the footer via `LOBBY_ONLY_ACTIONS`; `_sync_project_table` rebuilds rows in `build_lobby` order straight from the `_states`/`_history` cache and preserves the cursor by project id, with the mode shown in the panel border title. `_home()` gained a "Pick up where you left off" section (top 3 by recent order respecting the active filter) and a staleness note when the oldest cached Git state exceeds the 120-second TTL. Cache-first loading: `_state_loaded_at` timestamps land with fresh data in `_record_state`, `_start_state_load` skips fresh entries unless forced, `r` forces a reload, and the home view now re-renders once per load batch instead of once per project. 14 unit tests cover the view model and SQL; 3 pilot tests cover sort/filter cycling, the pick-up section and cache skipping. Six snapshots regenerated for the border title, footer keys, help rows and hint line.
 
 ## M6 notes
 
