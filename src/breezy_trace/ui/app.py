@@ -44,7 +44,14 @@ from breezy_trace.ui.screens.search import SearchView
 from breezy_trace.ui.screens.settings import SettingsView
 from breezy_trace.ui.screens.standup import StandupView
 from breezy_trace.ui.state import TraceState
-from breezy_trace.ui.theme import DEFAULT_THEME, PALETTE, apply_theme, css_variables
+from breezy_trace.ui.theme import (
+    DEFAULT_THEME,
+    PALETTE,
+    apply_theme,
+    css_variables,
+    reduce_motion,
+)
+from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import (
     LIST_WIDTH,
     NARROW_WIDTH,
@@ -179,12 +186,13 @@ class TraceApp(
         now: Callable[[], datetime] | None = None,
     ) -> None:
         super().__init__()
-        apply_theme(theme or load_settings().get("theme", DEFAULT_THEME))
+        settings = load_settings()
+        apply_theme(theme or settings.get("theme", DEFAULT_THEME))
         self.registry = ProjectRegistry()
         self.active_project = project
         self.unregistered_root = unregistered_root
         self.current_view = "home"
-        self.intro = intro
+        self.intro = intro and settings.get("motion", "on") != "off" and not reduce_motion()
         self._main: Screen | None = None
         self._boot_ids: list[str] = []
         self._states: dict[str, GitStatus] = {}
@@ -310,7 +318,7 @@ class TraceApp(
         assert self._main is not None
         table = self._main.query_one("#project-table", DataTable)
         table.add_row(
-            Text("○", style=PALETTE["faint"]),
+            Text(glyph("node_open"), style=PALETTE["faint"]),
             project.name,
             Text(""),
             Text(""),

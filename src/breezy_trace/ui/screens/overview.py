@@ -23,6 +23,7 @@ from breezy_trace.services.remotes import list_remotes, primary_remote
 from breezy_trace.services.runners import detect_commands
 from breezy_trace.ui.text import _clean, _heading, _segments_text
 from breezy_trace.ui.theme import PALETTE, is_unavailable
+from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import HISTORY_DAYS
 from breezy_trace.ui.visuals import bar, sparkline
 
@@ -129,7 +130,7 @@ class OverviewView:
 
         _heading(out, f"Open tasks ({len(open_tasks)})")
         for row in open_tasks[:6]:
-            out.append("○ ", style=PALETTE["dirty"])
+            out.append(glyph("node_open") + " ", style=PALETTE["dirty"])
             out.append(_clean(row["title"]) + "\n")
         if len(open_tasks) > 6:
             out.append(f"+{len(open_tasks) - 6} more\n", style=PALETTE["muted"])

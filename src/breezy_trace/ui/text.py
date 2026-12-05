@@ -1,9 +1,11 @@
 """Shared Rich-Text building blocks for every screen."""
 
+from rich.cells import cell_len
 from rich.text import Text
 
 from breezy_trace.core.models import GitStatus
 from breezy_trace.ui.theme import PALETTE, state_segments
+from breezy_trace.ui.theme.glyphs import glyph
 
 MUTED_PREFIXES = (
     "Run:",
@@ -34,6 +36,29 @@ def _clean(value: str) -> str:
     return "".join(ch for ch in value if ch.isprintable() or ch in "\n\t")
 
 
+def fit(text: str, width: int) -> str:
+    """Truncate ``text`` to ``width`` terminal cells with an ellipsis, then pad.
+
+    Width is measured in display cells (``rich.cells.cell_len``) so CJK, emoji and
+    combining characters never break column alignment.
+    """
+    text = _clean(text)
+    if width <= 0:
+        return ""
+    if cell_len(text) > width:
+        keep = width - 1
+        out: list[str] = []
+        used = 0
+        for ch in text:
+            w = cell_len(ch)
+            if used + w > keep:
+                break
+            out.append(ch)
+            used += w
+        text = "".join(out).rstrip() + "…"
+    return text + " " * max(0, width - cell_len(text))
+
+
 def _heading(out: Text, title: str, note: str = "") -> None:
     if out.plain:
         out.append("\n")
@@ -44,7 +69,7 @@ def _heading(out: Text, title: str, note: str = "") -> None:
 
 
 def _kv(out: Text, label: str, value: str, color: str | None = None, width: int = 14) -> None:
-    out.append(f"{label:<{width}}", style=PALETTE["muted"])
+    out.append(fit(label, width), style=PALETTE["muted"])
     out.append(f"{value}\n", style=color or PALETTE["text"])
 
 
@@ -75,7 +100,7 @@ def _colorize(body: str) -> Text:
         stripped = line.strip()
         is_heading = (
             bool(stripped)
-            and not line.startswith((" ", "•", "○"))
+            and not line.startswith((" ", glyph("bullet"), glyph("node_open")))
             and any(ch.isalpha() for ch in stripped)
             and stripped == stripped.upper()
         )

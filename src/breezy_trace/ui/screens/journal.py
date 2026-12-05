@@ -3,6 +3,7 @@
 from breezy_trace.core.models import Project
 from breezy_trace.core.time import format_when
 from breezy_trace.services.journal import JournalStore
+from breezy_trace.ui.theme.glyphs import glyph
 
 
 class JournalView:
@@ -19,17 +20,27 @@ class JournalView:
             "",
             f"NOTES ({len(notes)})",
         ]
+        bullet = glyph("bullet")
+        open_node = glyph("node_open")
         lines.extend(
-            f"• {row['title']}  [{format_when(row['created_at'], self._now())}]" for row in notes
+            bullet
+            + " "
+            + row["title"]
+            + "  ["
+            + format_when(row["created_at"], self._now())
+            + "]"
+            for row in notes
         )
         if not notes:
             lines.append('No notes recorded. Try: breezy-trace note "Next session" --body "..."')
         lines.extend(["", f"OPEN TASKS ({sum(row['status'] == 'open' for row in tasks)})"])
-        lines.extend(f"○ {row['title']}" for row in tasks if row["status"] == "open")
+        lines.extend(open_node + " " + row["title"] for row in tasks if row["status"] == "open")
         if not any(row["status"] == "open" for row in tasks):
             lines.append("No open tasks.")
         lines.extend(["", "RECENT DECISIONS"])
-        lines.extend(f"• {row['title']}: {row['decision']}" for row in decisions)
+        lines.extend(
+            bullet + " " + row["title"] + ": " + row["decision"] for row in decisions
+        )
         if not decisions:
             lines.append("No decisions recorded.")
         lines.extend(

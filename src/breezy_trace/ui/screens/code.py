@@ -8,6 +8,7 @@ from breezy_trace.core.database import connect
 from breezy_trace.core.models import Project
 from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS
 from breezy_trace.ui.text import _colorize
+from breezy_trace.ui.theme.glyphs import glyph
 
 
 class CodeView:
@@ -36,19 +37,25 @@ class CodeView:
             "",
             "INDEXED FILES",
         ]
-        lines.extend(f"• {row['language']}: {row['count']}" for row in files)
+        lines.extend(
+            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in files
+        )
         if not files:
             lines.append("No files indexed yet. Run: breezy-trace code index")
         lines.extend(["", "SYMBOLS"])
-        lines.extend(f"• {row['language']}: {row['count']}" for row in symbols)
+        lines.extend(
+            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in symbols
+        )
         if not symbols:
             lines.append("No symbols indexed.")
         lines.extend(["", "IMPORT RECORDS"])
-        lines.extend(f"• {row['language']}: {row['count']}" for row in imports)
+        lines.extend(
+            f"{glyph('bullet')} {row['language']}: {row['count']}" for row in imports
+        )
         if not imports:
             lines.append("No imports indexed.")
         lines.extend(["", "PARSER SUPPORT"])
-        lines.extend(f"• {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)])
+        lines.extend(f"{glyph('bullet')} {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)])
         lines.extend(
             [
                 "",
