@@ -12,8 +12,8 @@ import tempfile
 import time
 from pathlib import Path
 
-from breezy_trace.code_index import PythonCodeIndex
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.code_index import PythonCodeIndex
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def run_git(root: Path, *args: str) -> None:
