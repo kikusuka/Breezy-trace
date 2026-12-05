@@ -1,7 +1,7 @@
 import subprocess
 from pathlib import Path
 
-from breezy_trace.git import branch_intelligence
+from breezy_trace.services.git import branch_intelligence
 
 
 def run(path: Path, *args: str) -> str:

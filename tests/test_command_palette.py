@@ -6,18 +6,18 @@ from pathlib import Path
 
 from textual.command import CommandList, CommandPalette
 
-from breezy_trace.app import TraceApp
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.registry import ProjectRegistry
+from breezy_trace.ui.app import TraceApp
 
 
 def _isolate(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.app as app_module
-    import breezy_trace.registry as registry_module
-    import breezy_trace.settings as settings_module
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.services.settings as settings_module
+    import breezy_trace.ui.actions as actions_module
 
     monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "palette.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(app_module, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
 
 
 def _repo(path: Path) -> Path:

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.code_index import PythonCodeIndex
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.code_index import PythonCodeIndex
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def make_project(tmp_path: Path):
@@ -132,7 +132,7 @@ def test_search_is_project_scoped_and_validates_limits(tmp_path: Path) -> None:
 
 
 def test_index_reuses_one_database_connection_for_many_files(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.code_index as code_index_module
+    import breezy_trace.services.code_index as code_index_module
 
     root, project, db_path = make_project(tmp_path)
     for number in range(12):
@@ -157,7 +157,7 @@ def test_index_reuses_one_database_connection_for_many_files(tmp_path: Path, mon
 
 
 def test_git_path_discovery_stops_at_candidate_limit(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.code_index as code_index_module
+    import breezy_trace.services.code_index as code_index_module
 
     root, _project, _db_path = make_project(tmp_path)
     for number in range(4):
@@ -175,7 +175,7 @@ def test_git_path_discovery_stops_at_candidate_limit(tmp_path: Path, monkeypatch
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows filenames cannot contain newlines")
 def test_git_path_discovery_keeps_nul_delimited_filenames(tmp_path: Path) -> None:
-    import breezy_trace.code_index as code_index_module
+    import breezy_trace.services.code_index as code_index_module
 
     root, _project, _db_path = make_project(tmp_path)
     unusual = root / "line\nbreak.py"
@@ -185,7 +185,7 @@ def test_git_path_discovery_keeps_nul_delimited_filenames(tmp_path: Path) -> Non
 
 
 def test_source_reader_enforces_byte_limit_without_full_read(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.code_index as code_index_module
+    import breezy_trace.services.code_index as code_index_module
 
     root, _project, _db_path = make_project(tmp_path)
     monkeypatch.setattr(code_index_module, "MAX_FILE_BYTES", 4)

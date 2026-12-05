@@ -14,8 +14,8 @@ from pathlib import Path
 
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 
-from breezy_trace.app import TraceApp
-from breezy_trace.journal import JournalStore
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.ui.app import TraceApp
 
 
 class TextSnapshotExtension(SingleFileSnapshotExtension):
@@ -42,19 +42,18 @@ def _screen_text(svg: str) -> str:
         text = html.unescape(re.sub(r"<[^>]+>", "", content)).replace("\xa0", " ")
         rows.setdefault(float(y.group(1)), []).append((float(x.group(1)), text))
     return "\n".join(
-        "".join(part for _, part in sorted(cells)).rstrip()
-        for _, cells in sorted(rows.items())
+        "".join(part for _, part in sorted(cells)).rstrip() for _, cells in sorted(rows.items())
     )
 
 
 def _isolate(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.app as app_module
-    import breezy_trace.registry as registry_module
-    import breezy_trace.settings as settings_module
+    import breezy_trace.services.registry as registry_module
+    import breezy_trace.services.settings as settings_module
+    import breezy_trace.ui.actions as actions_module
 
     monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "trace.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(app_module, "data_dir", lambda: tmp_path / "data")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
 
 
 def _init_repo(path: Path, commit: bool = True) -> Path:
@@ -107,7 +106,7 @@ def _snap(pilot, tmp_path: Path, snapshot) -> None:
     Machine-specific paths are masked; everything else (including commit
     SHAs, which the fixture pins via fixed commit dates) must match exactly.
     """
-    from breezy_trace.config import data_dir, database_path
+    from breezy_trace.core.config import data_dir, database_path
 
     text = _screen_text(pilot.app.export_screenshot())
     for volatile in (str(tmp_path), str(database_path()), str(data_dir())):

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.journal import JournalStore
-from breezy_trace.registry import ProjectRegistry
+from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 
 
 def registered_project(tmp_path: Path):

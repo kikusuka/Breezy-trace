@@ -3,8 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from breezy_trace import actions
-from breezy_trace.registry import ProjectError, ProjectRegistry
+from breezy_trace.services import actions
+from breezy_trace.services.registry import ProjectError, ProjectRegistry
 
 
 def _expect_error(call, fragment: str) -> None:

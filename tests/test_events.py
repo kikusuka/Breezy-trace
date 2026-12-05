@@ -1,4 +1,4 @@
-"""Tests for breezy_trace.events: append-only timeline and provenance (ADR-002)."""
+"""Tests for breezy_trace.core.events: append-only timeline and provenance (ADR-002)."""
 
 import json
 import sqlite3
@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace import visits
-from breezy_trace.database import SCHEMA_VERSION, connect
-from breezy_trace.events import list_events, record_event
-from breezy_trace.journal import JournalStore
-from breezy_trace.models import Project
+from breezy_trace.core.database import SCHEMA_VERSION, connect
+from breezy_trace.core.events import list_events, record_event
+from breezy_trace.core.models import Project
+from breezy_trace.services import visits
+from breezy_trace.services.journal import JournalStore
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace import updater
+from breezy_trace.services import updater
 
 
 class FakeDistribution:
@@ -18,7 +18,7 @@ class FakeDistribution:
 
 
 def _module_path(tmp_path: Path) -> Path:
-    return tmp_path / "venv" / "lib" / "breezy_trace" / "updater.py"
+    return tmp_path / "venv" / "lib" / "breezy_trace" / "services" / "updater.py"
 
 
 def _detect(
@@ -94,7 +94,7 @@ def test_invalid_direct_url_falls_back_to_pip(monkeypatch, tmp_path):
 
 def test_source_checkout_is_editable_without_metadata(monkeypatch, tmp_path):
     checkout = tmp_path / "checkout"
-    module = checkout / "src" / "breezy_trace" / "updater.py"
+    module = checkout / "src" / "breezy_trace" / "services" / "updater.py"
     module.parent.mkdir(parents=True)
     module.write_text("", encoding="utf-8")
     (checkout / "pyproject.toml").write_text('[project]\nname = "breezy-trace"\n', encoding="utf-8")

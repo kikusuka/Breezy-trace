@@ -3,8 +3,9 @@ import subprocess
 from datetime import date, datetime
 from pathlib import Path
 
-from breezy_trace import metrics, theme, visuals
-from breezy_trace.metrics import collect_repo_metrics, lobby_metrics
+from breezy_trace.services import metrics
+from breezy_trace.services.metrics import collect_repo_metrics, lobby_metrics
+from breezy_trace.ui import theme, visuals
 
 
 def test_parse_commit_log_reads_local_author_time_and_skips_garbage() -> None:

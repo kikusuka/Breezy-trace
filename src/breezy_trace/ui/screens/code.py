@@ -1,0 +1,69 @@
+"""Code tab: index coverage plus dependency-map and symbol stats."""
+
+from contextlib import closing
+
+from rich.console import RenderableType
+
+from breezy_trace.core.database import connect
+from breezy_trace.core.models import Project
+from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS
+from breezy_trace.ui.text import _colorize
+
+
+class CodeView:
+    """The code workspace (``_code``)."""
+
+    def _code(self, project: Project) -> RenderableType:
+        with closing(connect(self.registry.db_path)) as connection, connection:
+            files = connection.execute(
+                "SELECT language, COUNT(*) AS count FROM code_indexed_files "
+                "WHERE project_id = ? GROUP BY language ORDER BY language",
+                (project.id,),
+            ).fetchall()
+            symbols = connection.execute(
+                "SELECT language, COUNT(*) AS count FROM code_symbols "
+                "WHERE project_id = ? GROUP BY language ORDER BY language",
+                (project.id,),
+            ).fetchall()
+            imports = connection.execute(
+                "SELECT language, COUNT(*) AS count FROM code_imports "
+                "WHERE project_id = ? GROUP BY language ORDER BY language",
+                (project.id,),
+            ).fetchall()
+        lines = [
+            "CODE INTELLIGENCE",
+            "Local symbol/import index. Source text is not persisted.",
+            "",
+            "INDEXED FILES",
+        ]
+        lines.extend(f"• {row['language']}: {row['count']}" for row in files)
+        if not files:
+            lines.append("No files indexed yet. Run: breezy-trace code index")
+        lines.extend(["", "SYMBOLS"])
+        lines.extend(f"• {row['language']}: {row['count']}" for row in symbols)
+        if not symbols:
+            lines.append("No symbols indexed.")
+        lines.extend(["", "IMPORT RECORDS"])
+        lines.extend(f"• {row['language']}: {row['count']}" for row in imports)
+        if not imports:
+            lines.append("No imports indexed.")
+        lines.extend(["", "PARSER SUPPORT"])
+        lines.extend(f"• {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)])
+        lines.extend(
+            [
+                "",
+                "Key: i  index symbols and imports now",
+                "",
+                "COMMANDS",
+                "breezy-trace code index",
+                "breezy-trace code languages",
+                "breezy-trace code search QUERY",
+                "breezy-trace code imports [QUERY]",
+                "breezy-trace code calls [QUERY]",
+            ]
+        )
+        text = _colorize("\n".join(lines))
+        text.append("\n")
+        self._append_code_stats(text, project)
+        self._append_dependency_map(text, project)
+        return text

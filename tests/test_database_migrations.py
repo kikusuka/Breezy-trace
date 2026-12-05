@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace.database import SCHEMA_VERSION, connect
+from breezy_trace.core.database import SCHEMA_VERSION, connect
 
 
 def _make_legacy_database(path: Path, version: int) -> None:
@@ -119,7 +119,7 @@ def test_database_refuses_a_newer_schema(tmp_path: Path) -> None:
 
 
 def test_connect_closes_handle_when_schema_is_newer(tmp_path: Path, monkeypatch) -> None:
-    import breezy_trace.database as database_module
+    import breezy_trace.core.database as database_module
 
     path = tmp_path / "future-schema.sqlite3"
     with sqlite3.connect(path) as setup:

@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from breezy_trace import actions, integrate, launchers, runners
-from breezy_trace.git import changed_files, parse_porcelain_z
-from breezy_trace.registry import ProjectError, ProjectRegistry
+from breezy_trace.services import actions, integrate, launchers, runners
+from breezy_trace.services.git import changed_files, parse_porcelain_z
+from breezy_trace.services.registry import ProjectError, ProjectRegistry
 
 
 class FakeKey:
