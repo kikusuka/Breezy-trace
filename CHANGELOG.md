@@ -23,6 +23,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ## Unreleased
 
 ### Added
+- Resume v2 (UX-SPEC 6.3): the project Overview is now built from a pure `breezy_trace.core.resume` view model (`build_resume`) — welcome-back block (last visit, duration, last note, since-then Git stats), next-up placeholder (≤3 open tasks with reasons), a timeline preview from the `events` table with provenance badges, working-tree summary with changed files, and detected run commands. First-visit, no-remote, Git-unavailable and empty states render calmly.
 - Design system (`docs/DESIGN-SYSTEM.md`): colour-role tokens incl. new `agent`, `warning` and `accent` roles; `contrast` (high-contrast black/white, yellow focus) and `mono` (achromatic) themes alongside `sky`/`midnight`; `NO_COLOR`/`TERM=dumb` auto-selects `mono`; `ascii` glyph set via `BREEZY_TRACE_GLYPHS`; reduced motion via `BREEZY_TRACE_REDUCE_MOTION=1` or `breezy-trace config motion off`; `fit()` display-cell-width truncation helper; WCAG contrast test over all themes/roles.
 - `visits` table (schema v5) recording when each project page was opened and closed, for future welcome-back flows (ADR-003).
 - `breezy_trace.core.time`: the single UTC-storage and local-display time module, with `format_when` for relative-plus-absolute timestamps.
