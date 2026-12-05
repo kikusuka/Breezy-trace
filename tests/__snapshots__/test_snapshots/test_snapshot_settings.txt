@@ -5,7 +5,7 @@ Breezy Trace
 │PROJECT SETTINGS│
 ││
 │Active project: demo-project│
-│Project path: <VOLATILE>\demo-project│
+│Project path: <VOLATILE>/demo-project│
 │Database: <VOLATILE>│
 ││
 │APPEARANCE│
