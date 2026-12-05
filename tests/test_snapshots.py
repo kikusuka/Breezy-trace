@@ -10,6 +10,7 @@ import html
 import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
@@ -46,14 +47,24 @@ def _screen_text(svg: str) -> str:
     )
 
 
-def _isolate(tmp_path: Path, monkeypatch) -> None:
+def _isolate(tmp_path: Path, monkeypatch) -> Path:
+    """Point app storage at a short scratch dir and return it.
+
+    pytest's ``tmp_path`` is deep enough that rendered paths wrap onto a
+    second line on some OSes but not others; a short ``mkdtemp`` dir keeps
+    every masked path on one line everywhere.
+    """
     import breezy_trace.services.registry as registry_module
     import breezy_trace.services.settings as settings_module
     import breezy_trace.ui.actions as actions_module
 
-    monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "trace.sqlite3")
-    monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
-    monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
+    # resolve() canonicalises the path the same way the registry does, so the
+    # mask matches even where mkdtemp returns an 8.3 short name (Windows CI).
+    work = Path(tempfile.mkdtemp(prefix="bt-")).resolve()
+    monkeypatch.setattr(registry_module, "database_path", lambda: work / "trace.sqlite3")
+    monkeypatch.setattr(settings_module, "settings_path", lambda: work / "settings.json")
+    monkeypatch.setattr(actions_module, "data_dir", lambda: work / "data")
+    return work
 
 
 def _init_repo(path: Path, commit: bool = True) -> Path:
@@ -102,7 +113,7 @@ async def settle(pilot) -> None:
     await pilot.pause()
 
 
-def _snap(pilot, tmp_path: Path, snapshot) -> None:
+def _snap(pilot, work: Path, snapshot) -> None:
     """Compare the screen's visible text with the stored snapshot.
 
     Machine-specific paths are masked; everything else (including commit
@@ -111,7 +122,7 @@ def _snap(pilot, tmp_path: Path, snapshot) -> None:
     from breezy_trace.core.config import data_dir, database_path
 
     text = _screen_text(pilot.app.export_screenshot())
-    for volatile in (str(tmp_path), str(database_path()), str(data_dir())):
+    for volatile in (str(work), str(database_path()), str(data_dir())):
         text = text.replace(volatile, "<VOLATILE>")
     # Path separators differ per OS; everything left is display text, so
     # normalise to forward slashes for a platform-independent snapshot.
@@ -136,176 +147,176 @@ async def _open_project(pilot, repo: Path) -> None:
 
 
 def test_snapshot_lobby_empty(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
+    work = _isolate(tmp_path, monkeypatch)
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_lobby_with_projects(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    alpha = _init_repo(tmp_path / "alpha")
-    beta = _init_repo(tmp_path / "beta")
+    work = _isolate(tmp_path, monkeypatch)
+    alpha = _init_repo(work / "alpha")
+    beta = _init_repo(work / "beta")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             pilot.app.registry.register(alpha)
             pilot.app.registry.register(beta)
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_lobby_narrow(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "narrow-demo")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "narrow-demo")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(48, 18)) as pilot:
             pilot.app.registry.register(repo)
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_overview(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_metrics(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("2")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_journal(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("3")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_git(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("4")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_activity(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("5")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_code(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("6")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_settings(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("7")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_standup(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("u")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_search(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
-    repo = _init_repo(tmp_path / "demo-project")
+    work = _isolate(tmp_path, monkeypatch)
+    repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await _open_project(pilot, repo)
             pilot.app._run_search({"query": "sqlite"})
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
 
 
 def test_snapshot_help(tmp_path: Path, monkeypatch, snapshot) -> None:
-    _isolate(tmp_path, monkeypatch)
+    work = _isolate(tmp_path, monkeypatch)
 
     async def exercise() -> None:
         async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
             await settle(pilot)
             await pilot.press("?")
             await settle(pilot)
-            _snap(pilot, tmp_path, snapshot)
+            _snap(pilot, work, snapshot)
 
     asyncio.run(exercise())
