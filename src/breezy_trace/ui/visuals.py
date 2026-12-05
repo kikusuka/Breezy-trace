@@ -1,39 +1,33 @@
 """Pure helpers for terminal charts and animation frames (no UI imports)."""
 
 import math
-import os
-import sys
 from collections.abc import Sequence
 
-SPARK_FULL = "▁▂▃▄▅▆▇█"
-SPARK_BASIC = "·░▒▓█"
-SPARK_LEVELS = SPARK_FULL
+from breezy_trace.ui.theme.glyphs import (
+    SPARK_BASIC,
+    SPARK_FULL,
+    glyph,
+    glyph_mode,
+    spark_levels,
+    spinner_frames,
+)
+
+CHECK = glyph("clean")
+SPINNER = spinner_frames()
+SPARK_LEVELS = spark_levels()
+BASIC = glyph_mode() != "full"
 
 
 def basic_glyphs() -> bool:
-    """True where the font probably lacks thin block and braille characters.
-
-    The classic Windows console (Consolas) draws them as empty boxes, Windows Terminal
-    does not. Override with BREEZY_TRACE_GLYPHS=basic or =full.
-    """
-    mode = os.environ.get("BREEZY_TRACE_GLYPHS", "").strip().lower()
-    if mode == "basic":
-        return True
-    if mode == "full":
-        return False
-    return sys.platform == "win32" and not os.environ.get("WT_SESSION")
-
-
-BASIC = basic_glyphs()
-CHECK = "√" if BASIC else "✓"
-SPINNER = "|/-\\" if BASIC else "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+    """True when the active glyph set is not ``full`` (kept for CLI callers)."""
+    return BASIC
 
 
 def sparkline(values: Sequence[int], basic: bool | None = None) -> str:
     """One block character per value; zero is the lowest level, any activity is higher."""
     if not values:
         return ""
-    levels = SPARK_BASIC if (BASIC if basic is None else basic) else SPARK_FULL
+    levels = spark_levels() if basic is None else (SPARK_BASIC if basic else SPARK_FULL)
     peak = max(values)
     if peak <= 0:
         return levels[0] * len(values)
@@ -53,7 +47,7 @@ def heat_level(value: int, peak: int) -> int:
 def bar(value: int, peak: int, width: int) -> str:
     if value <= 0 or peak <= 0 or width <= 0:
         return ""
-    return "█" * max(1, round(width * value / peak))
+    return glyph("block") * max(1, round(width * value / peak))
 
 
 _FONT = {
@@ -102,21 +96,23 @@ def node_positions(width: int, nodes: int) -> list[int]:
 
 
 def trace_path(tick: int, width: int, nodes: int, ticks: int = 18) -> list[tuple[str, int]]:
-    """A line that draws left to right with ``●`` nodes; each cell is ``(char, node_index)``.
+    """A line that draws left to right with node glyphs; each cell is ``(char, node_index)``.
 
     ``node_index`` is -1 for line segments and blanks, so callers can colour each node
     (for example by the Git state of the project it stands for).
     """
     reach = round(width * min(max(tick, 0), ticks) / ticks)
     positions = node_positions(width, nodes)
+    line = glyph("line_h")
+    node = glyph("node")
     cells: list[tuple[str, int]] = []
     for x in range(width):
         if x >= reach:
             cells.append((" ", -1))
         elif x in positions:
-            cells.append(("●", positions.index(x)))
+            cells.append((node, positions.index(x)))
         else:
-            cells.append(("─", -1))
+            cells.append((line, -1))
     return cells
 
 
