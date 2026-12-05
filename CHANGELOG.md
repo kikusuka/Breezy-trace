@@ -30,12 +30,14 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ### Changed
 - Centralised shared terminal UI copy for navigation, command palette, Help, dialogs, first-run actions, intro, and journal action feedback. The wording is now maintained in one catalogue and follows the project’s calm, direct voice.
 - Dates and times across the terminal UI and CLI now show the user's local time as relative plus absolute (for example "3 days ago · Tue 14:20") instead of raw ISO strings or date-only slices.
+- The `breezy_trace` package is now layered into `core` (models, database, config, time, events, series, backup), `services` (registry, journal, git, metrics and the rest of the domain logic), `ui` (Textual app, screens, theme, visuals) and `cli` (the command-line entry point), per ADR-001. All public behaviour is unchanged; `tests/test_layering.py` enforces the import rules and `tests/test_snapshots.py` pins the rendered screens as text snapshots.
 
 ### Fixed
 - Opening a plain folder inside an accidental Git repository rooted at a home folder now offers to initialise that folder as its own repository, while the home-folder safety wall remains in place.
 
 ### Documentation
 - Added the M0 operating agreement, roadmap, design and UX guidance, accessibility/testing strategy, baseline SVG captures, and current-screen audit.
+- Added ADR-001 (layering and package split), ADR-002 (events and provenance), and ADR-003 (time handling).
 
 ## [0.2.0] - 2026-11-18
 
