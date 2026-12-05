@@ -121,11 +121,14 @@ def test_themes_switch_in_place_and_stay_blue_family() -> None:
         assert theme.apply_theme("midnight") == "midnight"
         assert not theme.is_light_theme() and theme.PALETTE["bg"] == "#04122E"
         assert list(theme.HEAT) != light_heat and len(theme.HEAT) == 5
-        assert theme.next_theme("sky") == "midnight" and theme.next_theme("midnight") == "sky"
+        names = list(theme.THEMES)
+        for index, name in enumerate(names):
+            assert theme.next_theme(name) == names[(index + 1) % len(names)]
         assert theme.apply_theme("nonsense") == theme.DEFAULT_THEME
     finally:
         theme.apply_theme(theme.DEFAULT_THEME)
-    assert set(theme.THEMES["sky"]["palette"]) == set(theme.THEMES["midnight"]["palette"])
+    palettes = [set(spec["palette"]) for spec in theme.THEMES.values()]
+    assert all(palette == palettes[0] for palette in palettes)
 
 
 def test_describe_elapsed_and_parse_since() -> None:

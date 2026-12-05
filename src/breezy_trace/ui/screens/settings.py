@@ -20,6 +20,8 @@ class SettingsView:
                 "",
                 "APPEARANCE",
                 f"Theme: {theme_label(current_theme())}  (press T or F2 to switch)",
+                f"Motion: {'on' if load_settings().get('motion', 'on') != 'off' else 'off'}  (breezy-trace config motion off)",
+                "Glyphs: full / basic / ascii via BREEZY_TRACE_GLYPHS",
                 "",
                 "BACKUP & RESTORE",
                 "Key: b  back up the database now",

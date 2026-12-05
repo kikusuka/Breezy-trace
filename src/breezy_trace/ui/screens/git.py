@@ -7,6 +7,7 @@ from rich.console import RenderableType
 from breezy_trace.core.models import Project
 from breezy_trace.services.git import branch_intelligence, inspect_status
 from breezy_trace.ui.text import _colorize
+from breezy_trace.ui.theme.glyphs import glyph
 
 
 class GitView:
@@ -29,17 +30,27 @@ class GitView:
             "",
             f"LOCAL BRANCHES ({len(data['local_branches'])})",
         ]
-        lines.extend(f"• {item['name']}  {item['sha']}" for item in data["local_branches"])
+        lines.extend(
+            f"{glyph('bullet')} {item['name']}  {item['sha']}" for item in data["local_branches"]
+        )
         lines.extend(["", f"CACHED REMOTE BRANCHES ({len(data['remote_branches'])})"])
-        lines.extend(f"• {item['name']}  {item['sha']}" for item in data["remote_branches"])
+        lines.extend(
+            f"{glyph('bullet')} {item['name']}  {item['sha']}" for item in data["remote_branches"]
+        )
         lines.extend(["", f"UNPUSHED COMMITS ({len(data['unpushed_commits'])})"])
-        lines.extend(f"• {item['sha']}  {item['subject']}" for item in data["unpushed_commits"])
+        lines.extend(
+            f"{glyph('bullet')} {item['sha']}  {item['subject']}"
+            for item in data["unpushed_commits"]
+        )
         lines.extend(["", f"UPSTREAM-ONLY COMMITS ({len(data['upstream_only_commits'])})"])
         lines.extend(
-            f"• {item['sha']}  {item['subject']}" for item in data["upstream_only_commits"]
+            f"{glyph('bullet')} {item['sha']}  {item['subject']}"
+            for item in data["upstream_only_commits"]
         )
         lines.extend(["", f"STASHES ({len(data['stashes'])})"])
-        lines.extend(f"• {item['ref']}  {item['subject']}" for item in data["stashes"])
+        lines.extend(
+            f"{glyph('bullet')} {item['ref']}  {item['subject']}" for item in data["stashes"]
+        )
         text = _colorize("\n".join(lines))
         text.append("\n")
         self._append_graph(text, Path(project.path))

@@ -2,15 +2,20 @@
 
 Colour carries meaning here, never decoration: green is clean, amber is uncommitted
 work, coral needs attention, blue is Breezy identity and unpushed commits, violet marks
-decisions. Two blue themes ship: ``sky`` (light blue, the default) and ``midnight``
-(dark blue). This module has no UI-framework imports so the rules stay testable.
+decisions, teal marks agent-sourced entries, and soft amber is a warning. Four themes
+ship: ``sky`` (light blue, the default), ``midnight`` (dark blue), ``contrast``
+(high contrast black/white with a yellow focus ring) and ``mono`` (achromatic, no
+colour at all). ``mono`` is selected automatically when ``NO_COLOR`` is set or the
+terminal reports ``TERM=dumb``.
 
 ``PALETTE``, ``HEAT``, ``BLUE_RAMP``, ``LOGO_ROW_COLORS`` and ``CATEGORY`` are mutated
 in place by :func:`apply_theme`, so every module that imported them sees the active theme.
 """
 
+import os
+
 from breezy_trace.core.models import GitStatus
-from breezy_trace.ui.visuals import CHECK
+from breezy_trace.ui.theme.glyphs import glyph
 
 THEMES: dict[str, dict] = {
     "sky": {
@@ -20,18 +25,21 @@ THEMES: dict[str, dict] = {
             "bg": "#3E9FD8",
             "surface": "#6FD3E0",
             "raised": "#B4F1F5",
-            "border": "#0B6FA8",
+            "border": "#06496F",
             "border-focus": "#031A3D",
             "text": "#031A3D",
-            "muted": "#0A3A66",
-            "faint": "#1F5F8F",
-            "primary": "#0B4DB8",
-            "ice": "#073A8C",
-            "clean": "#00704A",
-            "dirty": "#8F4A00",
-            "danger": "#B3002D",
-            "ahead": "#0B4DB8",
-            "decision": "#5B2DB8",
+            "muted": "#083156",
+            "faint": "#194A6F",
+            "primary": "#062B66",
+            "accent": "#062C62",
+            "ice": "#062964",
+            "clean": "#003523",
+            "dirty": "#492600",
+            "danger": "#640019",
+            "ahead": "#062B66",
+            "decision": "#371B6F",
+            "agent": "#063430",
+            "warning": "#412A00",
         },
         "heat": ("#5BC2D6", "#3AA3D0", "#1B7DC4", "#0B55A8", "#06306B"),
         "ramp": ("#0B5AA8", "#0A4A94", "#083A80", "#052B6B", "#031A3D"),
@@ -45,26 +53,105 @@ THEMES: dict[str, dict] = {
             "bg": "#04122E",
             "surface": "#0A1E45",
             "raised": "#133070",
-            "border": "#1D4286",
+            "border": "#6A83B0",
             "border-focus": "#6DD5DD",
             "text": "#E8F0FF",
             "muted": "#9DB1D6",
             "faint": "#6C84B0",
-            "primary": "#4D94FF",
+            "primary": "#5B9DFF",
+            "accent": "#BFF3F6",
             "ice": "#6DD5DD",
             "clean": "#3DDC97",
             "dirty": "#FFB547",
             "danger": "#FF6B7F",
-            "ahead": "#4D94FF",
+            "ahead": "#5B9DFF",
             "decision": "#B79BFF",
+            "agent": "#2DD4BF",
+            "warning": "#FBBF24",
         },
         "heat": ("#102A5C", "#1D4FA3", "#2F7AE0", "#6DB0FF", "#BFF3F6"),
         "ramp": ("#1D4FA3", "#2F7AE0", "#4D94FF", "#6DD5DD", "#BFF3F6"),
         "logo": ("#BFF3F6", "#6DD5DD", "#4D94FF", "#3C7FE6", "#2F6BD0"),
         "category": ("#4D94FF", "#6DD5DD", "#B79BFF", "#4FD1C5", "#7C9CFF", "#6C84B0"),
     },
+    "contrast": {
+        "label": "High Contrast (black/white, yellow focus)",
+        "light": False,
+        "palette": {
+            "bg": "#000000",
+            "surface": "#000000",
+            "raised": "#000000",
+            "border": "#FFFFFF",
+            "border-focus": "#FFFF00",
+            "text": "#FFFFFF",
+            "muted": "#CCCCCC",
+            "faint": "#999999",
+            "primary": "#FFFFFF",
+            "accent": "#FFFFFF",
+            "ice": "#FFFFFF",
+            "clean": "#FFFFFF",
+            "dirty": "#FFFF00",
+            "danger": "#FFFF00",
+            "ahead": "#FFFFFF",
+            "decision": "#FFFFFF",
+            "agent": "#FFFFFF",
+            "warning": "#FFFF00",
+        },
+        "heat": ("#333333", "#666666", "#999999", "#CCCCCC", "#FFFFFF"),
+        "ramp": ("#666666", "#999999", "#CCCCCC", "#FFFFFF", "#FFFFFF"),
+        "logo": ("#FFFFFF", "#CCCCCC", "#999999", "#666666", "#333333"),
+        "category": ("#FFFFFF", "#CCCCCC", "#999999", "#FFFF00", "#666666", "#333333"),
+    },
+    "mono": {
+        "label": "Monochrome (no colour)",
+        "light": False,
+        "palette": {
+            "bg": "#000000",
+            "surface": "#0A0A0A",
+            "raised": "#141414",
+            "border": "#676767",
+            "border-focus": "#FFFFFF",
+            "text": "#FFFFFF",
+            "muted": "#C8C8C8",
+            "faint": "#8A8A8A",
+            "primary": "#FFFFFF",
+            "accent": "#FFFFFF",
+            "ice": "#FFFFFF",
+            "clean": "#FFFFFF",
+            "dirty": "#FFFFFF",
+            "danger": "#FFFFFF",
+            "ahead": "#FFFFFF",
+            "decision": "#FFFFFF",
+            "agent": "#FFFFFF",
+            "warning": "#FFFFFF",
+        },
+        "heat": ("#1A1A1A", "#333333", "#4D4D4D", "#737373", "#B3B3B3"),
+        "ramp": ("#4D4D4D", "#737373", "#9E9E9E", "#C8C8C8", "#FFFFFF"),
+        "logo": ("#FFFFFF", "#C8C8C8", "#9E9E9E", "#737373", "#4D4D4D"),
+        "category": ("#FFFFFF", "#C8C8C8", "#9E9E9E", "#737373", "#4D4D4D", "#333333"),
+    },
 }
 DEFAULT_THEME = "sky"
+
+# Roles drawn as text; each must reach WCAG AA (4.5:1) against every background
+# surface, except ``faint`` which is decoration-only and needs 3:1 (see the
+# contrast test in tests/test_theme_contrast.py).
+TEXT_ROLES = (
+    "text",
+    "muted",
+    "faint",
+    "primary",
+    "accent",
+    "ice",
+    "clean",
+    "dirty",
+    "danger",
+    "ahead",
+    "decision",
+    "agent",
+    "warning",
+)
+BACKGROUNDS = ("bg", "surface", "raised")
 
 PALETTE: dict[str, str] = {}
 HEAT: list[str] = []
@@ -74,11 +161,31 @@ CATEGORY: list[str] = []
 _active = DEFAULT_THEME
 
 
+def no_color() -> bool:
+    """True when the environment asks for no colour (``NO_COLOR`` or ``TERM=dumb``)."""
+    return "NO_COLOR" in os.environ or os.environ.get("TERM", "") == "dumb"
+
+
+def reduce_motion() -> bool:
+    """True when animation should be skipped (``BREEZY_TRACE_REDUCE_MOTION``)."""
+    return os.environ.get("BREEZY_TRACE_REDUCE_MOTION", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 def apply_theme(name: str) -> str:
-    """Make ``name`` the active theme (unknown names fall back to the default)."""
+    """Make ``name`` the active theme (unknown names fall back to the default).
+
+    ``NO_COLOR``/``TERM=dumb`` always resolve to ``mono`` regardless of ``name``.
+    """
     global _active
     if name not in THEMES:
         name = DEFAULT_THEME
+    if no_color():
+        name = "mono"
     spec = THEMES[name]
     PALETTE.clear()
     PALETTE.update(spec["palette"])
@@ -146,12 +253,12 @@ def state_segments(status: GitStatus) -> list[tuple[str, str]]:
     segments: list[tuple[str, str]] = []
     changed = changed_count(status)
     if changed:
-        segments.append((f"±{changed}", PALETTE["dirty"]))
+        segments.append((f"{glyph('changed')}{changed}", PALETTE["dirty"]))
     if status.ahead:
-        segments.append((f"↑{status.ahead}", PALETTE["ahead"]))
+        segments.append((f"{glyph('ahead')}{status.ahead}", PALETTE["ahead"]))
     if status.behind:
-        segments.append((f"↓{status.behind}", PALETTE["danger"]))
-    return segments or [(CHECK, PALETTE["clean"])]
+        segments.append((f"{glyph('behind')}{status.behind}", PALETTE["danger"]))
+    return segments or [(glyph("clean"), PALETTE["clean"])]
 
 
 def attention_reasons(status: GitStatus) -> list[str]:

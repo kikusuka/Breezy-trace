@@ -20,6 +20,7 @@ from breezy_trace.ui.theme import (
     needs_attention,
     state_color,
 )
+from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import HISTORY_DAYS
 from breezy_trace.ui.visuals import CHECK, heat_level, sparkline
 
@@ -149,7 +150,7 @@ class LobbyView:
         if attention:
             _heading(out, "Needs attention")
             for item, status in attention:
-                out.append("● ", style=state_color(status))
+                out.append(glyph("node") + " ", style=state_color(status))
                 out.append(item.name, style=f"bold {PALETTE['text']}")
                 out.append(f"   on {status.branch}", style=PALETTE["muted"])
                 out.append(f"   {' · '.join(attention_reasons(status))}\n", style=PALETTE["muted"])
@@ -158,7 +159,7 @@ class LobbyView:
         if open_total:
             _heading(out, f"Open tasks ({open_total})", "across all projects")
             for row in store.recent_open_tasks(limit=6):
-                out.append("○ ", style=PALETTE["dirty"])
+                out.append(glyph("node_open") + " ", style=PALETTE["dirty"])
                 out.append(_clean(row["title"]))
                 out.append(f"   {_clean(row['project_name'])}\n", style=PALETTE["muted"])
 

@@ -18,6 +18,7 @@ from breezy_trace.services.metrics import (
 )
 from breezy_trace.ui.text import _clean, _heading, _human_bytes, _kv
 from breezy_trace.ui.theme import CATEGORY, PALETTE
+from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import HISTORY_DAYS, METRICS_TTL_SECONDS
 from breezy_trace.ui.visuals import bar, sparkline, stacked_cells
 
@@ -162,10 +163,10 @@ class MetricsView:
             total = sum(size for _name, size in items) or 1
             cells = stacked_cells([size for _name, size in items], 36)
             for index, count in enumerate(cells):
-                right.append("█" * count, style=CATEGORY[index % len(CATEGORY)])
+                right.append(glyph("block") * count, style=CATEGORY[index % len(CATEGORY)])
             right.append("\n")
             for index, (name, size) in enumerate(items):
-                right.append("● ", style=CATEGORY[index % len(CATEGORY)])
+                right.append(glyph("node") + " ", style=CATEGORY[index % len(CATEGORY)])
                 right.append(f"{name:<12}", style=PALETTE["text"])
                 right.append(f"{size / total * 100:5.1f}%  ", style=PALETTE["muted"])
                 right.append(f"{_human_bytes(size)}\n", style=PALETTE["faint"])

@@ -12,6 +12,7 @@ from breezy_trace.core.series import bucket_days, rebucket
 from breezy_trace.services.git import commit_activity, inspect_status
 from breezy_trace.ui.text import _segments_text
 from breezy_trace.ui.theme import PALETTE, needs_attention, state_color
+from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import HISTORY_DAYS
 from breezy_trace.ui.visuals import sparkline
 
@@ -56,7 +57,10 @@ class TraceState:
         table = self._main.query_one("#project-table", DataTable)
         try:
             table.update_cell(
-                project_id, "state", Text("●", style=state_color(status)), update_width=False
+                project_id,
+                "state",
+                Text(glyph("node"), style=state_color(status)),
+                update_width=False,
             )
             table.update_cell(project_id, "delta", _segments_text(status), update_width=False)
             history = self._history.get(project_id)
