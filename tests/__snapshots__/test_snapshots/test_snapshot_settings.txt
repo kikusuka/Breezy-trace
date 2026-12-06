@@ -34,4 +34,4 @@ Breezy Trace
 │Press ? or F1 anywhere for every key and every manual feature.│
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- esc Lobby  n Note  / Search  t Task  d Decision  x Done  f Focus  : Commands  T Theme  ? Help  q Quit
+ esc Lobby  n Note  / Search  t Task  d Decision  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Quit

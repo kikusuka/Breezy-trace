@@ -146,6 +146,7 @@ def test_import_todos_creates_tasks_once(tmp_path: Path) -> None:
     assert message.startswith("Imported 2 tasks")
     titles = sorted(row["title"] for row in JournalStore(db).list_tasks(project))
     assert titles == ["# FIXME: second thing  [app.py]", "# TODO: first thing  [app.py]"]
+    assert all(row["origin"] == "todo" for row in JournalStore(db).list_tasks(project))
     again = actions.import_todos(db, project)
     assert again.startswith("Imported 0 tasks") and "2 already tracked" in again
     (tmp_path / "proj" / "more.py").write_text(

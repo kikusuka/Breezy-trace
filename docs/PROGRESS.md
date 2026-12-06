@@ -15,7 +15,8 @@
 - [x] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
 - [x] M11 — Settings v2 and validated configuration (merged via PR #55).
 - [x] M12 — Focus sessions tied to the journal timeline (merged via PR #56).
-- [ ] M13 — Commit–focus links (in progress on `m13-commit-focus`).
+- [x] M13 — Commit–focus links (merged via PR #57).
+- [x] M14 — Tasks v2 (merged via PR #NNN).
 
 ## M0 notes
 
@@ -36,6 +37,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M14 notes
+
+M14 gives tasks real fields and a way back from done. Schema v9 adds `priority` (`high`/`normal`/`low`, NOT NULL default `normal`), `due` (nullable ISO `YYYY-MM-DD`, validated by `date.fromisoformat`) and `origin` (`manual`/`todo`) to `project_tasks`; existing rows backfill to `normal`/`manual` and the migration test now simulates v1–v8 (dropping the new columns for pre-v9 fixtures, and the v5 events fixture does the same). `JournalStore.add_task` accepts the new keyword-only fields with validation (`_check_priority`/`_check_due` raise `ValueError`); `list_tasks` returns open work sorted by priority rank then oldest-first and done work by most-recent completion; `reopen_task` flips `done`→`open`, clears `completed_at` and appends a `task` event with `meta.reopened`. `todos --import` tags imported tasks `origin="todo"`. Resume's `open_tasks` is now `list[OpenTask]` (title/created_at/priority/due) and next-up reasons say why — "high priority", "overdue · due …", "due today" — instead of a bare "open task". TUI: the new-task form gains optional priority/due fields (invalid values surface through the existing `_journal_call` error path), `X` reopens via a ChoiceScreen over done tasks, the keymap/palette/footer/help/lobby-stub all carry the new command, and the Journal tab shows priority/due/origin markers plus a capped DONE TASKS section. CLI: `task --priority/--due`, `tasks` text shows `· high · due … · from TODO` markers (plain rows and JSON carry the new columns), `resume --plain` task rows gain priority/due, and `reopen TASK_ID` mirrors `done`. The demo workspace seeds a high-priority task and a low-priority one with a due date. Tests: 4 new service tests (validation, priority/age ordering, completion ordering, reopen semantics), 1 resume-VM reason test, 2 CLI tests (flag roundtrip + reopen, bad-input rejection), reopen coverage inside the forms pilot test, migration parametrization extended to v8, `import_todos` origin assertion; 8 snapshots regenerated (footer gains `X Reopen`, help gains the row, journal layout changed). Fresh verification in a new venv: `455 passed, 3 skipped` (458 collected, 13 text snapshots included), exit 0; Ruff check and format clean, build + twine PASSED, clean-wheel smoke (`task --priority high --due`, `tasks`/`--plain`/`--json`, `done`, `reopen`) OK.
 
 ## M13 notes
 

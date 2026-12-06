@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from breezy_trace.core.resume import ResumeInput, TimelineRow, build_resume
+from breezy_trace.core.resume import OpenTask, ResumeInput, TimelineRow, build_resume
 
 NOW = datetime(2026, 2, 10, 12, 0, tzinfo=UTC)
 
@@ -54,11 +54,32 @@ def test_welcome_back_open_visit_has_no_duration():
 
 
 def test_next_up_oldest_open_tasks_limited_with_why():
-    tasks = [(f"task {i}", f"2026-02-0{i + 1}T00:00:00+00:00") for i in range(5)]
+    tasks = [OpenTask(f"task {i}", f"2026-02-0{i + 1}T00:00:00+00:00") for i in range(5)]
     vm = build_resume(_base(open_tasks=tasks), NOW)
     assert len(vm.next_up) == 3
     assert all(item.why.startswith("open task") for item in vm.next_up)
     assert all(item.hint for item in vm.next_up)
+
+
+def test_next_up_surfaces_priority_and_due_reasons():
+    tasks = [
+        OpenTask("urgent", "2026-02-09T00:00:00+00:00", priority="high"),
+        OpenTask("overdue", "2026-02-08T00:00:00+00:00", due="2026-02-09"),
+        OpenTask("later", "2026-02-07T00:00:00+00:00", due="2026-03-01"),
+    ]
+    vm = build_resume(_base(open_tasks=tasks), NOW)
+    assert "high priority" in vm.next_up[0].why
+    assert "added" in vm.next_up[0].why
+    assert "overdue · due 2026-02-09" in vm.next_up[1].why
+    assert "due 2026-03-01" in vm.next_up[2].why
+    assert (
+        "due today"
+        in build_resume(
+            _base(open_tasks=[OpenTask("t", "2026-02-09T00:00:00+00:00", due="2026-02-10")]), NOW
+        )
+        .next_up[0]
+        .why
+    )
 
 
 def test_timeline_entries_carry_glyph_badge_and_done_flag():

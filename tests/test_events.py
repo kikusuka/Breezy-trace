@@ -210,6 +210,8 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
         connection.execute("DROP TABLE events")
         connection.execute("DROP TABLE focus_commits")
         connection.execute("DROP TABLE focus_sessions")
+        for column in ("priority", "due", "origin"):
+            connection.execute(f"ALTER TABLE project_tasks DROP COLUMN {column}")
         connection.execute("PRAGMA user_version = 5")
 
     with connect(db) as connection:

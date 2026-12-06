@@ -79,7 +79,12 @@ def test_tasks_json_and_plain_share_the_same_records(tmp_path: Path, monkeypatch
 
 def test_write_commands_do_not_accept_output_flags(capsys) -> None:
     parser = cli.build_parser()
-    for argv in (["note", "--json"], ["task", "--plain", "x"], ["done", "--json", "t1"]):
+    for argv in (
+        ["note", "--json"],
+        ["task", "--plain", "x"],
+        ["done", "--json", "t1"],
+        ["reopen", "--json", "t1"],
+    ):
         with pytest.raises(SystemExit):
             parser.parse_args(argv)
     assert "unrecognized arguments" in capsys.readouterr().err
@@ -164,6 +169,65 @@ def test_focus_requires_a_registered_project(tmp_path: Path, monkeypatch, capsys
         _run(monkeypatch, ["breezy-trace", "focus", "start"], cwd=unregistered)
 
     assert "not a registered Git project" in capsys.readouterr().err
+
+
+def test_task_flags_priority_due_and_reopen_roundtrip(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "task", "Ship it", "--priority", "high", "--due", "2030-01-01"],
+        cwd=repo,
+    )
+    assert "Added task: Ship it" in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "tasks"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "high" in out and "due 2030-01-01" in out
+
+    _run(monkeypatch, ["breezy-trace", "tasks", "--plain"], cwd=repo)
+    plain = capsys.readouterr().out
+    assert "high" in plain and "2030-01-01" in plain and "manual" in plain
+
+    store = JournalStore(ProjectRegistry().db_path)
+    project = ProjectRegistry().list_projects()[0]
+    task_id = store.list_tasks(project, "open")[0]["id"]
+
+    _run(monkeypatch, ["breezy-trace", "done", task_id], cwd=repo)
+    assert "Task marked complete." in capsys.readouterr().out
+    _run(monkeypatch, ["breezy-trace", "tasks"], cwd=repo)
+    assert "Ship it" not in capsys.readouterr().out  # open list is empty now
+
+    _run(monkeypatch, ["breezy-trace", "reopen", task_id], cwd=repo)
+    assert "Task reopened." in capsys.readouterr().out
+    _run(monkeypatch, ["breezy-trace", "tasks"], cwd=repo)
+    assert "Ship it" in capsys.readouterr().out
+
+    # Reopening an already-open task fails cleanly.
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "reopen", task_id], cwd=repo)
+    assert "No completed task matched" in capsys.readouterr().err
+
+
+def test_task_rejects_bad_priority_and_due(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    with pytest.raises(SystemExit):
+        _run(
+            monkeypatch,
+            ["breezy-trace", "task", "x", "--priority", "urgent"],
+            cwd=repo,
+        )
+    assert "invalid choice" in capsys.readouterr().err
+
+    with pytest.raises(ValueError, match="due date"):
+        JournalStore(ProjectRegistry().db_path).add_task(
+            ProjectRegistry().list_projects()[0], "x", due="soon"
+        )
 
 
 def test_plain_escapes_tabs_and_newlines_in_fields(capsys) -> None:

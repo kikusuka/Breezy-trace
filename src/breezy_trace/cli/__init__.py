@@ -4,7 +4,7 @@ import argparse
 import os
 import sqlite3
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from breezy_trace import __version__
@@ -240,6 +240,13 @@ def build_parser() -> argparse.ArgumentParser:
     task = commands.add_parser("task", help="Add a task to the current registered project.")
     task.add_argument("title")
     task.add_argument("--details", default="", help="Additional task details.")
+    task.add_argument(
+        "--priority",
+        choices=("high", "normal", "low"),
+        default="normal",
+        help="Task priority (default: normal).",
+    )
+    task.add_argument("--due", default=None, help="Due date as YYYY-MM-DD.")
 
     tasks = commands.add_parser("tasks", help="List tasks for the current registered project.")
     tasks.add_argument("--all", action="store_true", help="Include completed tasks.")
@@ -247,6 +254,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     done = commands.add_parser("done", help="Mark a project task as complete.")
     done.add_argument("task_id")
+
+    reopen = commands.add_parser("reopen", help="Move a completed task back to open.")
+    reopen.add_argument("task_id")
 
     journal = commands.add_parser("journal", help="Show recent notes for the current project.")
     _add_output_flags(journal)
@@ -533,7 +543,18 @@ def _emit_resume_modes(project, registry: ProjectRegistry, mode: str) -> None:
         ]
     )
     for item in data["next_tasks"][:10]:
-        emit_rows([("task", item["id"], item["title"], item["details"])])
+        emit_rows(
+            [
+                (
+                    "task",
+                    item["id"],
+                    item["title"],
+                    item["details"],
+                    item["priority"],
+                    item["due"] or "",
+                )
+            ]
+        )
     for entry in data["recent_notes"]:
         emit_rows([("note", entry["created_at"], entry["title"], entry["body"])])
     for item in data["recent_decisions"]:
@@ -685,6 +706,7 @@ def main() -> None:
         "task",
         "tasks",
         "done",
+        "reopen",
         "journal",
         "decision",
         "sessions",
@@ -897,7 +919,13 @@ def main() -> None:
                             print(f"{name}:{line}  {text}")
                         print(f"{len(found)} TODO/FIXME comment{'s' if len(found) != 1 else ''}.")
             elif args.command == "task":
-                task_id = store.add_task(project, args.title, args.details)
+                task_id = store.add_task(
+                    project,
+                    args.title,
+                    args.details,
+                    priority=args.priority,
+                    due=args.due,
+                )
                 print(f"Added task: {args.title} ({task_id})")
             elif args.command == "tasks":
                 items = store.list_tasks(project, None if args.all else "open")
@@ -911,18 +939,40 @@ def main() -> None:
                             item["id"],
                             item["title"],
                             item["details"],
+                            item["priority"],
+                            item["due"] or "",
+                            item["origin"],
                         )
                         for item in items
                     )
                 else:
+                    today = date.today().isoformat()
                     for item in items:
                         marker = "x" if item["status"] == "done" else " "
-                        print(f"[{marker}] {item['title']}  ({item['id']})")
+                        suffix = ""
+                        if item["priority"] != "normal":
+                            suffix += f"  · {item['priority']}"
+                        if item["due"]:
+                            label = (
+                                f"OVERDUE {item['due']}"
+                                if item["due"] < today
+                                else f"due {item['due']}"
+                            )
+                            suffix += f"  · {label}"
+                        if item["origin"] == "todo":
+                            suffix += "  · from TODO"
+                        print(f"[{marker}] {item['title']}  ({item['id']}){suffix}")
             elif args.command == "done":
                 if store.complete_task(project, args.task_id):
                     print("Task marked complete.")
                 else:
                     print("No open task matched that ID.", file=sys.stderr)
+                    raise SystemExit(1)
+            elif args.command == "reopen":
+                if store.reopen_task(project, args.task_id):
+                    print("Task reopened.")
+                else:
+                    print("No completed task matched that ID.", file=sys.stderr)
                     raise SystemExit(1)
             elif args.command == "sessions":
                 session_store = AgentSessionStore(registry.db_path)

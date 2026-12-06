@@ -3,7 +3,7 @@
 import sqlite3
 import uuid
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from breezy_trace.core.config import database_path
@@ -17,6 +17,31 @@ def _stamp(value: datetime | str | None) -> str:
     """ISO timestamp for ``value``; ``None`` means right now (ADR-003)."""
     moment = parse_timestamp(value) or utc_now()
     return iso_utc(moment)
+
+
+TASK_PRIORITIES = ("high", "normal", "low")
+_PRIORITY_RANK = {"high": 0, "normal": 1, "low": 2}
+
+
+def _check_priority(priority: str) -> str:
+    priority = priority.strip().lower() or "normal"
+    if priority not in TASK_PRIORITIES:
+        raise ValueError("Task priority must be 'high', 'normal' or 'low'.")
+    return priority
+
+
+def _check_due(due: str | None) -> str | None:
+    """A due date is an ISO ``YYYY-MM-DD`` day; anything else is rejected."""
+    if due is None:
+        return None
+    due = due.strip()
+    if not due:
+        return None
+    try:
+        date.fromisoformat(due)
+    except ValueError:
+        raise ValueError("Task due date must be YYYY-MM-DD.") from None
+    return due
 
 
 class JournalStore:
@@ -74,20 +99,30 @@ class JournalStore:
             ).fetchall()
 
     def add_task(
-        self, project: Project, title: str, details: str = "", *, at: datetime | str | None = None
+        self,
+        project: Project,
+        title: str,
+        details: str = "",
+        *,
+        priority: str = "normal",
+        due: str | None = None,
+        origin: str = "manual",
+        at: datetime | str | None = None,
     ) -> str:
         title = title.strip()
         if not title:
             raise ValueError("A task needs a title.")
+        priority, due_day = _check_priority(priority), _check_due(due)
         self._project(project)
         task_id = str(uuid.uuid4())
         now = _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO project_tasks
-                   (id, project_id, title, details, status, created_at)
-                   VALUES (?, ?, ?, ?, 'open', ?)""",
-                (task_id, project.id, title, details, now),
+                   (id, project_id, title, details, status, created_at,
+                    priority, due, origin)
+                   VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)""",
+                (task_id, project.id, title, details, now, priority, due_day, origin),
             )
             record_event(
                 project.id,
@@ -106,15 +141,27 @@ class JournalStore:
         self._project(project)
         if status not in (None, "open", "done"):
             raise ValueError("Task status must be 'open', 'done', or omitted.")
-        query = """SELECT id, title, details, status, created_at, completed_at
+        query = """SELECT id, title, details, status, created_at, completed_at,
+                          priority, due, origin
                    FROM project_tasks WHERE project_id = ?"""
-        params: tuple[str, ...] = (project.id,)
+        params: list[str] = [project.id]
         if status:
             query += " AND status = ?"
-            params += (status,)
-        query += " ORDER BY CASE status WHEN 'open' THEN 0 ELSE 1 END, created_at DESC"
+            params.append(status)
         with closing(connect(self.db_path)) as connection, connection:
-            return connection.execute(query, params).fetchall()
+            rows = connection.execute(query, params).fetchall()
+        # Open work leads, highest priority first then longest waiting;
+        # finished work follows, most recently completed first.
+        open_rows = sorted(
+            (row for row in rows if row["status"] == "open"),
+            key=lambda row: (_PRIORITY_RANK.get(row["priority"], 1), row["created_at"]),
+        )
+        done_rows = sorted(
+            (row for row in rows if row["status"] != "open"),
+            key=lambda row: row["completed_at"] or "",
+            reverse=True,
+        )
+        return open_rows + done_rows
 
     def complete_task(
         self, project: Project, task_id: str, *, at: datetime | str | None = None
@@ -138,6 +185,33 @@ class JournalStore:
                 ref=task_id,
                 meta={"completed": True},
                 ts=completed,
+                connection=connection,
+            )
+        return True
+
+    def reopen_task(
+        self, project: Project, task_id: str, *, at: datetime | str | None = None
+    ) -> bool:
+        """Move a done task back to open; ``completed_at`` is cleared."""
+        self._project(project)
+        reopened = _stamp(at)
+        with closing(connect(self.db_path)) as connection, connection:
+            row = connection.execute(
+                """UPDATE project_tasks SET status = 'open', completed_at = NULL
+                   WHERE id = ? AND project_id = ? AND status = 'done'
+                   RETURNING title""",
+                (task_id, project.id),
+            ).fetchone()
+            if row is None:
+                return False
+            record_event(
+                project.id,
+                "task",
+                self._source,
+                row["title"],
+                ref=task_id,
+                meta={"reopened": True},
+                ts=reopened,
                 connection=connection,
             )
         return True

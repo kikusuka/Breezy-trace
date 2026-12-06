@@ -62,6 +62,16 @@ class TimelineEntry:
 
 
 @dataclass
+class OpenTask:
+    """An open task as gathered for next-up ordering (Tasks v2)."""
+
+    title: str
+    created_at: str
+    priority: str = "normal"
+    due: str | None = None
+
+
+@dataclass
 class NextUpItem:
     """One suggestion with its reason (placeholder rules until M19)."""
 
@@ -100,7 +110,7 @@ class ResumeInput:
     since_files: int = 0
     since_added: int = 0
     since_deleted: int = 0
-    open_tasks: list[tuple[str, str]] = field(default_factory=list)  # (title, created_at)
+    open_tasks: list[OpenTask] = field(default_factory=list)
     focus_started: str | None = None  # open focus session start, ISO
     focus_intent: str | None = None
     events: list[TimelineRow] = field(default_factory=list)
@@ -193,15 +203,40 @@ def _focus_label(data: ResumeInput, now: datetime) -> str | None:
     return label
 
 
+def _due_reason(due: str | None, now: datetime) -> str | None:
+    """'due today', 'overdue · due 2026-02-08' or 'due 2026-03-01'."""
+    if not due:
+        return None
+    try:
+        day = datetime.fromisoformat(due).date()
+    except ValueError:
+        return f"due {due}"
+    today = now.date()
+    if day < today:
+        return f"overdue · due {due}"
+    if day == today:
+        return "due today"
+    return f"due {due}"
+
+
 def _next_up(data: ResumeInput, now: datetime) -> list[NextUpItem]:
-    """Placeholder suggestions until the M19 rules engine: oldest open tasks."""
+    """Placeholder suggestions until the M19 rules engine.
+
+    ``JournalStore.list_tasks`` already orders open work by priority then
+    age; the first ``NEXT_UP_MAX`` are the next-up candidates.
+    """
     items: list[NextUpItem] = []
-    for title, created_at in data.open_tasks[:NEXT_UP_MAX]:
-        when = format_when(created_at, now)
+    for task in data.open_tasks[:NEXT_UP_MAX]:
+        reasons = [r for r in (_due_reason(task.due, now),) if r]
+        if task.priority != "normal":
+            reasons.append(f"{task.priority} priority")
+        if not reasons:
+            reasons.append("open task")
+        reasons.append(f"added {format_when(task.created_at, now)}")
         items.append(
             NextUpItem(
-                title=title,
-                why=f"open task · added {when}",
+                title=task.title,
+                why=" · ".join(reasons),
                 hint="t add · x complete",
             )
         )

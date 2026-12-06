@@ -5,7 +5,7 @@ from pathlib import Path
 
 from breezy_trace.core.time import utc_now
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -322,6 +322,19 @@ def connect(path: Path) -> sqlite3.Connection:
                 )
                 connection.execute("PRAGMA user_version = 8")
             version = 8
+        if version < 9:
+            with connection:
+                connection.executescript(
+                    """
+                    ALTER TABLE project_tasks
+                        ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal';
+                    ALTER TABLE project_tasks ADD COLUMN due TEXT;
+                    ALTER TABLE project_tasks
+                        ADD COLUMN origin TEXT NOT NULL DEFAULT 'manual';
+                    """
+                )
+                connection.execute("PRAGMA user_version = 9")
+            version = 9
         return connection
     except BaseException:
         connection.close()
