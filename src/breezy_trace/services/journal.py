@@ -1,16 +1,20 @@
 """Project journal, task, and decision operations."""
 
+import re
 import sqlite3
 import uuid
+from collections.abc import Iterable
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 
 from breezy_trace.core.config import database_path
-from breezy_trace.core.database import connect
+from breezy_trace.core.database import SEARCH_FTS_BACKFILL, connect
 from breezy_trace.core.events import record_event
 from breezy_trace.core.models import Project
 from breezy_trace.core.time import iso_utc, parse_timestamp, utc_now
+
+SEARCH_KINDS = ("note", "task", "decision")
 
 
 def _stamp(value: datetime | str | None) -> str:
@@ -44,6 +48,75 @@ def _check_due(due: str | None) -> str | None:
     return due
 
 
+def _fts_ready(connection: sqlite3.Connection) -> bool:
+    """True when the FTS5 index exists (builds without FTS5 keep LIKE search)."""
+    return (
+        connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_fts'"
+        ).fetchone()
+        is not None
+    )
+
+
+def _fts_sync(
+    connection: sqlite3.Connection,
+    kind: str,
+    ref: str,
+    project_id: str,
+    title: str,
+    body: str,
+    status: str,
+    created_at: str,
+) -> None:
+    """Replace one document in the FTS index inside the caller's transaction."""
+    if not _fts_ready(connection):
+        return
+    connection.execute("DELETE FROM search_fts WHERE kind = ? AND ref = ?", (kind, ref))
+    connection.execute(
+        """INSERT INTO search_fts (kind, ref, project_id, title, body, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (kind, ref, project_id, title, body, status, created_at),
+    )
+
+
+def _fts_match_query(query: str) -> str | None:
+    """Turn free text into an FTS5 MATCH expression, or None when nothing is searchable.
+
+    Each word becomes a quoted prefix term ANDed with the rest, so "pick"
+    still finds "Picker" like the old substring search did. Queries with no
+    word characters at all (e.g. "%") return None and take the LIKE path.
+    """
+    tokens = re.findall(r"\w+", query, flags=re.UNICODE)
+    if not tokens:
+        return None
+    return " AND ".join(f'"{token}"*' for token in tokens)
+
+
+def parse_search_filter(text: str) -> tuple[list[str] | None, str | None]:
+    """Parse a TUI narrow filter like ``kind:task project:demo``.
+
+    Returns ``(kinds, project)``; unrecognized or incomplete tokens are
+    ignored rather than rejected, matching the forgiving palette style.
+    """
+    kinds: list[str] = []
+    project = None
+    for token in text.split():
+        key, _, value = token.partition(":")
+        value = value.strip()
+        if not value:
+            continue
+        if key == "kind" and value in SEARCH_KINDS:
+            kinds.append(value)
+        elif key == "project":
+            project = value
+    return kinds or None, project
+
+
+def _decision_body(decision: str, context: str) -> str:
+    """The searchable body of a decision row (decision text plus its context)."""
+    return decision + (f" - {context}" if context else "")
+
+
 class JournalStore:
     """Persist human-authored project context in the local SQLite database."""
 
@@ -74,6 +147,7 @@ class JournalStore:
                    VALUES (?, ?, ?, ?, 'note', ?, ?)""",
                 (entry_id, project.id, title, body, now, now),
             )
+            _fts_sync(connection, "note", entry_id, project.id, title, body, "", now)
             record_event(
                 project.id,
                 "note",
@@ -133,11 +207,22 @@ class JournalStore:
         with closing(connect(self.db_path)) as connection, connection:
             row = connection.execute(
                 f"""UPDATE journal_entries SET {assignments}
-                    WHERE id = ? AND project_id = ? RETURNING title""",
+                    WHERE id = ? AND project_id = ?
+                    RETURNING title, body, created_at""",
                 (*edits.values(), now, entry_id, project.id),
             ).fetchone()
             if row is None:
                 return False
+            _fts_sync(
+                connection,
+                "note",
+                entry_id,
+                project.id,
+                row["title"],
+                row["body"],
+                "",
+                row["created_at"],
+            )
             record_event(
                 project.id,
                 "note",
@@ -204,6 +289,7 @@ class JournalStore:
                    VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)""",
                 (task_id, project.id, title, details, now, priority, due_day, origin),
             )
+            _fts_sync(connection, "task", task_id, project.id, title, details, "open", now)
             record_event(
                 project.id,
                 "task",
@@ -252,11 +338,21 @@ class JournalStore:
             row = connection.execute(
                 """UPDATE project_tasks SET status = 'done', completed_at = ?
                    WHERE id = ? AND project_id = ? AND status != 'done'
-                   RETURNING title""",
+                   RETURNING title, details, created_at""",
                 (completed, task_id, project.id),
             ).fetchone()
             if row is None:
                 return False
+            _fts_sync(
+                connection,
+                "task",
+                task_id,
+                project.id,
+                row["title"],
+                row["details"],
+                "done",
+                row["created_at"],
+            )
             record_event(
                 project.id,
                 "task",
@@ -279,11 +375,21 @@ class JournalStore:
             row = connection.execute(
                 """UPDATE project_tasks SET status = 'open', completed_at = NULL
                    WHERE id = ? AND project_id = ? AND status = 'done'
-                   RETURNING title""",
+                   RETURNING title, details, created_at""",
                 (task_id, project.id),
             ).fetchone()
             if row is None:
                 return False
+            _fts_sync(
+                connection,
+                "task",
+                task_id,
+                project.id,
+                row["title"],
+                row["details"],
+                "open",
+                row["created_at"],
+            )
             record_event(
                 project.id,
                 "task",
@@ -299,7 +405,8 @@ class JournalStore:
     def _decision(self, connection, project: Project, decision_id: str):
         """Fetch one decision row scoped to ``project`` (inside a transaction)."""
         return connection.execute(
-            """SELECT id, title, status FROM project_decisions
+            """SELECT id, title, context, decision, created_at, status
+               FROM project_decisions
                WHERE id = ? AND project_id = ?""",
             (decision_id, project.id),
         ).fetchone()
@@ -333,6 +440,16 @@ class JournalStore:
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (decision_id, project.id, title, context, decision, now),
             )
+            _fts_sync(
+                connection,
+                "decision",
+                decision_id,
+                project.id,
+                title,
+                _decision_body(decision, context),
+                "active",
+                now,
+            )
             meta = {"context": context}
             if supersedes is not None:
                 connection.execute(
@@ -340,6 +457,16 @@ class JournalStore:
                        SET status = 'superseded', superseded_by = ?, superseded_at = ?
                        WHERE id = ?""",
                     (decision_id, now, supersedes),
+                )
+                _fts_sync(
+                    connection,
+                    "decision",
+                    supersedes,
+                    project.id,
+                    old["title"],
+                    _decision_body(old["decision"], old["context"]),
+                    "superseded",
+                    old["created_at"],
                 )
                 meta["supersedes"] = supersedes
                 record_event(
@@ -394,6 +521,16 @@ class JournalStore:
                    WHERE id = ?""",
                 (replacement_id, now, decision_id),
             )
+            _fts_sync(
+                connection,
+                "decision",
+                decision_id,
+                project.id,
+                old["title"],
+                _decision_body(old["decision"], old["context"]),
+                "superseded",
+                old["created_at"],
+            )
             record_event(
                 project.id,
                 "decision",
@@ -418,11 +555,21 @@ class JournalStore:
                 """UPDATE project_decisions
                    SET status = 'active', superseded_by = NULL, superseded_at = NULL
                    WHERE id = ? AND project_id = ? AND status = 'superseded'
-                   RETURNING title""",
+                   RETURNING title, context, decision, created_at""",
                 (decision_id, project.id),
             ).fetchone()
             if row is None:
                 return False
+            _fts_sync(
+                connection,
+                "decision",
+                decision_id,
+                project.id,
+                row["title"],
+                _decision_body(row["decision"], row["context"]),
+                "active",
+                row["created_at"],
+            )
             record_event(
                 project.id,
                 "decision",
@@ -502,35 +649,137 @@ class JournalStore:
                 "decisions": count("SELECT COUNT(*) FROM project_decisions"),
             }
 
-    def search_all(self, query: str, limit: int = 40) -> list[sqlite3.Row]:
-        """Case-insensitive text search over notes, tasks and decisions in every project."""
+    def rebuild_search_index(self) -> int:
+        """Rebuild the FTS index from the source tables; returns document count.
+
+        Returns 0 on builds without FTS5, where search uses LIKE instead.
+        """
+        with closing(connect(self.db_path)) as connection, connection:
+            if not _fts_ready(connection):
+                return 0
+            connection.execute("DELETE FROM search_fts")
+            connection.executescript(SEARCH_FTS_BACKFILL)
+            return connection.execute("SELECT COUNT(*) FROM search_fts").fetchone()[0]
+
+    def search_all(
+        self,
+        query: str,
+        limit: int = 40,
+        *,
+        kinds: Iterable[str] | None = None,
+        project: str | None = None,
+    ) -> list[sqlite3.Row]:
+        """Case-insensitive text search over notes, tasks and decisions.
+
+        Uses the FTS5 index when available — prefix terms ANDed per word,
+        ranked by bm25 with title matches boosted — and falls back to the
+        original substring LIKE scan for punctuation-only queries or builds
+        without FTS5. ``kinds`` narrows to a subset of note/task/decision and
+        ``project`` matches a project id or name (case-insensitive).
+        """
         query = query.strip()
         if not query:
             return []
+        if limit < 1:
+            raise ValueError("Limit must be at least 1.")
+        kind_list = list(dict.fromkeys(kinds)) if kinds else []
+        if bad := [kind for kind in kind_list if kind not in SEARCH_KINDS]:
+            raise ValueError(f"Unknown search kind: {bad[0]}")
+        project = project.strip() if project else None
+        with closing(connect(self.db_path)) as connection:
+            match = _fts_match_query(query)
+            if match is not None and _fts_ready(connection):
+                return self._search_fts(connection, match, kind_list, project, limit)
+            return self._search_like(connection, query, kind_list, project, limit)
+
+    @staticmethod
+    def _filter_clauses(
+        kind_expr: str,
+        pid_expr: str,
+        pname_expr: str,
+        kind_list: list[str],
+        project: str | None,
+    ) -> tuple[str, list[str]]:
+        """Shared WHERE fragments for the FTS and LIKE search paths."""
+        clauses: list[str] = []
+        params: list[str] = []
+        if kind_list:
+            clauses.append(f"{kind_expr} IN ({', '.join('?' * len(kind_list))})")
+            params.extend(kind_list)
+        if project:
+            clauses.append(f"({pid_expr} = ? OR {pname_expr} = ? COLLATE NOCASE)")
+            params.extend([project, project])
+        return (" AND " + " AND ".join(clauses)) if clauses else "", params
+
+    def _search_fts(
+        self,
+        connection: sqlite3.Connection,
+        match: str,
+        kind_list: list[str],
+        project: str | None,
+        limit: int,
+    ) -> list[sqlite3.Row]:
+        where, params = self._filter_clauses(
+            "search_fts.kind", "search_fts.project_id", "p.name", kind_list, project
+        )
+        return connection.execute(
+            f"""SELECT search_fts.kind AS kind, search_fts.ref AS ref,
+                       search_fts.title AS title, search_fts.body AS detail,
+                       search_fts.created_at AS created_at,
+                       p.name AS project_name, search_fts.status AS status,
+                       snippet(search_fts, 4, '', '', ' … ', 12) AS snippet
+                FROM search_fts JOIN projects p ON p.id = search_fts.project_id
+                WHERE search_fts MATCH ?{where}
+                ORDER BY bm25(search_fts, 0.0, 0.0, 0.0, 10.0, 1.0, 0.0, 0.0),
+                         search_fts.created_at DESC
+                LIMIT ?""",
+            (match, *params, limit),
+        ).fetchall()
+
+    def _search_like(
+        self,
+        connection: sqlite3.Connection,
+        query: str,
+        kind_list: list[str],
+        project: str | None,
+        limit: int,
+    ) -> list[sqlite3.Row]:
+        """The original substring scan, kept for punctuation-only queries and
+        builds without FTS5. Same row shape as the FTS path."""
         escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
-        with closing(connect(self.db_path)) as connection, connection:
-            return connection.execute(
-                r"""
-                SELECT 'note' AS kind, e.title AS title, e.body AS detail,
-                       e.created_at AS created_at, p.name AS project_name, '' AS status
-                  FROM journal_entries e JOIN projects p ON p.id = e.project_id
-                 WHERE e.title LIKE ?1 ESCAPE '\' OR e.body LIKE ?1 ESCAPE '\'
-                UNION ALL
-                SELECT 'task', t.title, t.details, t.created_at, p.name, t.status
-                  FROM project_tasks t JOIN projects p ON p.id = t.project_id
-                 WHERE t.title LIKE ?1 ESCAPE '\' OR t.details LIKE ?1 ESCAPE '\'
-                UNION ALL
-                SELECT 'decision', d.title,
-                       d.decision || CASE WHEN d.context <> '' THEN ' - ' || d.context ELSE '' END,
-                       d.created_at, p.name, ''
-                  FROM project_decisions d JOIN projects p ON p.id = d.project_id
-                 WHERE d.title LIKE ?1 ESCAPE '\' OR d.decision LIKE ?1 ESCAPE '\'
-                    OR d.context LIKE ?1 ESCAPE '\'
-                ORDER BY created_at DESC LIMIT ?2
-                """,
-                (pattern, limit),
-            ).fetchall()
+        like_counts = {"note": 2, "task": 2, "decision": 3}
+        branches = {
+            "note": """SELECT 'note' AS kind, e.id AS ref, e.project_id AS project_id,
+                              e.title AS title, e.body AS detail, e.created_at AS created_at,
+                              p.name AS project_name, '' AS status, '' AS snippet
+                       FROM journal_entries e JOIN projects p ON p.id = e.project_id
+                       WHERE e.title LIKE ? ESCAPE '\\' OR e.body LIKE ? ESCAPE '\\'""",
+            "task": """SELECT 'task' AS kind, t.id AS ref, t.project_id AS project_id,
+                              t.title AS title, t.details AS detail, t.created_at AS created_at,
+                              p.name AS project_name, t.status AS status, '' AS snippet
+                       FROM project_tasks t JOIN projects p ON p.id = t.project_id
+                       WHERE t.title LIKE ? ESCAPE '\\' OR t.details LIKE ? ESCAPE '\\'""",
+            "decision": """SELECT 'decision' AS kind, d.id AS ref, d.project_id AS project_id,
+                              d.title AS title,
+                              d.decision || CASE WHEN d.context <> ''
+                                  THEN ' - ' || d.context ELSE '' END AS detail,
+                              d.created_at AS created_at, p.name AS project_name,
+                              d.status AS status, '' AS snippet
+                       FROM project_decisions d JOIN projects p ON p.id = d.project_id
+                       WHERE d.title LIKE ? ESCAPE '\\' OR d.decision LIKE ? ESCAPE '\\'
+                          OR d.context LIKE ? ESCAPE '\\'""",
+        }
+        active = [kind for kind in SEARCH_KINDS if not kind_list or kind in kind_list]
+        sql = " UNION ALL ".join(branches[kind] for kind in active)
+        like_params = [pattern] * sum(like_counts[kind] for kind in active)
+        where, filter_params = self._filter_clauses(
+            "x.kind", "x.project_id", "x.project_name", kind_list, project
+        )
+        return connection.execute(
+            f"SELECT * FROM ({sql}) AS x{where} ORDER BY created_at DESC LIMIT ?",
+            (*like_params, *filter_params, limit),
+        ).fetchall()
 
     def activity_since(self, project: Project, since: str) -> dict[str, list[sqlite3.Row]]:
         """Notes, decisions and completed tasks recorded for ``project`` since the ISO time."""

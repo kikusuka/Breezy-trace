@@ -127,7 +127,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `c` | Clone a repository from a GitHub, GitLab, or other Git URL. |
 | `Delete` | Remove a project from Trace. Its files are never touched. |
 | Arrow keys, `Enter` | Select and open a project. |
-| `/` | Search notes, tasks, and decisions across all projects. |
+| `/` | Search notes, tasks, and decisions across all projects; an optional second field narrows by `kind:` and `project:`. |
 | `Ctrl+P` or `:` | Open the command palette (actions valid here, plus "Go to <project>"). |
 | `?` or `F1` | Open help from anywhere. |
 
@@ -195,7 +195,8 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace new NAME [--in DIR]` | Create a new project: a folder with an empty Git repository, registered. |
 | `breezy-trace clone URL [--into DIR]` | Clone a GitHub / GitLab / any Git URL and register it (uses the network because you ask). |
 | `breezy-trace demo [--rebuild] [--no-open]` | Build the packaged demo project (`pomo-demo`, a week of commits and journal history) and open it; `--rebuild` wipes and reseeds it. |
-| `breezy-trace search QUERY` | Search notes, tasks, and decisions across every project. |
+| `breezy-trace search QUERY [--kind note\|task\|decision] [--project NAME]` | Search notes, tasks, and decisions across every project (FTS5-ranked; repeat `--kind` to combine). |
+| `breezy-trace search --rebuild` | Rebuild the search index from the journal tables. |
 | `breezy-trace handoff [--out FILE]` | Markdown summary to paste into any agent or hand to a teammate. |
 | `breezy-trace --no-intro` | Skip the animated boot sequence (or set `BREEZY_TRACE_NO_INTRO=1`). |
 | `breezy-trace status` | Show read-only Git status. |

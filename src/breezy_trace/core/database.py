@@ -5,7 +5,7 @@ from pathlib import Path
 
 from breezy_trace.core.time import utc_now
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -99,6 +99,25 @@ CREATE INDEX IF NOT EXISTS idx_sessions_project_started
     ON agent_sessions(project_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_file_events_project_observed
     ON file_events(project_id, observed_at DESC);
+"""
+
+# Populates the FTS5 index from the editable journal tables. ``JournalStore``
+# keeps it in step on every write; this runs once per database at migration
+# time and again on demand via ``JournalStore.rebuild_search_index``.
+SEARCH_FTS_BACKFILL = """
+INSERT INTO search_fts (kind, ref, project_id, title, body, status, created_at)
+SELECT 'note', id, project_id, title, body, '', created_at
+FROM journal_entries;
+
+INSERT INTO search_fts (kind, ref, project_id, title, body, status, created_at)
+SELECT 'task', id, project_id, title, details, status, created_at
+FROM project_tasks;
+
+INSERT INTO search_fts (kind, ref, project_id, title, body, status, created_at)
+SELECT 'decision', id, project_id, title,
+       decision || CASE WHEN context <> '' THEN ' - ' || context ELSE '' END,
+       status, created_at
+FROM project_decisions;
 """
 
 
@@ -355,6 +374,22 @@ def connect(path: Path) -> sqlite3.Connection:
                 )
                 connection.execute("PRAGMA user_version = 11")
             version = 11
+        if version < 12:
+            with connection:
+                try:
+                    connection.execute(
+                        """CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
+                            kind UNINDEXED, ref UNINDEXED, project_id UNINDEXED,
+                            title, body, status UNINDEXED, created_at UNINDEXED
+                        )"""
+                    )
+                except sqlite3.OperationalError:
+                    # Builds without the FTS5 module keep LIKE-based search.
+                    pass
+                else:
+                    connection.executescript(SEARCH_FTS_BACKFILL)
+                connection.execute("PRAGMA user_version = 12")
+            version = 12
         return connection
     except BaseException:
         connection.close()

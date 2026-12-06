@@ -3,11 +3,11 @@ Breezy Trace
 ╭─ PROJECTS · recent · all ──────────────╮╭─ SEARCH ────────────────────────────────────────────────────────────────╮
 │ PROJECT         STATE    30 DAYS    ││2 results for "sqlite"│
 │ ●  demo-project    ✓        ▁▁▁▁▁▁▁▁▁▁ │││
-│││decision  demo-project     Storage  just now│
-│││                           Keep SQLite - zero ops│
-││││
 │││note      demo-project     Chose SQLite  just now│
 │││                           Local-first, no server.│
+││││
+│││decision  demo-project     Storage  just now│
+│││                           Keep SQLite - zero ops│
 ││││
 │││Esc returns to the lobby · / searches again│
 ││││

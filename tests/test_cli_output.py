@@ -330,6 +330,43 @@ def test_edit_pin_unpin_notes_roundtrip(tmp_path: Path, monkeypatch, capsys) -> 
     assert "needs --title and/or --body" in capsys.readouterr().err
 
 
+def test_search_kind_project_filters_and_rebuild(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+    store = JournalStore(ProjectRegistry().db_path)
+    project = ProjectRegistry().list_projects()[0]
+    store.add_note(project, "sqlite notes", "body")
+    task_id = store.add_task(project, "sqlite migration", "details")
+    store.complete_task(project, task_id)
+
+    _run(monkeypatch, ["breezy-trace", "search", "sqlite"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "[note]" in out and "[task]" in out
+
+    _run(monkeypatch, ["breezy-trace", "search", "sqlite", "--kind", "task"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "[task]" in out and "[note]" not in out
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "search", "sqlite", "--project", "repo", "--plain"],
+        cwd=repo,
+    )
+    plain = capsys.readouterr().out
+    assert "repo" in plain and "\t" in plain
+
+    _run(monkeypatch, ["breezy-trace", "search", "sqlite", "--project", "nope"], cwd=repo)
+    assert "No matches." in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "search", "--rebuild"], cwd=repo)
+    assert "Search index rebuilt" in capsys.readouterr().out
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "search"], cwd=repo)
+    assert "needs a query" in capsys.readouterr().err
+
+
 def test_plain_escapes_tabs_and_newlines_in_fields(capsys) -> None:
     emit_rows([("a\tb", "line1\nline2", "carriage\rreturn")])
     out = capsys.readouterr().out

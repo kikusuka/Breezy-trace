@@ -43,6 +43,8 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.close()
 
     with sqlite3.connect(path) as connection:
+        if version < 12:
+            connection.execute("DROP TABLE IF EXISTS search_fts")
         if version < 11:
             connection.execute("ALTER TABLE journal_entries DROP COLUMN pinned")
         if version < 10:
@@ -72,7 +74,7 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.execute(f"PRAGMA user_version = {version}")
 
 
-@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
 def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_version: int) -> None:
     path = tmp_path / f"legacy-v{old_version}.sqlite3"
     _make_legacy_database(path, old_version)
@@ -118,6 +120,12 @@ def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_versio
         assert {"status", "superseded_by", "superseded_at"}.issubset(decision_columns)
         entry_columns = {row[1] for row in connection.execute("PRAGMA table_info(journal_entries)")}
         assert "pinned" in entry_columns
+
+        # The FTS5 index exists and was backfilled from the seeded note.
+        fts_rows = connection.execute(
+            "SELECT kind, ref FROM search_fts WHERE ref = 'note-1'"
+        ).fetchall()
+        assert [(row["kind"], row["ref"]) for row in fts_rows] == [("note", "note-1")]
 
         assert (
             connection.execute("SELECT name FROM projects WHERE id = 'project-1'").fetchone()[0]

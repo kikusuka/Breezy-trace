@@ -36,7 +36,7 @@ class SearchView:
             out.append(f"{_clean(row['project_name'])[:16]:<17}", style=PALETTE["muted"])
             out.append(_clean(row["title"]), style=f"bold {PALETTE['text']}")
             out.append(f"  {format_when(row['created_at'], self._now())}\n", style=PALETTE["faint"])
-            detail = " ".join(_clean(row["detail"] or "").split())
+            detail = " ".join(_clean(row["snippet"] or row["detail"] or "").split())
             if detail:
                 out.append(f"{'':<27}{detail[:90]}\n", style=PALETTE["muted"])
         out.append("\nEsc returns to the lobby · / searches again\n", style=PALETTE["faint"])

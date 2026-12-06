@@ -36,7 +36,7 @@ from breezy_trace.services.focus import (
     start_focus,
 )
 from breezy_trace.services.git import commits_between
-from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.journal import JournalStore, parse_search_filter
 from breezy_trace.services.registry import ProjectError
 from breezy_trace.services.remotes import list_remotes, primary_remote
 from breezy_trace.services.runners import detect_commands, resolve_executable
@@ -1173,7 +1173,14 @@ class TraceActions:
         self.push_screen(
             FormScreen(
                 "SEARCH EVERYTHING",
-                [("query", "Search for", "text in any note, task or decision")],
+                [
+                    ("query", "Search for", "text in any note, task or decision"),
+                    (
+                        "narrow",
+                        "Narrow (optional)",
+                        "kind:note|task|decision · project:name",
+                    ),
+                ],
                 hint="Searches every project's journal, on this machine only.",
             ),
             self._run_search,
@@ -1183,6 +1190,12 @@ class TraceActions:
         if not values:
             return
         query = values["query"]
-        rows = JournalStore(self.registry.db_path).search_all(query, limit=40)
-        self._last_search = (query, rows)
+        kinds, project = parse_search_filter(values.get("narrow", ""))
+        rows = JournalStore(self.registry.db_path).search_all(
+            query, limit=40, kinds=kinds, project=project
+        )
+        display = query
+        if values.get("narrow", "").strip():
+            display += f" · {values['narrow'].strip()}"
+        self._last_search = (display, rows)
         self._render("search", self._search_text())
