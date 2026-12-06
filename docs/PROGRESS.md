@@ -8,9 +8,10 @@
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
 - [x] M5 — Design system (merged via PR #45; follow-ups #46 footer polish, #47 theme identity, #48 intro splash).
-- [ ] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
-- [ ] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (ready for maintainer review on `m07-lobby-v2`).
-- [ ] M8 — One keymap table powering navigation, footer, help and palette (ready for maintainer review on `m08-keymap`).
+- [x] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
+- [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
+- [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
+- [ ] M9 — `--plain`/`--json` CLI output modes (ready for maintainer review on `m09-cli-output-modes`).
 
 ## M0 notes
 
