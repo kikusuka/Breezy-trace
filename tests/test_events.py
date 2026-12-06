@@ -205,10 +205,11 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
     visits.begin_visit("p1", T0, db_path=db)
     visits.end_visit("p1", T0 + timedelta(minutes=5), db_path=db)
 
-    # Strip events to simulate a real v5 database, then migrate.
+    # Strip post-v5 objects to simulate a real v5 database, then migrate.
     with sqlite3.connect(db) as connection:
         connection.execute("DROP TABLE events")
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION - 1}")
+        connection.execute("DROP TABLE focus_sessions")
+        connection.execute("PRAGMA user_version = 5")
 
     with connect(db) as connection:
         assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
@@ -216,7 +217,7 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
             "SELECT kind, source, ref, meta_json FROM events ORDER BY ts_utc"
         ).fetchall()
 
-    backups = list(tmp_path.glob(f"trace.backup-v{SCHEMA_VERSION - 1}-to-v{SCHEMA_VERSION}-*"))
+    backups = list(tmp_path.glob(f"trace.backup-v5-to-v{SCHEMA_VERSION}-*"))
     assert len(backups) == 1
 
     # Backfill covers: 1 note, task created + completed, 1 decision,
