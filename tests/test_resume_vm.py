@@ -112,3 +112,25 @@ def test_note_snippet_collapses_whitespace():
     vm = build_resume(_base(last_note_body="line one\n\n  line   two"), NOW)
     assert vm.welcome_back is not None
     assert vm.welcome_back.note_snippet == "line one line two"
+
+
+def test_focus_label_shows_elapsed_and_intent():
+    vm = build_resume(
+        _base(
+            focus_started="2026-02-10T11:30:00+00:00",
+            focus_intent="polish the parser",
+        ),
+        NOW,
+    )
+    assert vm.focus == "In focus · 30 min — polish the parser"
+
+
+def test_focus_label_without_session_is_none():
+    assert build_resume(_base(), NOW).focus is None
+    vm = build_resume(_base(focus_started=None, focus_intent="orphan"), NOW)
+    assert vm.focus is None
+
+
+def test_focus_label_just_started():
+    vm = build_resume(_base(focus_started="2026-02-10T11:59:30+00:00"), NOW)
+    assert vm.focus == "In focus · just started"

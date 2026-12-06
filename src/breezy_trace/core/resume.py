@@ -101,6 +101,8 @@ class ResumeInput:
     since_added: int = 0
     since_deleted: int = 0
     open_tasks: list[tuple[str, str]] = field(default_factory=list)  # (title, created_at)
+    focus_started: str | None = None  # open focus session start, ISO
+    focus_intent: str | None = None
     events: list[TimelineRow] = field(default_factory=list)
     changes: list[tuple[str, str]] = field(default_factory=list)  # (letter, path)
     changes_total: int = 0
@@ -122,6 +124,7 @@ class ResumeVM:
     status: GitStatus | None
     first_visit: bool
     welcome_back: WelcomeBack | None
+    focus: str | None
     next_up: list[NextUpItem]
     timeline: list[TimelineEntry]
     changes: list[tuple[str, str]]
@@ -173,6 +176,23 @@ def _timeline_entry(row: TimelineRow) -> TimelineEntry:
     )
 
 
+def _focus_label(data: ResumeInput, now: datetime) -> str | None:
+    """``"In focus · 25 min — intent"`` for the open session, or ``None``."""
+    started = parse_timestamp(data.focus_started) if data.focus_started else None
+    if started is None:
+        return None
+    elapsed = _duration_text(max(0.0, (now - started).total_seconds()))
+    label = "In focus"
+    if elapsed == "under a minute":
+        label += " · just started"
+    elif elapsed is not None:
+        label += f" · {elapsed}"
+    intent = (data.focus_intent or "").strip()
+    if intent:
+        label += f" — {intent}"
+    return label
+
+
 def _next_up(data: ResumeInput, now: datetime) -> list[NextUpItem]:
     """Placeholder suggestions until the M19 rules engine: oldest open tasks."""
     items: list[NextUpItem] = []
@@ -217,6 +237,7 @@ def build_resume(data: ResumeInput, now: datetime) -> ResumeVM:
         status=data.status,
         first_visit=first_visit,
         welcome_back=welcome_back,
+        focus=_focus_label(data, now),
         next_up=_next_up(data, now),
         timeline=[_timeline_entry(row) for row in data.events[:TIMELINE_PREVIEW]],
         changes=data.changes,

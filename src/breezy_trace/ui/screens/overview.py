@@ -16,6 +16,7 @@ from breezy_trace.core.models import Project
 from breezy_trace.core.resume import ResumeInput, build_resume, timeline_row_from_event
 from breezy_trace.core.series import bucket_days
 from breezy_trace.core.time import format_date, format_when, parse_timestamp
+from breezy_trace.services.focus import active_focus
 from breezy_trace.services.git import (
     changed_files,
     commit_activity,
@@ -49,6 +50,8 @@ class OverviewView:
         open_tasks = [row for row in store.list_tasks(project) if row["status"] == "open"]
         visits = list_visits(project.id, limit=5, db_path=self.registry.db_path)
         events = list_events(project.id, limit=8, db_path=self.registry.db_path)
+        focus_row = active_focus(db_path=self.registry.db_path)
+        focus_here = focus_row is not None and focus_row["project_id"] == project.id
 
         previous = next((row for row in visits if row["closed_at_utc"] is not None), None)
         since = parse_timestamp(previous["opened_at_utc"]) if previous is not None else None
@@ -76,6 +79,8 @@ class OverviewView:
             since_added=digest.added if digest else 0,
             since_deleted=digest.deleted if digest else 0,
             open_tasks=[(row["title"], row["created_at"]) for row in open_tasks],
+            focus_started=focus_row["started_at_utc"] if focus_here else None,
+            focus_intent=focus_row["intent"] if focus_here else None,
             events=[timeline_row_from_event(row) for row in events],
             changes=changes,
             changes_total=changes_total,
@@ -110,6 +115,11 @@ class OverviewView:
         header.append("\n")
 
         out = Text()
+        if vm.focus is not None:
+            out.append(glyph("node") + " ", style=PALETTE["primary"])
+            out.append(vm.focus + "\n", style=PALETTE["text"])
+            out.append("Press f to end the session.\n", style=PALETTE["faint"])
+            out.append("\n")
         self._welcome_back(out, vm)
         self._next_up(out, vm)
         self._working_tree(out, vm)
