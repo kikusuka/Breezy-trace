@@ -397,13 +397,14 @@ def _seed_memory(project: Project, registry: ProjectRegistry, now: datetime) -> 
         "access, so tests need no mocking.",
         at=at(4, 9),
     )
-    store.add_note(
+    rollup_id = store.add_note(
         project,
         "Next up: weekly rollup",
         "Stats are a flat list for now. A --weekly flag grouping by ISO week is "
         "the obvious next step; see the TODO in pomo/stats.py.",
         at=at(1, 21),
     )
+    store.set_note_pinned(project, rollup_id, True, at=at(2, 8))
     done_id = store.add_task(
         project, "Ship the phase-wrap fix", "Wrap the cycle after the last break.", at=at(3, 14)
     )
