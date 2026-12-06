@@ -104,6 +104,67 @@ def test_todos_import_rejects_machine_modes(tmp_path: Path, monkeypatch, capsys)
     assert "only apply when listing" in capsys.readouterr().err
 
 
+def test_focus_start_stop_and_list_roundtrip(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    project = ProjectRegistry().register(repo)
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "focus", "start", "--intent", "polish the parser"],
+        cwd=repo,
+    )
+    assert "Focus session started" in capsys.readouterr().out
+
+    # A second start while one is open is rejected.
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "focus", "start"], cwd=repo)
+    assert "already open" in capsys.readouterr().err
+
+    _run(monkeypatch, ["breezy-trace", "focus", "stop"], cwd=repo)
+    assert "Focus session ended" in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "focus", "list"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "polish the parser" in out and "[ended]" in out
+
+    # stop with nothing open reports cleanly.
+    _run(monkeypatch, ["breezy-trace", "focus", "stop"], cwd=repo)
+    assert "No focus session is open" in capsys.readouterr().out
+    assert project.id
+
+
+def test_focus_list_json_and_plain(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(monkeypatch, ["breezy-trace", "focus", "start"], cwd=repo)
+    capsys.readouterr()
+    _run(monkeypatch, ["breezy-trace", "focus", "list", "--json"], cwd=repo)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "focus"
+    (row,) = payload["data"]
+    assert row["intent"] == ""
+    assert row["ended_at_utc"] is None
+
+    capsys.readouterr()
+    _run(monkeypatch, ["breezy-trace", "focus", "list", "--plain"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "open" in out and "\t" in out
+
+
+def test_focus_requires_a_registered_project(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    unregistered = tmp_path / "plain"
+    unregistered.mkdir()
+
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "focus", "start"], cwd=unregistered)
+
+    assert "not a registered Git project" in capsys.readouterr().err
+
+
 def test_plain_escapes_tabs_and_newlines_in_fields(capsys) -> None:
     emit_rows([("a\tb", "line1\nline2", "carriage\rreturn")])
     out = capsys.readouterr().out

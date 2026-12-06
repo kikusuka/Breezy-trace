@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import sqlite3
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,7 @@ from breezy_trace.services.agents import AgentSessionStore
 from breezy_trace.services.call_graph import PythonCallGraph
 from breezy_trace.services.code_index import PythonCodeIndex
 from breezy_trace.services.editor import NOTE_TEMPLATE, EditorError, edit_text, parse_note_text
+from breezy_trace.services.focus import end_focus, list_focus, start_focus
 from breezy_trace.services.git import (
     branch_intelligence,
     inspect_details,
@@ -297,6 +299,16 @@ def build_parser() -> argparse.ArgumentParser:
     decision.add_argument("title")
     decision.add_argument("decision")
     decision.add_argument("--context", default="", help="Context behind the decision.")
+
+    focus = commands.add_parser("focus", help="Start, stop and review focus sessions.")
+    focus_commands = focus.add_subparsers(dest="focus_command", required=True)
+    focus_start = focus_commands.add_parser("start", help="Start a focus session.")
+    focus_start.add_argument("--intent", default="", help="What you are heads-down on.")
+    focus_start.add_argument("--task", default=None, help="Link an open task ID.")
+    focus_commands.add_parser("stop", help="End the open focus session.")
+    focus_list = focus_commands.add_parser("list", help="List recent focus sessions.")
+    focus_list.add_argument("--all", action="store_true", help="Include every project.")
+    _add_output_flags(focus_list)
     return parser
 
 
@@ -662,6 +674,7 @@ def main() -> None:
         "code",
         "handoff",
         "todos",
+        "focus",
     }:
         project = _current_project(parser, registry)
         store = JournalStore(registry.db_path)
@@ -954,6 +967,57 @@ def main() -> None:
             elif args.command == "decision":
                 store.add_decision(project, args.title, args.decision, args.context)
                 print(f"Recorded decision: {args.title}")
+            elif args.command == "focus":
+                if args.focus_command == "start":
+                    try:
+                        session_id = start_focus(
+                            project.id,
+                            intent=args.intent,
+                            task_id=args.task,
+                            db_path=registry.db_path,
+                            source="human:cli",
+                        )
+                    except (OSError, sqlite3.Error, RuntimeError, ValueError) as error:
+                        parser.error(str(error))
+                    label = args.intent.strip() or "Focus session"
+                    print(f"Focus session started: {label} ({session_id[:8]})")
+                elif args.focus_command == "stop":
+                    try:
+                        session_id = end_focus(db_path=registry.db_path, source="human:cli")
+                    except (OSError, sqlite3.Error, RuntimeError) as error:
+                        parser.error(str(error))
+                    if session_id is None:
+                        print("No focus session is open.")
+                    else:
+                        print("Focus session ended.")
+                else:
+                    try:
+                        rows = list_focus("" if args.all else project.id, db_path=registry.db_path)
+                    except (OSError, sqlite3.Error, RuntimeError, ValueError) as error:
+                        parser.error(str(error))
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("focus", rows)
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                row["project_id"],
+                                row["intent"],
+                                row["started_at_utc"],
+                                row["ended_at_utc"] or "open",
+                            )
+                            for row in rows
+                        )
+                    else:
+                        if not rows:
+                            print("No focus sessions yet. Start one with: breezy-trace focus start")
+                        for row in rows:
+                            state = "open" if row["ended_at_utc"] is None else "ended"
+                            label = row["intent"] or "Focus session"
+                            print(
+                                f"{format_when(row['started_at_utc'])}  "
+                                f"{label}  [{state}]  {row['id'][:8]}"
+                            )
             elif args.command == "handoff":
                 text = build_handoff(registry.db_path, project)
                 if args.out:
