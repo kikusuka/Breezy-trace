@@ -12,7 +12,7 @@
 - [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
 - [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
 - [x] M9 — `--plain`/`--json` CLI output modes (merged via PR #53).
-- [ ] M10 — Packaged demo workspace + first-run tour (in progress on `m10-demo-tour`).
+- [ ] M10 — Packaged demo workspace + first-run tour (ready for maintainer review on `m10-demo-tour`).
 
 ## M0 notes
 
@@ -33,6 +33,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M10 notes
+
+M10 gives first-time users something real to explore. `services/demo.py` builds `pomo-demo` — a tiny pomodoro CLI with six dated commits (via `GIT_AUTHOR_DATE`/`GIT_COMMITTER_DATE`), believable file versions and a seeded journal (2 notes, 2 decisions, 3 tasks with one completed, 3 visits) so Resume, the timeline, lobby pick-up, standup and search all have content. `ensure_demo` is idempotent, reseeds a registered-but-empty journal, and `--rebuild` wipes the tree with a chmod-aware `_remove_tree` (Git marks loose objects read-only on Windows). `JournalStore` writes (`add_note`, `add_task`, `complete_task`, `add_decision`) accept an optional `at` timestamp for believable history; `None` still means now. `breezy-trace demo [--rebuild] [--no-open]` prepares and opens it. The empty-lobby welcome row gains "Try the demo" (`action_demo_project`, lobby-only, worker + `call_from_thread` like clone). `TourScreen` is a five-step modal (welcome, lobby, Resume, capture, find-anything) shown once when the registry is empty — after the intro on a true first run — and replayable via the palette's "Take the tour". The keymap's `KeyCommand.key` is now optional (`None` = palette-only, no binding/footer/help row) with a consistency test pinning that invariant. `IntroScreen` finishes with `dismiss()` instead of `pop_screen()` so the `push_screen` result callback fires. Every test `_isolate` presets `tour_done`, the CLI self-test writes it into its temp data dir, and three snapshots were regenerated for the wider welcome row (the help snapshot's scrollbar-gutter bleed is the demo button's text showing through the translucent dialog — verified identical geometry/content on main). Fresh verification in a new venv completed with `403 passed, 3 skipped` (406 collected, 13 text snapshots included), exit 0; Ruff check and format clean, build + twine PASSED, clean-wheel smoke (`--version`, `demo --no-open`, `projects --plain`, `journal --json`, `tasks --plain`) OK.
 
 ## M9 notes
 
