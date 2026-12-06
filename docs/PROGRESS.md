@@ -16,7 +16,7 @@
 - [x] M11 — Settings v2 and validated configuration (merged via PR #55).
 - [x] M12 — Focus sessions tied to the journal timeline (merged via PR #56).
 - [x] M13 — Commit–focus links (merged via PR #57).
-- [x] M14 — Tasks v2 (merged via PR #NNN).
+- [x] M14 — Tasks v2 (merged via PR #58).
 
 ## M0 notes
 
