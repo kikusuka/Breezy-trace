@@ -315,6 +315,19 @@ COMMANDS: tuple[KeyCommand, ...] = (
         palette_help="Mark one of this project's tasks done.",
     ),
     KeyCommand(
+        "focus_session",
+        "f",
+        label="Focus",
+        help="Start or end a focus session · CLI: breezy-trace focus start|stop",
+        help_key="f",
+        help_section=DO,
+        views=PROJECT_VIEWS,
+        footer=True,
+        palette="project",
+        palette_title="Focus session",
+        palette_help="Start a focus session, or end the open one.",
+    ),
+    KeyCommand(
         "index_code",
         "i",
         label="Index",
@@ -517,6 +530,7 @@ COMMANDS: tuple[KeyCommand, ...] = (
 # instead of silently doing nothing: each maps the key to the hint shown.
 PROJECT_KEY_HINTS: dict[str, str] = {
     "n": "add a note",
+    "f": "start a focus session",
     "t": "add a task",
     "d": "record a decision",
     "x": "complete a task",

@@ -198,6 +198,16 @@ NEW_DECISION_FIELDS = (
     ("context", "Why (optional)", ""),
 )
 NEW_DECISION_HINT = "Decisions appear on Resume so you can remember the reasoning later."
+
+FOCUS_TITLE = "START A FOCUS SESSION"
+FOCUS_FIELDS = (("intent", "Intent (optional)", "What are you heads-down on?"),)
+FOCUS_HINT = (
+    "Trace notes the session on the project timeline. "
+    "Press f again to end it — one session at a time."
+)
+FOCUS_STARTED = "Focus session started. Press f again when you're done."
+FOCUS_ENDED = "Focus session ended."
+FOCUS_NOT_RECORDED = "Could not record the focus session."
 NOTE_SAVED = "Note saved."
 TASK_ADDED = "Task added."
 DECISION_RECORDED = "Decision recorded."

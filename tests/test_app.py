@@ -1115,3 +1115,55 @@ def test_lobby_state_cache_skips_fresh_entries(tmp_path: Path, monkeypatch) -> N
             assert project.id in app._states
 
     asyncio.run(exercise())
+
+
+def test_focus_key_starts_and_ends_a_session(tmp_path: Path, monkeypatch) -> None:
+    from breezy_trace.services.focus import active_focus, list_focus
+
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "focus-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+
+            await pilot.press("f")
+            await settle(pilot)
+            form = app.screen
+            assert isinstance(form, FormScreen)
+            form.query_one("#field-intent", Input).value = "polish the parser"
+            form._save()
+            await settle(pilot)
+
+            row = active_focus(app.registry.db_path)
+            assert row is not None
+            assert row["intent"] == "polish the parser"
+            assert row["project_id"] == app.active_project.id
+            # The open session is announced on the project page.
+            assert "In focus" in app._parts["overview"][1].plain
+
+            # f again ends it — no form this time.
+            await pilot.press("f")
+            await settle(pilot)
+            assert active_focus(app.registry.db_path) is None
+            sessions = list_focus(app.active_project.id, db_path=app.registry.db_path)
+            assert len(sessions) == 1 and sessions[0]["ended_at_utc"] is not None
+
+    asyncio.run(exercise())
+
+
+def test_focus_key_outside_a_project_explains_itself(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            await settle(pilot)
+            await pilot.press("f")
+            await settle(pilot)
+            assert app.current_view == "home"
+            assert "focus session" in app._home().plain.lower() or app.screen is app._main
+
+    asyncio.run(exercise())

@@ -29,6 +29,7 @@ from breezy_trace.core.models import Project
 from breezy_trace.services import actions, launchers
 from breezy_trace.services.demo import ensure_demo
 from breezy_trace.services.editor import NOTE_TEMPLATE, edit_text, parse_note_text
+from breezy_trace.services.focus import active_focus, end_focus, start_focus
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectError
 from breezy_trace.services.remotes import list_remotes, primary_remote
@@ -490,6 +491,56 @@ class TraceActions:
             self._journal_call(
                 ui_copy.TASK_COMPLETED, lambda store: store.complete_task(project, task_id)
             )
+
+    def action_focus_session(self) -> None:
+        """Toggle a focus session: end the open one, or ask what you're on."""
+        if self.screen is not self._main:
+            return
+        try:
+            open_row = active_focus(self.registry.db_path)
+        except (OSError, sqlite3.Error):
+            self.notify(ui_copy.FOCUS_NOT_RECORDED, severity="warning")
+            return
+        if open_row is not None:
+            self._end_focus(open_row)
+            return
+        project = self._project_for_action()
+        if project is None:
+            return
+        self.push_screen(
+            FormScreen(
+                ui_copy.FOCUS_TITLE,
+                list(ui_copy.FOCUS_FIELDS),
+                hint=ui_copy.FOCUS_HINT,
+                required=(),
+            ),
+            lambda values: self._start_focus(project, values),
+        )
+
+    def _start_focus(self, project: Project, values: dict[str, str] | None) -> None:
+        if values is None:
+            return
+        try:
+            start_focus(
+                project.id,
+                intent=values.get("intent", ""),
+                db_path=self.registry.db_path,
+                source="human:tui",
+            )
+        except (OSError, sqlite3.Error, ValueError) as error:
+            self.notify(str(error) or ui_copy.FOCUS_NOT_RECORDED, severity="error")
+            return
+        self.notify(ui_copy.FOCUS_STARTED)
+        self._render_view(self.current_view)
+
+    def _end_focus(self, row) -> None:
+        try:
+            end_focus(row["id"], db_path=self.registry.db_path, source="human:tui")
+        except (OSError, sqlite3.Error) as error:
+            self.notify(str(error) or ui_copy.FOCUS_NOT_RECORDED, severity="error")
+            return
+        self.notify(ui_copy.FOCUS_ENDED)
+        self._render_view(self.current_view)
 
     def _start_job(self, label: str, work) -> None:
         self.notify(ui_copy.JOB_IN_PROGRESS.format(label=label), title=ui_copy.WORKING)
