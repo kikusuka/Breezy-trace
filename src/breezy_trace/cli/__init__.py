@@ -228,7 +228,17 @@ def build_parser() -> argparse.ArgumentParser:
     search = commands.add_parser(
         "search", help="Search notes, tasks and decisions across every project."
     )
-    search.add_argument("query", help="Text to look for.")
+    search.add_argument("query", nargs="?", help="Text to look for.")
+    search.add_argument(
+        "--kind",
+        action="append",
+        choices=("note", "task", "decision"),
+        help="Only search this kind; repeatable.",
+    )
+    search.add_argument("--project", help="Only search one project (name or id).")
+    search.add_argument(
+        "--rebuild", action="store_true", help="Rebuild the search index, then exit."
+    )
     _add_output_flags(search)
 
     note = commands.add_parser("note", help="Add a note to the current registered project.")
@@ -1340,7 +1350,14 @@ def main() -> None:
         return
 
     if args.command == "search":
-        rows = JournalStore(registry.db_path).search_all(args.query, limit=50)
+        store = JournalStore(registry.db_path)
+        if args.rebuild:
+            count = store.rebuild_search_index()
+            print(f"Search index rebuilt: {count} documents." if count else "No FTS5 support.")
+            return
+        if not args.query:
+            parser.error("search needs a query (or --rebuild).")
+        rows = store.search_all(args.query, limit=50, kinds=args.kind, project=args.project)
         mode = _output_mode(args)
         if mode == "json":
             emit_json("search", rows)
@@ -1363,6 +1380,9 @@ def main() -> None:
                     f"{format_when(row['created_at'])}  {row['project_name']}  "
                     f"[{row['kind']}] {row['title']}"
                 )
+                detail = " ".join((row["snippet"] or row["detail"] or "").split())
+                if detail:
+                    print(f"  {detail[:110]}")
         return
 
     if args.command == "backup":

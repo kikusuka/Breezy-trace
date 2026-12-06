@@ -581,6 +581,34 @@ def test_search_spans_every_project_and_returns_to_the_lobby(tmp_path: Path, mon
     asyncio.run(exercise())
 
 
+def test_search_narrow_field_filters_by_kind(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "narrow-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            store = JournalStore(app.registry.db_path)
+            store.add_note(app.active_project, "sqlite notes", "body")
+            store.add_task(app.active_project, "sqlite migration", "details")
+
+            app.action_search()
+            await settle(pilot)
+            form = app.screen
+            assert isinstance(form, FormScreen)
+            form.query_one("#field-query", Input).value = "sqlite"
+            form.query_one("#field-narrow", Input).value = "kind:task"
+            form._save()
+            await settle(pilot)
+            rows = app._last_search[1]
+            assert len(rows) == 1 and rows[0]["kind"] == "task"
+            assert "kind:task" in app._last_search[0]
+
+    asyncio.run(exercise())
+
+
 def test_resume_shows_what_changed_since_the_project_was_last_opened(
     tmp_path: Path, monkeypatch
 ) -> None:
