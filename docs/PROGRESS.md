@@ -12,8 +12,9 @@
 - [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
 - [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
 - [x] M9 — `--plain`/`--json` CLI output modes (merged via PR #53).
-- [ ] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
-- [ ] M11 — Settings v2 and validated configuration (ready for maintainer review on `m11-settings-v2`).
+- [x] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
+- [x] M11 — Settings v2 and validated configuration (merged via PR #55).
+- [ ] M12 — Focus sessions tied to the journal timeline (in progress on `m12-focus`).
 
 ## M0 notes
 
@@ -34,6 +35,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M12 notes
+
+M12 adds focus sessions: a declared stretch of heads-down work on one project, recorded in the append-only `events` timeline (ADR-002). Schema v7 adds `focus_sessions` (id, project_id, optional task_id FK, intent, started/ended UTC); at most one session is open across all projects. `services/focus.py` mirrors the `visits.py` module-function style: `start_focus`/`end_focus`/`active_focus`/`list_focus`, each boundary writing a `focus` event in the same transaction (`phase: start|end`, the end carrying `minutes`). In the TUI, `f` on any project view toggles: starting opens a one-field FormScreen for an optional intent, ending is immediate; the keymap gained a `focus_session` command (footer + help + palette), the lobby stub explains `f` outside a project, and an open session renders on the project page as "In focus · 25 min — intent" via a new `focus` field on the Resume view model (`core/resume.py`). CLI: `breezy-trace focus start [--intent] [--task ID]`, `focus stop`, `focus list [--all] [--json|--plain]`. Timeline entries reuse the existing `focus` → `changed` glyph. Tests: `test_focus.py` (9 service tests incl. singleton, task ownership, cascade delete, event provenance), migration test extended to v6→v7, 3 resume-VM label tests, 2 pilot tests for the `f` key flow, 3 CLI roundtrip/mode tests. Eight snapshots regenerated (footer gains `f Focus` on project views; help scrollbar shifts only — the new row sits below the fold like other late DO-section rows).
 
 ## M11 notes
 
