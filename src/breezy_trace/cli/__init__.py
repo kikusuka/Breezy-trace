@@ -96,9 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command")
 
     config = commands.add_parser("config", help="Configure Breezy Trace settings.")
-    config.add_argument("key", nargs="?", help="Setting key to configure.")
+    config.add_argument("key", nargs="?", help="Setting key to show or configure.")
     config.add_argument(
-        "value", nargs="?", choices=("on", "off"), help="Set value to 'on' or 'off'."
+        "value",
+        nargs="?",
+        help="New value ('on'/'off' for flags, a theme name for theme, 'default' to reset).",
     )
 
     register = commands.add_parser("register", help="Register a local Git project.")
@@ -594,23 +596,43 @@ def main() -> None:
 
     # --- config command ---
     if args.command == "config":
-        from breezy_trace.services.settings import load_settings, save_setting
+        from breezy_trace.services.settings import (
+            effective_setting,
+            save_setting,
+            settings_report,
+            spec_for,
+            unset_setting,
+        )
 
-        settings = load_settings()
         if not args.key:
-            # List all settings
-            if settings:
-                for key, value in settings.items():
-                    print(f"{key}: {value}")
-            else:
-                print("No settings configured.")
-        else:
-            # Set a setting: KEY on|off
-            value = args.value
-            if value not in ("on", "off"):
-                parser.error(f"Value must be 'on' or 'off', got '{value}'")
-            save_setting(args.key, value)
-            print(f"Set {args.key} to {value}.")
+            for spec, value, _overridden in settings_report():
+                print(f"{spec.key}: {value}")
+            return
+        spec = spec_for(args.key)
+        if spec is None:
+            parser.error(f"Unknown setting '{args.key}'. Run 'breezy-trace config' to list them.")
+        if args.value is None:
+            current = effective_setting(args.key)
+            print(f"{spec.key}: {current}")
+            print(f"  default: {spec.default}, kind: {spec.kind}, section: {spec.section}")
+            print(f"  {spec.description}")
+            return
+        if args.value == "default":
+            unset_setting(args.key)
+            print(f"Reset {args.key} to its default ({spec.default}).")
+            return
+        if spec.key == "theme":
+            # Theme names live in the UI layer; validate membership here where
+            # both layers are allowed to meet.
+            from breezy_trace.ui.theme import THEMES
+
+            if args.value not in THEMES:
+                parser.error(f"Unknown theme '{args.value}'. Choose from: {', '.join(THEMES)}.")
+        try:
+            save_setting(args.key, args.value)
+        except ValueError as error:
+            parser.error(str(error))
+        print(f"Set {args.key} to {args.value}.")
         return
 
     if args.command == "update":

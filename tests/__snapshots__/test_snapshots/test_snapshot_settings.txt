@@ -2,15 +2,22 @@ Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
 ‹ LobbyResumeMetricsJournalGitActivityCodeSettings
 ╭─ SETTINGS ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│PROJECT SETTINGS│
+│THIS PROJECT│
 ││
 │Active project: demo-project│
 │Project path: <VOLATILE>/demo-project│
 │Database: <VOLATILE>│
 ││
+│PREFERENCES — APPLY TO EVERY PROJECT│
+││
+│  theme      midnight · Breezy Dark (website navy)  (applies on next launch)│
+│  motion     on│
+│  exit_note  on│
+││
+│  Theme cycles live with T / F2 · exit note toggles with E.│
+│  Every preference is also editable: breezy-trace config KEY VALUE│
+││
 │APPEARANCE│
-│Theme: Breezy Light (pale ice)  (press T or F2 to switch)│
-│Motion: on  (breezy-trace config motion off)│
 │Glyphs: full / basic / ascii via BREEZY_TRACE_GLYPHS│
 ││
 │BACKUP & RESTORE│
@@ -19,19 +26,12 @@ Breezy Trace
 │Restore explicitly: breezy-trace restore FILE --yes│
 │Inspect this project: breezy-trace status · inspect · branches · resume│
 ││
-│EXIT NOTE│
-│Leave a note on exit: on  (press E to toggle, or: breezy-trace config exit_note off)│
-││
 │INTEGRATIONS│
 │Claude Code and OpenCode metadata discovery are available.│
 │Other editor integrations are not yet implemented.│
 ││
 │HELP│
 │Press ? or F1 anywhere for every key and every manual feature.│
-││
-││
-││
-││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  esc Lobby  n Note  / Search  t Task  d Decision  x Done  : Commands  T Theme  ? Help  q Quit
