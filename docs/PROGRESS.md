@@ -17,7 +17,7 @@
 - [x] M12 — Focus sessions tied to the journal timeline (merged via PR #56).
 - [x] M13 — Commit–focus links (merged via PR #57).
 - [x] M14 — Tasks v2 (merged via PR #58).
-- [ ] M15 — Decisions v2 (in progress on `m15-decisions-v2`).
+- [x] M15 — Decisions v2 (merged via PR #59).
 
 ## M0 notes
 
