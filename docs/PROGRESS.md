@@ -14,7 +14,8 @@
 - [x] M9 — `--plain`/`--json` CLI output modes (merged via PR #53).
 - [x] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
 - [x] M11 — Settings v2 and validated configuration (merged via PR #55).
-- [ ] M12 — Focus sessions tied to the journal timeline (in progress on `m12-focus`).
+- [x] M12 — Focus sessions tied to the journal timeline (merged via PR #56).
+- [ ] M13 — Commit–focus links (in progress on `m13-commit-focus`).
 
 ## M0 notes
 
@@ -35,6 +36,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M13 notes
+
+M13 links commits to the focus session they were made in. Schema v8 adds `focus_commits` (session_id + sha composite key, project_id, subject, committed_at; cascades on both parents). `services/git.py` gains `commits_between(path, start, end)` — a read-only `git log --since/--until` on HEAD filtered by committer date, returning full SHAs and ISO timestamps. Because ADR-001 forbids services→services imports, `services/focus.py` stays DB-pure: `get_session` (session joined with project path), `link_commits` (idempotent `INSERT OR IGNORE`), `session_commits`, `link_session_commits` (takes the git fetcher as an injected callable so the Git read stays at the cli/ui edge), and `list_focus` now carries `commit_count`. Orchestration: CLI `focus stop` and TUI `f`-end link best-effort and report the count ("Linked N commits"); `breezy-trace focus link [--all]` backfills any ended session idempotently; `focus list` shows `· N commits` per ended session in text and exposes `commit_count` in `--plain`/`--json`. Deliberate scope: HEAD only (other branches are not linked), links are written at session end so open sessions show none, and linking never blocks or fails the end action. Tests: 6 new service tests (window fetcher args, idempotency, open-session skip, cascade), 3 `commits_between` tests with pinned-date commits, 2 CLI tests (backfill + auto-link on stop).
 
 ## M12 notes
 
