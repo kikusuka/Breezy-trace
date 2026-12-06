@@ -29,7 +29,7 @@ def left_off_summaries(db_path: Path) -> dict[str, LeftOff]:
                        SELECT project_id, title,
                               ROW_NUMBER() OVER (
                                   PARTITION BY project_id
-                                  ORDER BY created_at DESC
+                                  ORDER BY created_at DESC, rowid DESC
                               ) AS rn
                        FROM journal_entries
                    ) WHERE rn = 1"""
