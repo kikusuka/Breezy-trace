@@ -11,7 +11,8 @@
 - [x] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
 - [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
 - [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
-- [ ] M9 — `--plain`/`--json` CLI output modes (ready for maintainer review on `m09-cli-output-modes`).
+- [x] M9 — `--plain`/`--json` CLI output modes (merged via PR #53).
+- [ ] M10 — Packaged demo workspace + first-run tour (in progress on `m10-demo-tour`).
 
 ## M0 notes
 

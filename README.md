@@ -162,7 +162,7 @@ On the classic Windows console, thin block characters are replaced with widely a
 
 ## First screen
 
-An empty lobby shows three buttons: **Add this folder**, **New project**, and **Clone from URL**. Each does the same thing as its `o`, `n`, and `c` key. On the old Windows console (when Windows Terminal's `WT_SESSION` is absent), a dismissible **Got it** tip recommends Windows Terminal for these buttons. If you start in an unregistered Git repository, the lobby keeps the single "Press o to add it" hint from the project-root fix; the Windows Terminal tip is hidden so the two hints do not overlap.
+An empty lobby shows four buttons: **Add this folder**, **New project**, **Clone from URL**, and **Try the demo**. The first three do the same thing as their `o`, `n`, and `c` keys; the demo builds a small populated example project (`pomo-demo`) so every screen has something to show. A first-ever launch also plays a short guided tour — replay it any time from the command palette (`:` → **Take the tour**). On the old Windows console (when Windows Terminal's `WT_SESSION` is absent), a dismissible **Got it** tip recommends Windows Terminal for these buttons. If you start in an unregistered Git repository, the lobby keeps the single "Press o to add it" hint from the project-root fix; the Windows Terminal tip is hidden so the two hints do not overlap.
 
 ## Exit note
 
@@ -189,6 +189,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace integrate install` | Windows: add a right-click **Open with Breezy Trace** to Explorer (`uninstall` / `status` too). |
 | `breezy-trace new NAME [--in DIR]` | Create a new project: a folder with an empty Git repository, registered. |
 | `breezy-trace clone URL [--into DIR]` | Clone a GitHub / GitLab / any Git URL and register it (uses the network because you ask). |
+| `breezy-trace demo [--rebuild] [--no-open]` | Build the packaged demo project (`pomo-demo`, a week of commits and journal history) and open it; `--rebuild` wipes and reseeds it. |
 | `breezy-trace search QUERY` | Search notes, tasks, and decisions across every project. |
 | `breezy-trace handoff [--out FILE]` | Markdown summary to paste into any agent or hand to a teammate. |
 | `breezy-trace --no-intro` | Skip the animated boot sequence (or set `BREEZY_TRACE_NO_INTRO=1`). |
