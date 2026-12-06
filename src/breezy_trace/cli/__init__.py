@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from breezy_trace import __version__
+from breezy_trace.cli.output import emit_json, emit_kv, emit_rows, jsonable
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
@@ -59,6 +60,29 @@ def _intro_enabled(args: argparse.Namespace) -> bool:
     return not (args.no_intro or os.environ.get("BREEZY_TRACE_NO_INTRO"))
 
 
+def _add_output_flags(parser: argparse.ArgumentParser) -> None:
+    """``--plain``/``--json`` machine-readable output for read commands."""
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--plain",
+        action="store_true",
+        help="Stable tab-separated output for scripts.",
+    )
+    group.add_argument(
+        "--json",
+        action="store_true",
+        help="Versioned JSON output for tools.",
+    )
+
+
+def _output_mode(args: argparse.Namespace) -> str:
+    if getattr(args, "json", False):
+        return "json"
+    if getattr(args, "plain", False):
+        return "plain"
+    return "text"
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="breezy-trace",
@@ -84,7 +108,8 @@ def build_parser() -> argparse.ArgumentParser:
     unregister = commands.add_parser("unregister", help="Unregister a project by name or path.")
     unregister.add_argument("project")
 
-    commands.add_parser("projects", help="List registered projects.")
+    projects = commands.add_parser("projects", help="List registered projects.")
+    _add_output_flags(projects)
     commands.add_parser("home", help="Open the global project dashboard.")
 
     update = commands.add_parser(
@@ -107,16 +132,24 @@ def build_parser() -> argparse.ArgumentParser:
     restore.add_argument(
         "--yes", action="store_true", help="Confirm replacing the current local database."
     )
-    commands.add_parser("status", help="Show read-only Git status for the current project.")
-    commands.add_parser(
+    status = commands.add_parser(
+        "status", help="Show read-only Git status for the current project."
+    )
+    _add_output_flags(status)
+    inspect = commands.add_parser(
         "inspect", help="Show detailed read-only Git changes, conflicts, and stashes."
     )
-    commands.add_parser(
+    _add_output_flags(inspect)
+    branches = commands.add_parser(
         "branches",
         aliases=["git"],
         help="Show local branches, upstream state, and cached remote commits.",
     )
-    commands.add_parser("resume", help="Show the context needed to resume the current project.")
+    _add_output_flags(branches)
+    resume = commands.add_parser(
+        "resume", help="Show the context needed to resume the current project."
+    )
+    _add_output_flags(resume)
     handoff = commands.add_parser(
         "handoff", help="Print a Markdown summary to paste into any agent or hand to a teammate."
     )
@@ -130,6 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Create a task for each comment that is not already tracked.",
     )
+    _add_output_flags(todos)
     open_cmd = commands.add_parser(
         "open", help="Open a folder in Breezy Trace, adding it first if needed (used by Explorer)."
     )
@@ -161,6 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
     standup.add_argument(
         "--all-authors", action="store_true", help="Include everyone's commits, not just yours."
     )
+    _add_output_flags(standup)
     prompt = commands.add_parser(
         "prompt", help="Print the current project's state for a shell prompt (silent elsewhere)."
     )
@@ -171,6 +206,7 @@ def build_parser() -> argparse.ArgumentParser:
         "search", help="Search notes, tasks and decisions across every project."
     )
     search.add_argument("query", help="Text to look for.")
+    _add_output_flags(search)
 
     note = commands.add_parser("note", help="Add a note to the current registered project.")
     note.add_argument(
@@ -184,11 +220,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     tasks = commands.add_parser("tasks", help="List tasks for the current registered project.")
     tasks.add_argument("--all", action="store_true", help="Include completed tasks.")
+    _add_output_flags(tasks)
 
     done = commands.add_parser("done", help="Mark a project task as complete.")
     done.add_argument("task_id")
 
-    commands.add_parser("journal", help="Show recent notes for the current project.")
+    journal = commands.add_parser("journal", help="Show recent notes for the current project.")
+    _add_output_flags(journal)
     activity = commands.add_parser("activity", help="Scan and review metadata-only file activity.")
     activity_commands = activity.add_subparsers(dest="activity_command", required=True)
     activity_commands.add_parser(
@@ -200,6 +238,7 @@ def build_parser() -> argparse.ArgumentParser:
     activity_log.add_argument(
         "--limit", type=int, default=30, help="Maximum events to show (1-500)."
     )
+    _add_output_flags(activity_log)
 
     code = commands.add_parser("code", help="Index and search source symbols and imports.")
     code_commands = code.add_subparsers(dest="code_command", required=True)
@@ -211,17 +250,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     code_search.add_argument("query")
     code_search.add_argument("--limit", type=int, default=50)
+    _add_output_flags(code_search)
     calls = code_commands.add_parser(
         "calls", help="Show syntactic Python call sites with explicit uncertainty."
     )
     calls.add_argument("query", nargs="?", help="Filter by caller or callee name.")
     calls.add_argument("--limit", type=int, default=100)
-    code_commands.add_parser("languages", help="Show built-in and optional language support.")
+    _add_output_flags(calls)
+    languages = code_commands.add_parser(
+        "languages", help="Show built-in and optional language support."
+    )
+    _add_output_flags(languages)
     code_imports = code_commands.add_parser(
         "imports", help="List indexed imports, optionally filtered by module."
     )
     code_imports.add_argument("query", nargs="?")
     code_imports.add_argument("--limit", type=int, default=100)
+    _add_output_flags(code_imports)
 
     sessions = commands.add_parser(
         "sessions", help="List detected coding-agent sessions for this project."
@@ -231,6 +276,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Discover local Claude Code and OpenCode session metadata first.",
     )
+    _add_output_flags(sessions)
 
     decision = commands.add_parser("decision", help="Record a project decision.")
     decision.add_argument("title")
@@ -358,15 +404,35 @@ def _open_shortcut(
     _run_tui(args, match, None)
 
 
-def _print_resume(project, registry: ProjectRegistry) -> None:
+def _resume_data(project, registry: ProjectRegistry) -> dict[str, object]:
+    """Everything ``resume`` shows, gathered once for text/JSON/plain modes."""
     status = inspect_status(Path(project.path))
     store = JournalStore(registry.db_path)
-    print(f"{project.name} — {project.path}")
-    print(f"Branch: {status.branch}")
-    print(f"Working tree: {status.summary}")
-    print(f"Remote tracking: ahead {status.ahead}, behind {status.behind}")
+    sessions = AgentSessionStore(registry.db_path).list_sessions(project, limit=5)
+    commits = recent_commits(Path(project.path), limit=5)
+    return {
+        "name": project.name,
+        "path": project.path,
+        "branch": status.branch,
+        "summary": status.summary,
+        "ahead": status.ahead,
+        "behind": status.behind,
+        "next_tasks": store.list_tasks(project, status="open"),
+        "recent_notes": store.list_entries(project, limit=5),
+        "recent_decisions": store.list_decisions(project, limit=3),
+        "recent_sessions": sessions,
+        "recent_commits": commits,
+    }
 
-    tasks = store.list_tasks(project, status="open")
+
+def _print_resume(project, registry: ProjectRegistry) -> None:
+    data = _resume_data(project, registry)
+    print(f"{data['name']} — {data['path']}")
+    print(f"Branch: {data['branch']}")
+    print(f"Working tree: {data['summary']}")
+    print(f"Remote tracking: ahead {data['ahead']}, behind {data['behind']}")
+
+    tasks = data["next_tasks"]
     print(f"\nNEXT TASKS ({len(tasks)})")
     for item in tasks[:10]:
         suffix = f" — {item['details']}" if item["details"] else ""
@@ -374,21 +440,21 @@ def _print_resume(project, registry: ProjectRegistry) -> None:
     if not tasks:
         print("- No open tasks recorded.")
 
-    notes = store.list_entries(project, limit=5)
+    notes = data["recent_notes"]
     print("\nRECENT NOTES")
     for entry in notes:
         print(f"- {entry['title']}: {entry['body']}" if entry["body"] else f"- {entry['title']}")
     if not notes:
         print("- No notes recorded.")
 
-    decisions = store.list_decisions(project, limit=3)
+    decisions = data["recent_decisions"]
     print("\nRECENT DECISIONS")
     for item in decisions:
         print(f"- {item['title']}: {item['decision']}")
     if not decisions:
         print("- No decisions recorded.")
 
-    sessions = AgentSessionStore(registry.db_path).list_sessions(project, limit=5)
+    sessions = data["recent_sessions"]
     print("\nRECENT AGENT SESSIONS")
     for session in sessions:
         print(
@@ -397,12 +463,49 @@ def _print_resume(project, registry: ProjectRegistry) -> None:
     if not sessions:
         print("- No sessions indexed. Run: breezy-trace sessions --sync")
 
-    commits = recent_commits(Path(project.path), limit=5)
+    commits = data["recent_commits"]
     print("\nRECENT COMMITS (local history)")
     for commit in commits:
         print(f"- {format_date(commit['date'])} {commit['sha']} {commit['subject']}")
     if not commits:
         print("- No commits available.")
+
+
+def _emit_resume_modes(project, registry: ProjectRegistry, mode: str) -> None:
+    """``resume --json``/``--plain`` from the same gathered data as the text view."""
+    data = _resume_data(project, registry)
+    if mode == "json":
+        emit_json("resume", data)
+        return
+    emit_kv(
+        [
+            ("name", data["name"]),
+            ("path", data["path"]),
+            ("branch", data["branch"]),
+            ("summary", data["summary"]),
+            ("ahead", data["ahead"]),
+            ("behind", data["behind"]),
+        ]
+    )
+    for item in data["next_tasks"][:10]:
+        emit_rows([("task", item["id"], item["title"], item["details"])])
+    for entry in data["recent_notes"]:
+        emit_rows([("note", entry["created_at"], entry["title"], entry["body"])])
+    for item in data["recent_decisions"]:
+        emit_rows([("decision", item["created_at"], item["title"], item["decision"])])
+    for session in data["recent_sessions"]:
+        emit_rows(
+            [
+                (
+                    "session",
+                    session["provider"],
+                    session["external_id"],
+                    session["started_at"],
+                )
+            ]
+        )
+    for commit in data["recent_commits"]:
+        emit_rows([("commit", commit["sha"], commit["date"], commit["subject"])])
 
 
 def _run_self_test() -> int:
@@ -552,40 +655,112 @@ def main() -> None:
                         )
                 elif args.code_command == "calls":
                     records = PythonCallGraph().scan(project, query=args.query, limit=args.limit)
-                    if not records:
-                        print("No Python call sites found.")
-                    for item in records:
-                        print(
-                            f"{item['path']}:{item['line']}  {item['caller']} -> {item['callee']} [{item['resolution']}]"
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("code-calls", records)
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                item["path"],
+                                item["line"],
+                                item["caller"],
+                                item["callee"],
+                                item["resolution"],
+                            )
+                            for item in records
                         )
-                    print("Note: call sites are syntactic observations; targets are not resolved.")
+                    else:
+                        if not records:
+                            print("No Python call sites found.")
+                        for item in records:
+                            print(
+                                f"{item['path']}:{item['line']}  {item['caller']} -> {item['callee']} [{item['resolution']}]"
+                            )
+                        print(
+                            "Note: call sites are syntactic observations; targets are not resolved."
+                        )
                 elif args.code_command == "languages":
-                    print("Built-in: Python")
-                    print("Optional Tree-sitter languages:")
-                    for language, extensions in LANGUAGE_EXTENSIONS.items():
-                        print(f"- {language}: {', '.join(sorted(extensions))}")
-                    print(
-                        "Tree-sitter package: "
-                        + ("installed" if TreeSitterCodeIndex.available() else "not installed")
-                    )
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json(
+                            "code-languages",
+                            {
+                                "built_in": ["Python"],
+                                "tree_sitter": {
+                                    language: sorted(extensions)
+                                    for language, extensions in LANGUAGE_EXTENSIONS.items()
+                                },
+                                "tree_sitter_installed": TreeSitterCodeIndex.available(),
+                            },
+                        )
+                    elif mode == "plain":
+                        emit_rows([("built_in", "Python")])
+                        for language, extensions in LANGUAGE_EXTENSIONS.items():
+                            emit_rows([("tree_sitter", language, ",".join(sorted(extensions)))])
+                        emit_rows(
+                            [
+                                (
+                                    "tree_sitter_installed",
+                                    "true" if TreeSitterCodeIndex.available() else "false",
+                                )
+                            ]
+                        )
+                    else:
+                        print("Built-in: Python")
+                        print("Optional Tree-sitter languages:")
+                        for language, extensions in LANGUAGE_EXTENSIONS.items():
+                            print(f"- {language}: {', '.join(sorted(extensions))}")
+                        print(
+                            "Tree-sitter package: "
+                            + ("installed" if TreeSitterCodeIndex.available() else "not installed")
+                        )
                 elif args.code_command == "search":
                     results = code_index.search(project, args.query, args.limit)
-                    if not results:
-                        print("No matching symbols. Run: breezy-trace code index")
-                    for item in results:
-                        print(
-                            f"{item['path']}:{item['line']}  "
-                            f"{item['kind']:<16} {item['qualified_name']} [{item.get('language', 'python')}]"
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("code-search", results)
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                item["path"],
+                                item["line"],
+                                item["kind"],
+                                item["qualified_name"],
+                                item.get("language", "python"),
+                            )
+                            for item in results
                         )
+                    else:
+                        if not results:
+                            print("No matching symbols. Run: breezy-trace code index")
+                        for item in results:
+                            print(
+                                f"{item['path']}:{item['line']}  "
+                                f"{item['kind']:<16} {item['qualified_name']} [{item.get('language', 'python')}]"
+                            )
                 elif args.code_command == "imports":
                     results = code_index.imports(project, args.query, args.limit)
-                    if not results:
-                        print("No matching imports. Run: breezy-trace code index")
-                    for item in results:
-                        print(
-                            f"{item['path']}:{item['line']}  "
-                            f"{item['module']} [{item.get('language', 'python')}]"
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("code-imports", results)
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                item["path"],
+                                item["line"],
+                                item["module"],
+                                item.get("language", "python"),
+                            )
+                            for item in results
                         )
+                    else:
+                        if not results:
+                            print("No matching imports. Run: breezy-trace code index")
+                        for item in results:
+                            print(
+                                f"{item['path']}:{item['line']}  "
+                                f"{item['module']} [{item.get('language', 'python')}]"
+                            )
                 return
             if args.command == "activity":
                 activity_store = FileActivityStore(registry.db_path)
@@ -597,13 +772,26 @@ def main() -> None:
                     )
                 elif args.activity_command == "log":
                     records = activity_store.list_events(project, args.limit)
-                    if not records:
-                        print("No file activity recorded. Run: breezy-trace activity scan")
-                    for record in records:
-                        print(
-                            f"{format_when(record['observed_at'])}  "
-                            f"{record['event_type']:<20} {record['path']}"
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("activity-log", records)
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                record["observed_at"],
+                                record["event_type"],
+                                record["path"],
+                            )
+                            for record in records
                         )
+                    else:
+                        if not records:
+                            print("No file activity recorded. Run: breezy-trace activity scan")
+                        for record in records:
+                            print(
+                                f"{format_when(record['observed_at'])}  "
+                                f"{record['event_type']:<20} {record['path']}"
+                            )
                 return
             if args.command == "note":
                 title, body = args.title, args.body
@@ -619,20 +807,49 @@ def main() -> None:
                 store.add_note(project, title, body)
                 print(f"Saved note: {title}")
             elif args.command == "todos":
+                mode = _output_mode(args)
                 if args.import_tasks:
+                    if mode != "text":
+                        parser.error("--plain/--json only apply when listing TODOs.")
                     print(import_todos(registry.db_path, project))
                 else:
                     found = find_todos(Path(project.path))
-                    for name, line, text in found:
-                        print(f"{name}:{line}  {text}")
-                    print(f"{len(found)} TODO/FIXME comment{'s' if len(found) != 1 else ''}.")
+                    if mode == "json":
+                        emit_json(
+                            "todos",
+                            [
+                                {"path": name, "line": line, "text": text}
+                                for name, line, text in found
+                            ],
+                        )
+                    elif mode == "plain":
+                        emit_rows(found)
+                    else:
+                        for name, line, text in found:
+                            print(f"{name}:{line}  {text}")
+                        print(f"{len(found)} TODO/FIXME comment{'s' if len(found) != 1 else ''}.")
             elif args.command == "task":
                 task_id = store.add_task(project, args.title, args.details)
                 print(f"Added task: {args.title} ({task_id})")
             elif args.command == "tasks":
-                for item in store.list_tasks(project, None if args.all else "open"):
-                    marker = "x" if item["status"] == "done" else " "
-                    print(f"[{marker}] {item['title']}  ({item['id']})")
+                items = store.list_tasks(project, None if args.all else "open")
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("tasks", items)
+                elif mode == "plain":
+                    emit_rows(
+                        (
+                            item["status"],
+                            item["id"],
+                            item["title"],
+                            item["details"],
+                        )
+                        for item in items
+                    )
+                else:
+                    for item in items:
+                        marker = "x" if item["status"] == "done" else " "
+                        print(f"[{marker}] {item['title']}  ({item['id']})")
             elif args.command == "done":
                 if store.complete_task(project, args.task_id):
                     print("Task marked complete.")
@@ -641,32 +858,62 @@ def main() -> None:
                     raise SystemExit(1)
             elif args.command == "sessions":
                 session_store = AgentSessionStore(registry.db_path)
+                synced = None
                 if args.sync:
-                    count = session_store.sync(project)
-                    print(
-                        f"Scanned local agent indexes; {count} session records inserted or refreshed."
-                    )
+                    synced = session_store.sync(project)
                 records = session_store.list_sessions(project)
-                if not records:
-                    print("No agent sessions found. Run: breezy-trace sessions --sync")
-                for record in records:
-                    print(
-                        f"- {record['provider']}  {record['external_id']}  "
-                        f"{format_when(record['started_at'])}"
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("sessions", {"synced": synced, "sessions": records})
+                elif mode == "plain":
+                    if synced is not None:
+                        emit_rows([("synced", synced)])
+                    emit_rows(
+                        (
+                            record["provider"],
+                            record["external_id"],
+                            record["started_at"],
+                        )
+                        for record in records
                     )
-                    metadata = record["metadata"]
-                    if metadata.get("git_branch"):
-                        print(f"  Branch: {metadata['git_branch']}")
-                    if metadata.get("message_count") is not None:
-                        print(f"  Messages: {metadata['message_count']}")
+                else:
+                    if args.sync:
+                        print(
+                            f"Scanned local agent indexes; {synced} session records inserted or refreshed."
+                        )
+                    if not records:
+                        print("No agent sessions found. Run: breezy-trace sessions --sync")
+                    for record in records:
+                        print(
+                            f"- {record['provider']}  {record['external_id']}  "
+                            f"{format_when(record['started_at'])}"
+                        )
+                        metadata = record["metadata"]
+                        if metadata.get("git_branch"):
+                            print(f"  Branch: {metadata['git_branch']}")
+                        if metadata.get("message_count") is not None:
+                            print(f"  Messages: {metadata['message_count']}")
             elif args.command == "journal":
                 entries = store.list_entries(project)
-                if not entries:
-                    print('No journal entries yet. Add one with: breezy-trace note "Title"')
-                for entry in entries:
-                    print(f"{format_when(entry['created_at'])}  {entry['title']}")
-                    if entry["body"]:
-                        print(f"  {entry['body']}")
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("journal", entries)
+                elif mode == "plain":
+                    emit_rows(
+                        (
+                            entry["created_at"],
+                            entry["title"],
+                            entry["body"],
+                        )
+                        for entry in entries
+                    )
+                else:
+                    if not entries:
+                        print('No journal entries yet. Add one with: breezy-trace note "Title"')
+                    for entry in entries:
+                        print(f"{format_when(entry['created_at'])}  {entry['title']}")
+                        if entry["body"]:
+                            print(f"  {entry['body']}")
             elif args.command == "decision":
                 store.add_decision(project, args.title, args.decision, args.context)
                 print(f"Recorded decision: {args.title}")
@@ -737,18 +984,72 @@ def main() -> None:
         report = collect_standup(
             registry.db_path, registry.list_projects(), since, mine_only=not args.all_authors
         )
-        print(format_standup(report, days), end="")
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json(
+                "standup",
+                {
+                    "days": days,
+                    "window": "last 24 hours" if days == 1 else f"last {days} days",
+                    "projects": [
+                        {
+                            "name": entry.name,
+                            "commits": [
+                                {"sha": sha, "date": day, "subject": subject}
+                                for sha, day, subject in entry.commits
+                            ],
+                            "done": entry.done,
+                            "next_up": entry.next_up,
+                            "notes": entry.notes,
+                            "decisions": [
+                                {"title": title, "decision": decision}
+                                for title, decision in entry.decisions
+                            ],
+                        }
+                        for entry in report
+                    ],
+                },
+            )
+        elif mode == "plain":
+            for entry in report:
+                for sha, day, subject in entry.commits:
+                    emit_rows([("commit", entry.name, sha, day, subject)])
+                for title in entry.done:
+                    emit_rows([("done", entry.name, title)])
+                for title, decision in entry.decisions:
+                    emit_rows([("decision", entry.name, title, decision)])
+                for title in entry.notes:
+                    emit_rows([("note", entry.name, title)])
+                for title in entry.next_up:
+                    emit_rows([("next", entry.name, title)])
+        else:
+            print(format_standup(report, days), end="")
         return
 
     if args.command == "search":
         rows = JournalStore(registry.db_path).search_all(args.query, limit=50)
-        if not rows:
-            print("No matches.")
-        for row in rows:
-            print(
-                f"{format_when(row['created_at'])}  {row['project_name']}  "
-                f"[{row['kind']}] {row['title']}"
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json("search", rows)
+        elif mode == "plain":
+            emit_rows(
+                (
+                    row["created_at"],
+                    row["project_name"],
+                    row["kind"],
+                    row["title"],
+                    row["status"],
+                )
+                for row in rows
             )
+        else:
+            if not rows:
+                print("No matches.")
+            for row in rows:
+                print(
+                    f"{format_when(row['created_at'])}  {row['project_name']}  "
+                    f"[{row['kind']}] {row['title']}"
+                )
         return
 
     if args.command == "backup":
@@ -793,65 +1094,183 @@ def main() -> None:
 
     if args.command == "projects":
         projects = registry.list_projects()
-        if not projects:
-            print("No projects registered. Run: breezy-trace register <path>")
-            return
-        for project in projects:
-            warning = (
-                "  (home folder, not a real project)"
-                if project_root_reason(Path(project.path)) is not None
-                else ""
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json(
+                "projects",
+                [
+                    {
+                        "name": project.name,
+                        "path": project.path,
+                        "warning": project_root_reason(Path(project.path)),
+                    }
+                    for project in projects
+                ],
             )
-            print(f"{project.name}{warning}\n  {project.path}")
+        elif mode == "plain":
+            for project in projects:
+                reason = project_root_reason(Path(project.path))
+                emit_rows(
+                    [
+                        (
+                            project.name,
+                            project.path,
+                            *((reason,) if reason else ()),
+                        )
+                    ]
+                )
+        else:
+            if not projects:
+                print("No projects registered. Run: breezy-trace register <path>")
+                return
+            for project in projects:
+                warning = (
+                    "  (home folder, not a real project)"
+                    if project_root_reason(Path(project.path)) is not None
+                    else ""
+                )
+                print(f"{project.name}{warning}\n  {project.path}")
         return
 
     if args.command in {"status", "resume", "inspect", "branches", "git"}:
         project = _current_project(parser, registry)
+        mode = _output_mode(args)
         if args.command == "status":
             status = inspect_status(Path(project.path))
-            print(f"{project.name} — {status.branch}")
-            print(status.summary)
-            print(f"Ahead: {status.ahead}  Behind: {status.behind}")
+            if mode == "json":
+                emit_json(
+                    "status",
+                    {
+                        "name": project.name,
+                        "path": project.path,
+                        **jsonable(status),
+                    },
+                )
+            elif mode == "plain":
+                emit_kv(
+                    [
+                        ("name", project.name),
+                        ("path", project.path),
+                        ("branch", status.branch),
+                        ("summary", status.summary),
+                        ("ahead", status.ahead),
+                        ("behind", status.behind),
+                        ("staged", status.staged),
+                        ("modified", status.modified),
+                        ("untracked", status.untracked),
+                        ("clean", status.clean),
+                    ]
+                )
+            else:
+                print(f"{project.name} — {status.branch}")
+                print(status.summary)
+                print(f"Ahead: {status.ahead}  Behind: {status.behind}")
         elif args.command in {"branches", "git"}:
             details = branch_intelligence(Path(project.path))
-            print(f"{project.name} — Git intelligence")
-            print(f"Current branch: {details['current_branch'] or '(detached HEAD)'}")
-            print(f"Upstream: {details['upstream'] or 'not configured'}")
-            if details["upstream"]:
-                print(f"Behind / ahead: {details['behind']} / {details['ahead']}")
-            print("\nLOCAL BRANCHES")
-            for item in details["local_branches"]:
-                marker = " *" if item["name"] == details["current_branch"] else ""
-                print(f"- {item['name']} ({item['sha']}){marker}")
-            print("\nCACHED REMOTE-TRACKING BRANCHES")
-            for item in details["remote_branches"]:
-                print(f"- {item['name']} ({item['sha']})")
-            print("\nLOCAL COMMITS NOT IN UPSTREAM")
-            for item in details["unpushed_commits"]:
-                print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
-            if not details["unpushed_commits"]:
-                print("- None detected (or no upstream configured).")
-            print("\nUPSTREAM COMMITS NOT IN LOCAL HEAD")
-            for item in details["upstream_only_commits"]:
-                print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
-            if not details["upstream_only_commits"]:
-                print("- None detected (or no upstream configured).")
-            print(f"\nStashes: {len(details['stashes'])}")
-            print(
-                "Remote branch data is from local cached refs; run git fetch yourself to refresh."
-            )
+            if mode == "json":
+                emit_json("branches", {"name": project.name, "path": project.path, **details})
+            elif mode == "plain":
+                emit_kv(
+                    [
+                        ("name", project.name),
+                        ("path", project.path),
+                        ("current_branch", details["current_branch"] or "(detached HEAD)"),
+                        ("upstream", details["upstream"] or "not configured"),
+                        ("behind", details["behind"]),
+                        ("ahead", details["ahead"]),
+                        ("stashes", len(details["stashes"])),
+                    ]
+                )
+                emit_rows(("stash", item["ref"], item["subject"]) for item in details["stashes"])
+                emit_rows(
+                    ("local_branch", item["name"], item["sha"])
+                    for item in details["local_branches"]
+                )
+                emit_rows(
+                    ("remote_branch", item["name"], item["sha"])
+                    for item in details["remote_branches"]
+                )
+                emit_rows(
+                    ("unpushed", item["sha"], item["date"], item["subject"])
+                    for item in details["unpushed_commits"]
+                )
+                emit_rows(
+                    ("upstream_only", item["sha"], item["date"], item["subject"])
+                    for item in details["upstream_only_commits"]
+                )
+            else:
+                print(f"{project.name} — Git intelligence")
+                print(f"Current branch: {details['current_branch'] or '(detached HEAD)'}")
+                print(f"Upstream: {details['upstream'] or 'not configured'}")
+                if details["upstream"]:
+                    print(f"Behind / ahead: {details['behind']} / {details['ahead']}")
+                print("\nLOCAL BRANCHES")
+                for item in details["local_branches"]:
+                    marker = " *" if item["name"] == details["current_branch"] else ""
+                    print(f"- {item['name']} ({item['sha']}){marker}")
+                print("\nCACHED REMOTE-TRACKING BRANCHES")
+                for item in details["remote_branches"]:
+                    print(f"- {item['name']} ({item['sha']})")
+                print("\nLOCAL COMMITS NOT IN UPSTREAM")
+                for item in details["unpushed_commits"]:
+                    print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
+                if not details["unpushed_commits"]:
+                    print("- None detected (or no upstream configured).")
+                print("\nUPSTREAM COMMITS NOT IN LOCAL HEAD")
+                for item in details["upstream_only_commits"]:
+                    print(f"- {item['sha']} {format_date(item['date'])} {item['subject']}")
+                if not details["upstream_only_commits"]:
+                    print("- None detected (or no upstream configured).")
+                print(f"\nStashes: {len(details['stashes'])}")
+                print(
+                    "Remote branch data is from local cached refs; run git fetch yourself to refresh."
+                )
         elif args.command == "inspect":
             status = inspect_status(Path(project.path))
             details = inspect_details(Path(project.path))
-            print(f"{project.name} — {status.branch}")
-            print(f"Working tree: {status.summary}")
-            print(f"Remote tracking: ahead {status.ahead}, behind {status.behind}")
-            print(f"Merge conflicts: {details['conflicts']}")
-            print(f"Stashes: {details['stashes']}")
-            print("\nSTAGED DIFF")
-            print(details["staged_diff"] or "No staged changes")
-            print("\nUNSTAGED DIFF")
-            print(details["unstaged_diff"] or "No unstaged tracked changes")
+            if mode == "json":
+                emit_json(
+                    "inspect",
+                    {
+                        "name": project.name,
+                        "path": project.path,
+                        "branch": status.branch,
+                        "summary": status.summary,
+                        "ahead": status.ahead,
+                        "behind": status.behind,
+                        **jsonable(details),
+                    },
+                )
+            elif mode == "plain":
+                emit_kv(
+                    [
+                        ("name", project.name),
+                        ("path", project.path),
+                        ("branch", status.branch),
+                        ("summary", status.summary),
+                        ("ahead", status.ahead),
+                        ("behind", status.behind),
+                        ("conflicts", details["conflicts"]),
+                        ("stashes", details["stashes"]),
+                        ("staged_diff", details["staged_diff"] or "No staged changes"),
+                        (
+                            "unstaged_diff",
+                            details["unstaged_diff"] or "No unstaged tracked changes",
+                        ),
+                    ]
+                )
+            else:
+                print(f"{project.name} — {status.branch}")
+                print(f"Working tree: {status.summary}")
+                print(f"Remote tracking: ahead {status.ahead}, behind {status.behind}")
+                print(f"Merge conflicts: {details['conflicts']}")
+                print(f"Stashes: {details['stashes']}")
+                print("\nSTAGED DIFF")
+                print(details["staged_diff"] or "No staged changes")
+                print("\nUNSTAGED DIFF")
+                print(details["unstaged_diff"] or "No unstaged tracked changes")
+        elif mode != "text":
+            _emit_resume_modes(project, registry, mode)
         else:
             _print_resume(project, registry)
         return

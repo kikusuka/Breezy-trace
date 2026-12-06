@@ -219,6 +219,8 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace update [--yes]` | Upgrade with the method used to install Breezy Trace (uv tool, pipx, or pip). |
 | `breezy-trace unregister <name-or-path>` | Remove a project from the selector. |
 
+Read commands accept `--json` (a versioned `{"version", "command", "data"}` envelope with raw ISO timestamps) or `--plain` (stable tab-separated records) for scripts; write commands and `todos --import` reject them.
+
 Journal commands operate on the registered project containing the current working directory. They do not silently create or register projects.
 
 ## Data, privacy, and safety

@@ -8,9 +8,10 @@
 - [x] M3 — Events and provenance (ready for maintainer review on `m03-events-provenance`).
 - [x] M4 — Layered package split (ready for maintainer review on `m04-ui-layering-split`).
 - [x] M5 — Design system (merged via PR #45; follow-ups #46 footer polish, #47 theme identity, #48 intro splash).
-- [ ] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
-- [ ] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (ready for maintainer review on `m07-lobby-v2`).
-- [ ] M8 — One keymap table powering navigation, footer, help and palette (ready for maintainer review on `m08-keymap`).
+- [x] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
+- [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
+- [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
+- [ ] M9 — `--plain`/`--json` CLI output modes (ready for maintainer review on `m09-cli-output-modes`).
 
 ## M0 notes
 
@@ -31,6 +32,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M9 notes
+
+M9 adds machine-readable output modes per the roadmap line. New module `cli/output.py`: `emit_json` prints a versioned envelope `{"version": 1, "command": ..., "data": ...}` with `jsonable()` normalising sqlite3 rows, dataclasses, dicts and tuples (timestamps stay raw ISO-8601 — machine modes never use `format_when`); `emit_rows` prints stable tab-separated records with tabs/newlines/carriage returns escaped via `cell()`; `emit_kv` prints `key=value` lines for single-object results. Flags are added per read-command parser through `_add_output_flags` (mutually exclusive `--plain`/`--plain` group) and resolved by `_output_mode`; write commands (`note`, `task`, `done`, `decision`, `register`, `handoff`, `prompt`, `activity scan`, `code index`, …) simply have no flags, and `todos --import` rejects them with a parser error. Wired commands: `projects`, `status`, `inspect`, `branches`/`git`, `resume`, `todos`, `tasks`, `sessions` (including `--sync` count in JSON), `journal`, `standup`, `search`, `activity log`, and `code search|calls|imports|languages`. `resume` gathers once via `_resume_data` so text/plain/JSON share identical data. `tests/test_cli_output.py` (10 tests) covers the envelope, TSV escaping, kv output, `jsonable`, flag mutual exclusion, `todos --import` rejection and write-command rejection at parser level. Fresh verification in a new venv completed with `393 passed, 3 skipped` (396 collected, 13 text snapshots included), exit 0; Ruff check and format clean, build + twine PASSED, clean-wheel `--version` and `projects --json` smoke OK.
 
 ## M8 notes
 
