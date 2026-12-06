@@ -28,7 +28,8 @@ class JournalView:
 
     def _journal(self, project: Project) -> str:
         store = JournalStore(self.registry.db_path)
-        notes = store.list_entries(project, limit=12)
+        pinned_notes = store.list_entries(project, limit=5, pinned=True)
+        notes = store.list_entries(project, limit=12, pinned=False)
         tasks = store.list_tasks(project)
         active_decisions = store.list_decisions(project, limit=8, status="active")
         superseded_decisions = store.list_decisions(project, limit=8, status="superseded")
@@ -36,16 +37,26 @@ class JournalView:
         lines = [
             "PROJECT JOURNAL",
             "Capture context explicitly with the CLI. Nothing here is inferred.",
-            "",
-            f"NOTES ({len(notes)})",
         ]
         bullet = glyph("bullet")
         open_node = glyph("node_open")
+        if pinned_notes:
+            lines.extend(["", f"PINNED NOTES ({len(pinned_notes)})"])
+            lines.extend(
+                bullet
+                + " "
+                + row["title"]
+                + "  ["
+                + format_when(row["created_at"], self._now())
+                + "]"
+                for row in pinned_notes
+            )
+        lines.extend(["", f"NOTES ({len(notes)})"])
         lines.extend(
             bullet + " " + row["title"] + "  [" + format_when(row["created_at"], self._now()) + "]"
             for row in notes
         )
-        if not notes:
+        if not notes and not pinned_notes:
             lines.append('No notes recorded. Try: breezy-trace note "Next session" --body "..."')
         open_rows = [row for row in tasks if row["status"] == "open"]
         done_rows = [row for row in tasks if row["status"] != "open"]
@@ -90,9 +101,9 @@ class JournalView:
         lines.extend(
             [
                 "",
-                "Keys: n new note · N write a note in your editor · t new task · d record decision",
-                "      x complete a task · X reopen one · D supersede a decision",
-                "CLI: note TITLE · task TITLE [--priority high] [--due YYYY-MM-DD] · tasks [--all]",
+                "Keys: n new note · N write a note in your editor · p pin one · t new task",
+                "      d record decision · x complete a task · X reopen one · D supersede",
+                "CLI: note TITLE · edit NOTE_ID · pin|unpin NOTE_ID · task TITLE [--priority high]",
                 "CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION [--supersedes ID]",
                 "CLI: supersede OLD_ID NEW_ID · reinstate ID · decisions [--all] · journal · resume",
             ]

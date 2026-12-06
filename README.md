@@ -138,6 +138,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `1`–`7` | Switch between Resume, Metrics, Journal, Git, Activity, Code, and Settings. |
 | `Esc` | Return to the lobby. |
 | `n` | Add a note. |
+| `p` | Pin or unpin a journal note. |
 | `t` | Add a task. |
 | `d` | Record a decision. |
 | `D` | Mark a decision as replaced by a newer one. |
@@ -214,7 +215,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace restore ./trace-backup.sqlite3 --yes` | Restore local data after explicit confirmation. |
 | `breezy-trace resume` | Show notes, open tasks, decisions, Git state, and recent local commits. |
 | `breezy-trace note "Title" --body "..."` | Save project context. |
-| `breezy-trace journal` | List recent notes. |
+| `breezy-trace edit <note-id> [--title "..."] [--body "..."]` | Edit a note's title or body. |
+| `breezy-trace pin <note-id>` / `unpin <note-id>` | Pin a note so it stands out, or unpin it. |
+| `breezy-trace journal` | List recent notes (`[pinned]` marks pinned ones). |
 | `breezy-trace task "Title" --details "..." [--priority high\|normal\|low] [--due YYYY-MM-DD]` | Add an open task. |
 | `breezy-trace tasks` | List open tasks (priority first, then oldest), with priority/due markers. |
 | `breezy-trace tasks --all` | Include completed tasks. |

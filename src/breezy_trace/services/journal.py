@@ -86,17 +86,97 @@ class JournalStore:
             )
         return entry_id
 
-    def list_entries(self, project: Project, limit: int = 20) -> list[sqlite3.Row]:
+    def list_entries(
+        self,
+        project: Project,
+        limit: int = 20,
+        *,
+        pinned: bool | None = None,
+    ) -> list[sqlite3.Row]:
         self._project(project)
         if limit < 1:
             raise ValueError("Limit must be at least 1.")
+        query = """SELECT id, title, body, entry_type, created_at, updated_at, pinned
+                   FROM journal_entries WHERE project_id = ?"""
+        params: list[str | int] = [project.id]
+        if pinned is not None:
+            query += " AND pinned = ?"
+            params.append(1 if pinned else 0)
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
+        params.append(limit)
         with closing(connect(self.db_path)) as connection, connection:
-            return connection.execute(
-                """SELECT id, title, body, entry_type, created_at, updated_at
-                   FROM journal_entries WHERE project_id = ?
-                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
-                (project.id, limit),
-            ).fetchall()
+            return connection.execute(query, params).fetchall()
+
+    def update_note(
+        self,
+        project: Project,
+        entry_id: str,
+        *,
+        title: str | None = None,
+        body: str | None = None,
+        at: datetime | str | None = None,
+    ) -> bool:
+        """Edit a note's title/body; ``None`` leaves a field unchanged."""
+        self._project(project)
+        edits = {}
+        if title is not None:
+            title = title.strip()
+            if not title:
+                raise ValueError("A journal entry needs a title.")
+            edits["title"] = title
+        if body is not None:
+            edits["body"] = body
+        if not edits:
+            return False
+        now = _stamp(at)
+        assignments = ", ".join(f"{key} = ?" for key in edits) + ", updated_at = ?"
+        with closing(connect(self.db_path)) as connection, connection:
+            row = connection.execute(
+                f"""UPDATE journal_entries SET {assignments}
+                    WHERE id = ? AND project_id = ? RETURNING title""",
+                (*edits.values(), now, entry_id, project.id),
+            ).fetchone()
+            if row is None:
+                return False
+            record_event(
+                project.id,
+                "note",
+                self._source,
+                row["title"],
+                "",
+                ref=entry_id,
+                meta={"edited": True},
+                ts=now,
+                connection=connection,
+            )
+        return True
+
+    def set_note_pinned(
+        self, project: Project, entry_id: str, pinned: bool, *, at: datetime | str | None = None
+    ) -> bool:
+        """Pin or unpin a note; pinned notes surface in the Journal tab."""
+        self._project(project)
+        now = _stamp(at)
+        with closing(connect(self.db_path)) as connection, connection:
+            row = connection.execute(
+                """UPDATE journal_entries SET pinned = ?
+                   WHERE id = ? AND project_id = ? RETURNING title""",
+                (1 if pinned else 0, entry_id, project.id),
+            ).fetchone()
+            if row is None:
+                return False
+            record_event(
+                project.id,
+                "note",
+                self._source,
+                row["title"],
+                "",
+                ref=entry_id,
+                meta={"pinned": pinned},
+                ts=now,
+                connection=connection,
+            )
+        return True
 
     def add_task(
         self,

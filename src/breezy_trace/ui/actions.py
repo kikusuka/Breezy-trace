@@ -433,6 +433,82 @@ class TraceActions:
                 lambda store: store.add_note(project, values["title"], values.get("body", "")),
             )
 
+    def action_pin_note(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        notes = JournalStore(self.registry.db_path).list_entries(project, limit=30)
+        if not notes:
+            self.notify(ui_copy.NO_NOTES_TO_EDIT)
+            return
+        rows = {row["id"]: row for row in notes}
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.PIN_PICK_TITLE,
+                [
+                    (
+                        row["id"],
+                        ("[pinned] " if row["pinned"] else "") + _clean(row["title"]),
+                    )
+                    for row in notes
+                ],
+            ),
+            lambda entry_id: self._toggle_pin(project, rows.get(entry_id)),
+        )
+
+    def _toggle_pin(self, project: Project, row) -> None:
+        if row is None:
+            return
+        pinned = not row["pinned"]
+        try:
+            JournalStore(self.registry.db_path, source="human:tui").set_note_pinned(
+                project, row["id"], pinned
+            )
+        except (OSError, sqlite3.Error, ValueError) as error:
+            self.notify(str(error) or ui_copy.NOT_SAVED, severity="error")
+            return
+        self.notify(ui_copy.NOTE_PINNED if pinned else ui_copy.NOTE_UNPINNED)
+        self._render_view(self.current_view)
+
+    def action_edit_note(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        notes = JournalStore(self.registry.db_path).list_entries(project, limit=30)
+        if not notes:
+            self.notify(ui_copy.NO_NOTES_TO_EDIT)
+            return
+        rows = {row["id"]: row for row in notes}
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.EDIT_PICK_TITLE,
+                [(row["id"], _clean(row["title"])) for row in notes],
+            ),
+            lambda entry_id: self._edit_note_form(project, rows.get(entry_id)),
+        )
+
+    def _edit_note_form(self, project: Project, row) -> None:
+        if row is None:
+            return
+        entry_id = row["id"]
+        self.push_screen(
+            FormScreen(
+                ui_copy.EDIT_PICK_TITLE,
+                list(ui_copy.NEW_NOTE_FIELDS),
+                defaults={"title": row["title"], "body": row["body"]},
+            ),
+            lambda values: self._update_note(project, entry_id, values),
+        )
+
+    def _update_note(self, project: Project, entry_id: str, values: dict[str, str] | None) -> None:
+        if values:
+            self._journal_call(
+                ui_copy.NOTE_UPDATED,
+                lambda store: store.update_note(
+                    project, entry_id, title=values["title"], body=values.get("body", "")
+                ),
+            )
+
     def action_new_task(self) -> None:
         project = self._project_for_action()
         if project is None:

@@ -289,6 +289,47 @@ def test_decisions_supersede_reinstate_and_list_modes(tmp_path: Path, monkeypatc
     assert "No match" in capsys.readouterr().err
 
 
+def test_edit_pin_unpin_notes_roundtrip(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(monkeypatch, ["breezy-trace", "note", "First", "--body", "v1"], cwd=repo)
+    capsys.readouterr()
+    store = JournalStore(ProjectRegistry().db_path)
+    project = ProjectRegistry().list_projects()[0]
+    note_id = store.list_entries(project)[0]["id"]
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "edit", note_id, "--title", "Renamed", "--body", "v2"],
+        cwd=repo,
+    )
+    assert "Note updated." in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "pin", note_id], cwd=repo)
+    assert "Note pinned." in capsys.readouterr().out
+    _run(monkeypatch, ["breezy-trace", "journal"], cwd=repo)
+    assert "[pinned]" in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "journal", "--plain"], cwd=repo)
+    plain = capsys.readouterr().out
+    assert "Renamed" in plain and "pinned" in plain
+
+    _run(monkeypatch, ["breezy-trace", "unpin", note_id], cwd=repo)
+    assert "Note unpinned." in capsys.readouterr().out
+    _run(monkeypatch, ["breezy-trace", "journal"], cwd=repo)
+    assert "[pinned]" not in capsys.readouterr().out
+
+    # Missing IDs and empty edits fail cleanly.
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "pin", "nope"], cwd=repo)
+    assert "No note matched" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "edit", note_id], cwd=repo)
+    assert "needs --title and/or --body" in capsys.readouterr().err
+
+
 def test_plain_escapes_tabs_and_newlines_in_fields(capsys) -> None:
     emit_rows([("a\tb", "line1\nline2", "carriage\rreturn")])
     out = capsys.readouterr().out

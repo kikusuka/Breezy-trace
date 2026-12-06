@@ -171,3 +171,58 @@ def test_reopen_task_restores_open_status(tmp_path: Path) -> None:
     # Reopening an open task is a no-op.
     assert store.reopen_task(project, task_id) is False
     assert store.reopen_task(project, "missing") is False
+
+
+def test_update_note_edits_fields_and_stamps_updated_at(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3")
+    note_id = store.add_note(project, "Old title", "old body", at="2026-01-01T00:00:00+00:00")
+
+    assert (
+        store.update_note(project, note_id, title="New title", at="2026-02-01T00:00:00+00:00")
+        is True
+    )
+    row = next(r for r in store.list_entries(project) if r["id"] == note_id)
+    assert row["title"] == "New title" and row["body"] == "old body"
+    assert row["updated_at"] == "2026-02-01T00:00:00+00:00"
+
+    # A None field leaves the other untouched; a missing note is a no-op.
+    assert store.update_note(project, note_id, body="new body") is True
+    row = next(r for r in store.list_entries(project) if r["id"] == note_id)
+    assert row["title"] == "New title" and row["body"] == "new body"
+    assert store.update_note(project, "missing", title="x") is False
+    with pytest.raises(ValueError, match="title"):
+        store.update_note(project, note_id, title="   ")
+
+
+def test_pin_and_unpin_note_filters_list_entries(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3")
+    keep = store.add_note(project, "Keep this")
+    store.add_note(project, "Just a passing thought")
+
+    assert store.set_note_pinned(project, keep, True) is True
+    assert store.set_note_pinned(project, "missing", True) is False
+
+    pinned = store.list_entries(project, pinned=True)
+    unpinned = store.list_entries(project, pinned=False)
+    assert [row["id"] for row in pinned] == [keep]
+    assert [row["title"] for row in unpinned] == ["Just a passing thought"]
+    assert store.list_entries(project)[0]["title"] == "Just a passing thought"
+
+    assert store.set_note_pinned(project, keep, False) is True
+    assert store.list_entries(project, pinned=True) == []
+
+
+def test_note_edits_and_pins_write_events(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3", source="human:tui")
+    note_id = store.add_note(project, "Draft", "body")
+
+    store.update_note(project, note_id, title="Draft v2")
+    store.set_note_pinned(project, note_id, True)
+
+    rows = list_events(project.id, kinds=["note"], db_path=store.db_path)
+    metas = [json.loads(row["meta_json"]) for row in rows]
+    assert any(meta.get("edited") is True for meta in metas)
+    assert any(meta.get("pinned") is True for meta in metas)

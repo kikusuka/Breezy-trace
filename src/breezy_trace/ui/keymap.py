@@ -276,6 +276,29 @@ COMMANDS: tuple[KeyCommand, ...] = (
         views=PROJECT_VIEWS - JOURNAL_VIEWS,
     ),
     KeyCommand(
+        "pin_note",
+        "p",
+        label="Pin",
+        help="Pin or unpin a journal note · CLI: breezy-trace pin|unpin NOTE_ID",
+        help_key="p",
+        help_section=DO,
+        views=PROJECT_VIEWS,
+        footer=False,
+        palette="project",
+        palette_title="Pin a note",
+        palette_help="Pin a journal note so it stands out, or unpin it.",
+    ),
+    KeyCommand(
+        "edit_note",
+        key=None,
+        label="Edit note",
+        views=PROJECT_VIEWS,
+        footer=False,
+        palette="project",
+        palette_title="Edit a note",
+        palette_help="Change a journal note's title or body.",
+    ),
+    KeyCommand(
         "new_task",
         "t",
         label="Task",
@@ -566,6 +589,7 @@ COMMANDS: tuple[KeyCommand, ...] = (
 # instead of silently doing nothing: each maps the key to the hint shown.
 PROJECT_KEY_HINTS: dict[str, str] = {
     "n": "add a note",
+    "p": "pin a note",
     "f": "start a focus session",
     "t": "add a task",
     "d": "record a decision",
