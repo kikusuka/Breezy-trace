@@ -258,7 +258,9 @@ class IntroScreen(Screen[None]):
         self._done = True
         if self._timer is not None:
             self._timer.stop()
-        self.app.pop_screen()
+        # dismiss() (not pop_screen) so the push_screen result callback runs —
+        # the app uses it to offer the first-run tour after the intro.
+        self.dismiss()
 
     def on_key(self, event: events.Key) -> None:
         event.stop()

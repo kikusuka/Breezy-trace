@@ -21,6 +21,8 @@ def _isolate(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(registry_module, "database_path", lambda: tmp_path / "exit.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: tmp_path / "settings.json")
     monkeypatch.setattr(actions_module, "data_dir", lambda: tmp_path / "data")
+    # The first-run tour has dedicated tests; keep it out of these suites.
+    (tmp_path / "settings.json").write_text('{"tour_done": "on"}', encoding="utf-8")
 
 
 def _repo(path: Path) -> Path:

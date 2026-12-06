@@ -27,6 +27,7 @@ from breezy_trace.core.config import data_dir
 from breezy_trace.core.lobby import FILTERS, SORT_ORDERS, cycle_order
 from breezy_trace.core.models import Project
 from breezy_trace.services import actions, launchers
+from breezy_trace.services.demo import ensure_demo
 from breezy_trace.services.editor import NOTE_TEMPLATE, edit_text, parse_note_text
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectError
@@ -44,6 +45,7 @@ from breezy_trace.ui.screens.dialogs import (
     HelpScreen,
 )
 from breezy_trace.ui.screens.intro import IntroScreen
+from breezy_trace.ui.screens.tour import TourScreen
 from breezy_trace.ui.text import _clean
 from breezy_trace.ui.theme import (
     apply_theme,
@@ -69,6 +71,22 @@ class PaletteAction:
 
 class TraceActions:
     """App commands: navigation, dialogs, journal writes and one-shot jobs."""
+
+    def action_take_tour(self) -> None:
+        """Replay the first-run tour; finishing or skipping marks it seen."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(TourScreen(), lambda _result: save_setting("tour_done", "on"))
+
+    def _maybe_offer_tour(self) -> None:
+        """Show the welcome tour once, on a first-ever lobby with no projects."""
+        if self.screen is not self._main:
+            return
+        if load_settings().get("tour_done"):
+            return
+        if self.active_project is not None or self.registry.list_projects():
+            return
+        self.action_take_tour()
 
     def action_cycle_theme(self) -> None:
         if self.screen is not self._main:
@@ -685,6 +703,32 @@ class TraceActions:
         if self.screen is self._main:
             self._adopt_project(project)
         self.notify(f'Cloned "{project.name}" and added it to Breezy Trace.')
+
+    def action_demo_project(self) -> None:
+        """Build (or reopen) the packaged demo project and open it."""
+        if self.screen is not self._main or self.current_view != "home":
+            return
+        self.notify("Preparing the demo project…", title="Demo")
+        self.run_worker(lambda: self._run_demo(), thread=True, group="demo", exit_on_error=False)
+
+    def _run_demo(self) -> None:
+        try:
+            project = ensure_demo(self.registry)[0]
+            message = ""
+        except (ProjectError, OSError) as error:
+            project, message = None, str(error)
+        try:
+            self.call_from_thread(self._demo_done, project, message)
+        except Exception:  # noqa: BLE001
+            return
+
+    def _demo_done(self, project: Project | None, message: str) -> None:
+        if project is None:
+            self.notify(message, title="Could not build the demo", severity="error", timeout=10)
+            return
+        if self.screen is self._main:
+            self._adopt_project(project)
+        self.notify(f'Opened the demo project "{project.name}".')
 
     def _highlighted_project(self) -> Project | None:
         wanted = self._highlighted or (self._boot_ids[0] if self._boot_ids else None)

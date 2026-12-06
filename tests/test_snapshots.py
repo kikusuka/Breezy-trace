@@ -64,6 +64,8 @@ def _isolate(tmp_path: Path, monkeypatch) -> Path:
     monkeypatch.setattr(registry_module, "database_path", lambda: work / "trace.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: work / "settings.json")
     monkeypatch.setattr(actions_module, "data_dir", lambda: work / "data")
+    # Snapshots pin app screens; the first-run tour has its own pilot tests.
+    (work / "settings.json").write_text('{"tour_done": "on"}', encoding="utf-8")
     return work
 
 

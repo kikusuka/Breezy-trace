@@ -36,7 +36,7 @@ class KeyCommand:
     """One key binding plus everything the UI surfaces need to describe it."""
 
     action: str
-    key: str
+    key: str | None = None  # None = palette-only command, no key binding
     action_string: str | None = None  # binding action when it carries params
     params: tuple[object, ...] = ()  # params for palette run_action/goto
     label: str = ""  # footer label
@@ -502,6 +502,15 @@ COMMANDS: tuple[KeyCommand, ...] = (
         label="Exit note",
         footer=False,
     ),
+    KeyCommand(
+        "take_tour",
+        key=None,
+        label="Tour",
+        palette="both",
+        palette_title="Take the tour",
+        palette_help="Replay the first-run welcome tour.",
+        footer=False,
+    ),
 )
 
 # Keys that only make sense inside a project. Outside one they explain themselves
@@ -524,7 +533,10 @@ PROJECT_KEY_HINTS: dict[str, str] = {
 
 
 def bindings() -> list[Binding]:
-    """Every Textual binding the app needs, generated from the table."""
+    """Every Textual binding the app needs, generated from the table.
+
+    Commands with ``key=None`` are palette-only and produce no binding.
+    """
     return [
         Binding(
             command.key,
@@ -535,6 +547,7 @@ def bindings() -> list[Binding]:
             priority=command.priority,
         )
         for command in COMMANDS
+        if command.key is not None
     ]
 
 
