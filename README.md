@@ -218,8 +218,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace tasks --all` | Include completed tasks. |
 | `breezy-trace done <task-id>` | Complete an open task. |
 | `breezy-trace focus start [--intent "..."] [--task ID]` | Open a focus session on this project (one at a time across all projects). |
-| `breezy-trace focus stop` | End the open focus session. |
-| `breezy-trace focus list [--all]` | List recent sessions; `--all` spans every project. |
+| `breezy-trace focus stop` | End the open focus session and link the commits made during it. |
+| `breezy-trace focus link [--all]` | Backfill commit links for ended sessions (idempotent). |
+| `breezy-trace focus list [--all]` | List recent sessions with linked-commit counts; `--all` spans every project. |
 | `breezy-trace decision "Title" "Decision"` | Record a project decision. |
 | `breezy-trace update --check` | Ask PyPI once whether a newer version exists (one request, no upgrade). |
 | `breezy-trace update [--yes]` | Upgrade with the method used to install Breezy Trace (uv tool, pipx, or pip). |

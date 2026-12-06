@@ -27,9 +27,15 @@ from breezy_trace.services.agents import AgentSessionStore
 from breezy_trace.services.call_graph import PythonCallGraph
 from breezy_trace.services.code_index import PythonCodeIndex
 from breezy_trace.services.editor import NOTE_TEMPLATE, EditorError, edit_text, parse_note_text
-from breezy_trace.services.focus import end_focus, list_focus, start_focus
+from breezy_trace.services.focus import (
+    end_focus,
+    link_session_commits,
+    list_focus,
+    start_focus,
+)
 from breezy_trace.services.git import (
     branch_intelligence,
+    commits_between,
     inspect_details,
     inspect_status,
     recent_commits,
@@ -306,10 +312,22 @@ def build_parser() -> argparse.ArgumentParser:
     focus_start.add_argument("--intent", default="", help="What you are heads-down on.")
     focus_start.add_argument("--task", default=None, help="Link an open task ID.")
     focus_commands.add_parser("stop", help="End the open focus session.")
+    focus_link = focus_commands.add_parser(
+        "link", help="Link commits made during ended focus sessions."
+    )
+    focus_link.add_argument("--all", action="store_true", help="Include every project.")
     focus_list = focus_commands.add_parser("list", help="List recent focus sessions.")
     focus_list.add_argument("--all", action="store_true", help="Include every project.")
     _add_output_flags(focus_list)
     return parser
+
+
+def _link_focus_commits(db_path: Path, session_id: str) -> int:
+    """Best-effort: record commits made during an ended focus session."""
+    try:
+        return link_session_commits(session_id, commits_between, db_path=db_path)
+    except (OSError, sqlite3.Error, ValueError):
+        return 0
 
 
 def _current_project(parser: argparse.ArgumentParser, registry: ProjectRegistry):
@@ -989,7 +1007,28 @@ def main() -> None:
                     if session_id is None:
                         print("No focus session is open.")
                     else:
-                        print("Focus session ended.")
+                        linked = _link_focus_commits(registry.db_path, session_id)
+                        suffix = (
+                            f" Linked {linked} commit{'s' if linked != 1 else ''}."
+                            if linked
+                            else ""
+                        )
+                        print(f"Focus session ended.{suffix}")
+                elif args.focus_command == "link":
+                    try:
+                        sessions = list_focus(
+                            "" if args.all else project.id,
+                            limit=100,
+                            db_path=registry.db_path,
+                        )
+                    except (OSError, sqlite3.Error, RuntimeError, ValueError) as error:
+                        parser.error(str(error))
+                    linked = 0
+                    for row in sessions:
+                        if row["ended_at_utc"] is not None:
+                            linked += _link_focus_commits(registry.db_path, row["id"])
+                    noun = "commit" if linked == 1 else "commits"
+                    print(f"Linked {linked} {noun} across {len(sessions)} session(s).")
                 else:
                     try:
                         rows = list_focus("" if args.all else project.id, db_path=registry.db_path)
@@ -1005,6 +1044,7 @@ def main() -> None:
                                 row["intent"],
                                 row["started_at_utc"],
                                 row["ended_at_utc"] or "open",
+                                row["commit_count"],
                             )
                             for row in rows
                         )
@@ -1014,9 +1054,15 @@ def main() -> None:
                         for row in rows:
                             state = "open" if row["ended_at_utc"] is None else "ended"
                             label = row["intent"] or "Focus session"
+                            commits = (
+                                f" · {row['commit_count']} commit"
+                                f"{'s' if row['commit_count'] != 1 else ''}"
+                                if row["ended_at_utc"] is not None and row["commit_count"]
+                                else ""
+                            )
                             print(
                                 f"{format_when(row['started_at_utc'])}  "
-                                f"{label}  [{state}]  {row['id'][:8]}"
+                                f"{label}  [{state}{commits}]  {row['id'][:8]}"
                             )
             elif args.command == "handoff":
                 text = build_handoff(registry.db_path, project)

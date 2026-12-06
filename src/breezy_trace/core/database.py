@@ -5,7 +5,7 @@ from pathlib import Path
 
 from breezy_trace.core.time import utc_now
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
@@ -304,6 +304,24 @@ def connect(path: Path) -> sqlite3.Connection:
                 )
                 connection.execute("PRAGMA user_version = 7")
             version = 7
+        if version < 8:
+            with connection:
+                connection.executescript(
+                    """
+                    CREATE TABLE IF NOT EXISTS focus_commits (
+                        session_id TEXT NOT NULL REFERENCES focus_sessions(id) ON DELETE CASCADE,
+                        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                        sha TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        committed_at TEXT,
+                        PRIMARY KEY (session_id, sha)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_focus_commits_project
+                        ON focus_commits(project_id, committed_at DESC);
+                    """
+                )
+                connection.execute("PRAGMA user_version = 8")
+            version = 8
         return connection
     except BaseException:
         connection.close()

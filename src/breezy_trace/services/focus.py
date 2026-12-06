@@ -9,6 +9,7 @@ though the row itself is edited once.
 
 import sqlite3
 import uuid
+from collections.abc import Callable
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -140,18 +141,110 @@ def active_focus(db_path: Path | None = None) -> sqlite3.Row | None:
         ).fetchone()
 
 
+def get_session(session_id: str, db_path: Path | None = None) -> sqlite3.Row | None:
+    """One session joined with its project's path, or ``None``."""
+    with closing(connect(db_path or database_path())) as connection, connection:
+        return connection.execute(
+            """SELECT s.id, s.project_id, s.task_id, s.intent,
+                      s.started_at_utc, s.ended_at_utc, p.path AS project_path
+               FROM focus_sessions s
+               JOIN projects p ON p.id = s.project_id
+               WHERE s.id = ?""",
+            (session_id,),
+        ).fetchone()
+
+
+def link_commits(
+    session_id: str,
+    commits: list[dict[str, str]],
+    db_path: Path | None = None,
+) -> int:
+    """Record commits observed during a session; returns how many were new.
+
+    ``commits`` are ``{"sha", "subject", "committed_at"}`` dicts, normally from
+    ``services.git.commits_between``. Re-linking is idempotent: the
+    ``(session_id, sha)`` primary key makes repeats no-ops, so a repair pass
+    can safely re-scan older sessions.
+    """
+    with closing(connect(db_path or database_path())) as connection, connection:
+        session = connection.execute(
+            "SELECT project_id FROM focus_sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        if session is None:
+            raise ValueError("Focus session not found.")
+        added = 0
+        for commit in commits:
+            sha = (commit.get("sha") or "").strip()
+            if not sha:
+                continue
+            cursor = connection.execute(
+                """INSERT OR IGNORE INTO focus_commits
+                   (session_id, project_id, sha, subject, committed_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    session_id,
+                    session["project_id"],
+                    sha,
+                    commit.get("subject", ""),
+                    commit.get("committed_at") or None,
+                ),
+            )
+            added += cursor.rowcount
+    return added
+
+
+def link_session_commits(
+    session_id: str,
+    commit_fetcher: Callable[[Path, str, str], list[dict[str, str]]],
+    db_path: Path | None = None,
+) -> int:
+    """Scan the session's window for commits and store the links.
+
+    ``commit_fetcher`` is ``services.git.commits_between`` passed by the
+    caller — services may not import each other (ADR-001), so the Git read
+    stays at the edge. Only ended sessions can be linked; open ones return 0.
+    Idempotent: re-scanning adds only commits not already linked.
+    """
+    session = get_session(session_id, db_path)
+    if session is None or session["ended_at_utc"] is None:
+        return 0
+    commits = commit_fetcher(
+        Path(session["project_path"]),
+        session["started_at_utc"],
+        session["ended_at_utc"],
+    )
+    return link_commits(session_id, commits, db_path=db_path)
+
+
+def session_commits(session_id: str, db_path: Path | None = None) -> list[sqlite3.Row]:
+    """Linked commits for one session, oldest first."""
+    with closing(connect(db_path or database_path())) as connection, connection:
+        return connection.execute(
+            """SELECT sha, subject, committed_at FROM focus_commits
+               WHERE session_id = ? ORDER BY committed_at, rowid""",
+            (session_id,),
+        ).fetchall()
+
+
 def list_focus(
     project_id: str = "", limit: int = 20, db_path: Path | None = None
 ) -> list[sqlite3.Row]:
-    """Newest-first sessions; ``project_id`` empty lists every project's."""
+    """Newest-first sessions; ``project_id`` empty lists every project's.
+
+    Each row carries ``commit_count`` — how many commits were linked while
+    the session was open (filled by ``link_commits``).
+    """
     if limit < 1:
         raise ValueError("Limit must be at least 1.")
-    query = """SELECT id, project_id, task_id, intent, started_at_utc, ended_at_utc
-               FROM focus_sessions"""
+    query = """SELECT s.id, s.project_id, s.task_id, s.intent,
+                      s.started_at_utc, s.ended_at_utc,
+                      (SELECT COUNT(*) FROM focus_commits fc
+                       WHERE fc.session_id = s.id) AS commit_count
+               FROM focus_sessions s"""
     params: tuple[str, ...] = ()
     if project_id:
-        query += " WHERE project_id = ?"
+        query += " WHERE s.project_id = ?"
         params = (project_id,)
-    query += " ORDER BY started_at_utc DESC, rowid DESC LIMIT ?"
+    query += " ORDER BY s.started_at_utc DESC, s.rowid DESC LIMIT ?"
     with closing(connect(db_path or database_path())) as connection, connection:
         return connection.execute(query, (*params, limit)).fetchall()
