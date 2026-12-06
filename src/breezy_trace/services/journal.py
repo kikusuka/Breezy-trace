@@ -3,17 +3,20 @@
 import sqlite3
 import uuid
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 from breezy_trace.core.config import database_path
 from breezy_trace.core.database import connect
 from breezy_trace.core.events import record_event
 from breezy_trace.core.models import Project
-from breezy_trace.core.time import iso_utc, utc_now
+from breezy_trace.core.time import iso_utc, parse_timestamp, utc_now
 
 
-def _now() -> str:
-    return iso_utc(utc_now())
+def _stamp(value: datetime | str | None) -> str:
+    """ISO timestamp for ``value``; ``None`` means right now (ADR-003)."""
+    moment = parse_timestamp(value) or utc_now()
+    return iso_utc(moment)
 
 
 class JournalStore:
@@ -31,12 +34,14 @@ class JournalStore:
         if not exists:
             raise ValueError("Project is not registered in this Breezy Trace database.")
 
-    def add_note(self, project: Project, title: str, body: str = "") -> str:
+    def add_note(
+        self, project: Project, title: str, body: str = "", *, at: datetime | str | None = None
+    ) -> str:
         title = title.strip()
         if not title:
             raise ValueError("A journal entry needs a title.")
         self._project(project)
-        entry_id, now = str(uuid.uuid4()), _now()
+        entry_id, now = str(uuid.uuid4()), _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO journal_entries
@@ -68,13 +73,15 @@ class JournalStore:
                 (project.id, limit),
             ).fetchall()
 
-    def add_task(self, project: Project, title: str, details: str = "") -> str:
+    def add_task(
+        self, project: Project, title: str, details: str = "", *, at: datetime | str | None = None
+    ) -> str:
         title = title.strip()
         if not title:
             raise ValueError("A task needs a title.")
         self._project(project)
         task_id = str(uuid.uuid4())
-        now = _now()
+        now = _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO project_tasks
@@ -109,9 +116,11 @@ class JournalStore:
         with closing(connect(self.db_path)) as connection, connection:
             return connection.execute(query, params).fetchall()
 
-    def complete_task(self, project: Project, task_id: str) -> bool:
+    def complete_task(
+        self, project: Project, task_id: str, *, at: datetime | str | None = None
+    ) -> bool:
         self._project(project)
-        completed = _now()
+        completed = _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
             row = connection.execute(
                 """UPDATE project_tasks SET status = 'done', completed_at = ?
@@ -133,13 +142,21 @@ class JournalStore:
             )
         return True
 
-    def add_decision(self, project: Project, title: str, decision: str, context: str = "") -> str:
+    def add_decision(
+        self,
+        project: Project,
+        title: str,
+        decision: str,
+        context: str = "",
+        *,
+        at: datetime | str | None = None,
+    ) -> str:
         title, decision = title.strip(), decision.strip()
         if not title or not decision:
             raise ValueError("A decision needs both a title and a decision.")
         self._project(project)
         decision_id = str(uuid.uuid4())
-        now = _now()
+        now = _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
             connection.execute(
                 """INSERT INTO project_decisions

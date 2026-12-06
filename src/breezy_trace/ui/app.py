@@ -195,6 +195,7 @@ class TraceApp(
                     yield Button(ui_copy.WELCOME_ADD, id="welcome-add", variant="primary")
                     yield Button(ui_copy.WELCOME_NEW, id="welcome-new")
                     yield Button(ui_copy.WELCOME_CLONE, id="welcome-clone")
+                    yield Button(ui_copy.WELCOME_DEMO, id="welcome-demo")
                 with Horizontal(id="welcome-hint"):
                     yield Static(
                         "Tip: Windows Terminal renders these buttons better. Use the 'Got it' "
@@ -230,7 +231,9 @@ class TraceApp(
             self._render_view("home")
         self._start_state_load(projects)
         if self.intro:
-            self.push_screen(IntroScreen())
+            self.push_screen(IntroScreen(), lambda _result: self._maybe_offer_tour())
+        else:
+            self._maybe_offer_tour()
 
     def on_resize(self, event) -> None:
         """Stack the lobby panels vertically on narrow terminals; re-flow column views."""
@@ -292,6 +295,8 @@ class TraceApp(
             self.action_new_project()
         elif button_id == "welcome-clone":
             self.action_clone_project()
+        elif button_id == "welcome-demo":
+            self.action_demo_project()
         elif button_id == "welcome-dismiss-hint":
             self._terminal_hint_dismissed = True
             self._sync_welcome_widgets(True)

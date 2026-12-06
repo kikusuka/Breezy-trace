@@ -110,7 +110,58 @@ USE_SELECTED_FOLDER = "Use selected folder"
 WELCOME_ADD = "Add this folder"
 WELCOME_NEW = "New project"
 WELCOME_CLONE = "Clone from URL"
+WELCOME_DEMO = "Try the demo"
 WELCOME_GOT_IT = "Got it"
+
+TOUR_TITLE = "BREEZY TRACE TOUR"
+TOUR_STEPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "Welcome",
+        (
+            "Trace gives any project a memory: where you left off, what is next,",
+            "and every note, task and decision you have recorded. All of it local.",
+            "",
+            "This takes about thirty seconds. Press → or Enter to continue.",
+        ),
+    ),
+    (
+        "The lobby",
+        (
+            "Every project you register lives here. The top section shows where",
+            "you left off in each one — last visit, last note, open tasks.",
+            "",
+            "o adds a repository · n creates one · c clones a URL.",
+            "New here? 'Try the demo' builds a populated example project.",
+        ),
+    ),
+    (
+        "Resume is the hero",
+        (
+            "Opening a project lands on Resume: your last visit, what is next,",
+            "a timeline of recent activity, and the state of your working tree.",
+            "",
+            "1–7 jump between Resume, Metrics, Journal, Git, Activity, Code, Settings.",
+        ),
+    ),
+    (
+        "Capture context as you go",
+        (
+            "n leaves a note · t adds a task · d records a decision · x completes",
+            "a task · / searches everything you have recorded.",
+            "",
+            "Everything stays in a local SQLite file. Nothing leaves this machine.",
+        ),
+    ),
+    (
+        "Find anything, anytime",
+        (
+            "? opens help · : opens the command palette · T switches theme ·",
+            "Esc returns to the lobby · q quits.",
+            "",
+            "Replay this tour any time: : → Take the tour.",
+        ),
+    ),
+)
 
 NOT_GIT_TITLE = "NOT A GIT REPOSITORY"
 NOT_GIT_LINES = (

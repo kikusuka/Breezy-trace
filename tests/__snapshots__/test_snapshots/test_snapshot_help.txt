@@ -14,9 +14,9 @@ Breezy Trace
 │c (lobby)   Clone a Git URL · CLI: breezy-trace clone URL││
 │Delete      Remove the highlighted project; asks first and leaves your files alone││
 │S (lobby)   Cycle project order: recent, name, attention││
-│F (lobby)   Cycle project filter: all, needs attention││
-│w           Open the project's Git host page in your browser││
-│v           Open the project in an editor, File Explorer, or terminal▇││
+│F (lobby)   Cycle project filter: all, needs attention│▔▔▔▔│
+│w           Open the project's Git host page in your browser│mo │
+│v           Open the project in an editor, File Explorer, or terminal▇│▁▁▁▁│
 │R           Run one of the project's detected commands││
 │u           Show standup; press again for 3 and 7 days · CLI: breezy-trace standup [--days N]││
 │/           Search notes, tasks, and decisions · CLI: breezy-trace search QUERY││

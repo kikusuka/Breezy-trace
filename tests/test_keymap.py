@@ -15,14 +15,26 @@ def test_core_commands_are_present() -> None:
     } <= actions
 
 
-def test_every_command_produces_exactly_one_binding() -> None:
+def test_every_keyed_command_produces_exactly_one_binding() -> None:
+    keyed = [command for command in keymap.COMMANDS if command.key is not None]
     produced = keymap.bindings()
-    assert len(produced) == len(keymap.COMMANDS)
-    for binding, command in zip(produced, keymap.COMMANDS, strict=True):
+    assert len(produced) == len(keyed)
+    for binding, command in zip(produced, keyed, strict=True):
         assert binding.key == command.key
         assert binding.action == (command.action_string or command.action)
         assert binding.show == command.footer
         assert binding.priority == command.priority
+
+
+def test_keyless_commands_are_palette_only() -> None:
+    """Commands without a key must be reachable from the palette and nowhere else."""
+    keyless = [command for command in keymap.COMMANDS if command.key is None]
+    assert keyless, "expected at least the tour command to be palette-only"
+    for command in keyless:
+        assert command.palette in ("lobby", "project", "both")
+        assert command.footer is False
+        assert command.help_section is None
+        assert command.palette_title and command.palette_help
 
 
 def test_footer_keys_are_documented_in_help() -> None:
