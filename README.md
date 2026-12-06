@@ -174,8 +174,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | --- | --- |
 | `breezy-trace` (or `trace` / `btrace`) | Open the current project or global home. |
 | `breezy-trace .` / `PATH` / `NAME` | Open a project by folder or name; names are case-insensitive and allow a unique prefix. |
-| `breezy-trace config` | List local settings. |
-| `breezy-trace config exit_note off` | Turn off the exit-note prompt (`on` restores it). |
+| `breezy-trace config` | List every preference with its effective value. |
+| `breezy-trace config KEY` | Show one setting's value, default and description. |
+| `breezy-trace config exit_note off` | Set a flag (`on`/`off`); `config theme NAME` picks a theme, `config KEY default` resets. |
 | `breezy-trace register <path>` | Register a Git repository. |
 | `breezy-trace register . --name "Display name"` | Register with a display name. |
 | `breezy-trace projects` | List registered projects. |
