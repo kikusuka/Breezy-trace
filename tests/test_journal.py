@@ -1,10 +1,12 @@
 """Tests for project journal persistence."""
 
+import json
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from breezy_trace.core.events import list_events
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectRegistry
 
@@ -47,6 +49,69 @@ def test_decisions_preserve_context(tmp_path: Path) -> None:
     decision = store.list_decisions(project)[0]
     assert decision["decision"] == "Use SQLite"
     assert decision["context"] == "Keep core local-first."
+    assert decision["status"] == "active"
+
+
+def test_add_decision_with_supersedes_marks_old_one(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3")
+    old_id = store.add_decision(project, "Storage", "Use JSON files")
+    new_id = store.add_decision(
+        project, "Storage", "Use SQLite", supersedes=old_id, at="2026-02-02T00:00:00+00:00"
+    )
+
+    rows = {row["id"]: row for row in store.list_decisions(project)}
+    old, new = rows[old_id], rows[new_id]
+    assert old["status"] == "superseded"
+    assert old["superseded_by"] == new_id
+    assert old["superseded_at"] is not None
+    assert new["status"] == "active"
+
+    # Active decisions lead the list; superseded history follows.
+    listed = store.list_decisions(project)
+    assert [row["id"] for row in listed] == [new_id, old_id]
+    assert [row["id"] for row in store.list_decisions(project, status="superseded")] == [old_id]
+
+    # A superseded decision cannot be superseded again.
+    with pytest.raises(ValueError, match="already superseded"):
+        store.add_decision(project, "Third", "Use files", supersedes=old_id)
+    with pytest.raises(ValueError, match="No such decision"):
+        store.add_decision(project, "Third", "Use files", supersedes="missing")
+
+
+def test_supersede_and_reinstate_decision(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3")
+    first = store.add_decision(project, "First", "A")
+    second = store.add_decision(project, "Second", "B")
+
+    assert store.supersede_decision(project, first, second) is True
+    row = next(r for r in store.list_decisions(project, status="superseded") if r["id"] == first)
+    assert row["superseded_by"] == second
+
+    # Same-project and active-state rules are enforced.
+    assert store.supersede_decision(project, first, second) is False  # already superseded
+    assert store.supersede_decision(project, first, first) is False
+    assert store.supersede_decision(project, "missing", second) is False
+
+    assert store.reinstate_decision(project, first) is True
+    row = next(r for r in store.list_decisions(project) if r["id"] == first)
+    assert row["status"] == "active" and row["superseded_by"] is None
+    assert store.reinstate_decision(project, first) is False  # already active
+
+
+def test_decision_transitions_write_events(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    store = JournalStore(tmp_path / "trace.sqlite3", source="human:tui")
+    old_id = store.add_decision(project, "Old call", "Use callbacks")
+    new_id = store.add_decision(project, "New call", "Use await", supersedes=old_id)
+
+    rows = list_events(project.id, kinds=["decision"], db_path=store.db_path)
+    metas = [json.loads(row["meta_json"]) for row in rows]
+    assert any(meta.get("supersedes") == old_id for meta in metas)
+    assert any(
+        meta.get("superseded") is True and meta.get("superseded_by") == new_id for meta in metas
+    )
 
 
 def test_empty_titles_are_rejected(tmp_path: Path) -> None:

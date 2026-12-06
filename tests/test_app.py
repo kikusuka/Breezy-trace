@@ -318,6 +318,44 @@ def test_manual_features_save_through_forms(tmp_path: Path, monkeypatch) -> None
     asyncio.run(exercise())
 
 
+def test_supersede_and_reinstate_decision_flow(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "decisions-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            project = app.active_project
+            store = JournalStore(app.registry.db_path)
+            old_id = store.add_decision(project, "Old call", "Use callbacks")
+            new_id = store.add_decision(project, "New call", "Use await")
+
+            app.action_supersede_decision()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(old_id)
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(new_id)
+            await settle(pilot)
+            row = next(
+                r for r in store.list_decisions(project, status="superseded") if r["id"] == old_id
+            )
+            assert row["superseded_by"] == new_id
+
+            app.action_reinstate_decision()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(old_id)
+            await settle(pilot)
+            row = next(r for r in store.list_decisions(project) if r["id"] == old_id)
+            assert row["status"] == "active" and row["superseded_by"] is None
+
+    asyncio.run(exercise())
+
+
 def test_required_form_fields_block_saving(tmp_path: Path, monkeypatch) -> None:
     _isolate(tmp_path, monkeypatch)
     repository = _init_repo(tmp_path / "required-project")

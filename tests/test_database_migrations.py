@@ -43,6 +43,9 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.close()
 
     with sqlite3.connect(path) as connection:
+        if version < 10:
+            for column in ("status", "superseded_by", "superseded_at"):
+                connection.execute(f"ALTER TABLE project_decisions DROP COLUMN {column}")
         if version < 9:
             for column in ("priority", "due", "origin"):
                 connection.execute(f"ALTER TABLE project_tasks DROP COLUMN {column}")
@@ -67,7 +70,7 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.execute(f"PRAGMA user_version = {version}")
 
 
-@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8])
+@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9])
 def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_version: int) -> None:
     path = tmp_path / f"legacy-v{old_version}.sqlite3"
     _make_legacy_database(path, old_version)
@@ -107,6 +110,10 @@ def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_versio
 
         task_columns = {row[1] for row in connection.execute("PRAGMA table_info(project_tasks)")}
         assert {"priority", "due", "origin"}.issubset(task_columns)
+        decision_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(project_decisions)")
+        }
+        assert {"status", "superseded_by", "superseded_at"}.issubset(decision_columns)
 
         assert (
             connection.execute("SELECT name FROM projects WHERE id = 'project-1'").fetchone()[0]

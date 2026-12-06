@@ -34,4 +34,4 @@ Breezy Trace
 ││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- esc Lobby  n Note  / Search  t Task  d Decision  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Quit
+ esc Lobby  n Note  / Search  t Task  d Decision  D Supersede  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q

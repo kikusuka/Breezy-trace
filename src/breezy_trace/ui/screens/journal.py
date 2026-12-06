@@ -5,7 +5,7 @@ from breezy_trace.core.time import format_when
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.ui.theme.glyphs import glyph
 
-DONE_TASKS_SHOWN = 5
+SECTION_ROWS_SHOWN = 5
 
 
 def _task_suffix(row, today: str) -> str:
@@ -30,7 +30,8 @@ class JournalView:
         store = JournalStore(self.registry.db_path)
         notes = store.list_entries(project, limit=12)
         tasks = store.list_tasks(project)
-        decisions = store.list_decisions(project, limit=8)
+        active_decisions = store.list_decisions(project, limit=8, status="active")
+        superseded_decisions = store.list_decisions(project, limit=8, status="superseded")
         today = self._now().date().isoformat()
         lines = [
             "PROJECT JOURNAL",
@@ -61,21 +62,39 @@ class JournalView:
                 + "  ["
                 + format_when(row["completed_at"], self._now())
                 + "]"
-                for row in done_rows[:DONE_TASKS_SHOWN]
+                for row in done_rows[:SECTION_ROWS_SHOWN]
             )
-            if len(done_rows) > DONE_TASKS_SHOWN:
-                lines.append(f"… and {len(done_rows) - DONE_TASKS_SHOWN} more")
-        lines.extend(["", "RECENT DECISIONS"])
-        lines.extend(bullet + " " + row["title"] + ": " + row["decision"] for row in decisions)
-        if not decisions:
+            if len(done_rows) > SECTION_ROWS_SHOWN:
+                lines.append(f"… and {len(done_rows) - SECTION_ROWS_SHOWN} more")
+        lines.extend(["", f"ACTIVE DECISIONS ({len(active_decisions)})"])
+        lines.extend(
+            bullet + " " + row["title"] + ": " + row["decision"] for row in active_decisions
+        )
+        if not active_decisions:
             lines.append("No decisions recorded.")
+        if superseded_decisions:
+            lines.extend(["", f"SUPERSEDED DECISIONS ({len(superseded_decisions)})"])
+            lines.extend(
+                bullet
+                + " "
+                + row["title"]
+                + ": "
+                + row["decision"]
+                + "  [superseded "
+                + format_when(row["superseded_at"], self._now())
+                + "]"
+                for row in superseded_decisions[:SECTION_ROWS_SHOWN]
+            )
+            if len(superseded_decisions) > SECTION_ROWS_SHOWN:
+                lines.append(f"… and {len(superseded_decisions) - SECTION_ROWS_SHOWN} more")
         lines.extend(
             [
                 "",
                 "Keys: n new note · N write a note in your editor · t new task · d record decision",
-                "      x complete a task · X reopen one",
+                "      x complete a task · X reopen one · D supersede a decision",
                 "CLI: note TITLE · task TITLE [--priority high] [--due YYYY-MM-DD] · tasks [--all]",
-                "CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION · journal · resume",
+                "CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION [--supersedes ID]",
+                "CLI: supersede OLD_ID NEW_ID · reinstate ID · decisions [--all] · journal · resume",
             ]
         )
         return "\n".join(lines)

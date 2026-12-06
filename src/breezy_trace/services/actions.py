@@ -105,7 +105,7 @@ def build_handoff(db_path: Path, project: Project) -> str:
     out += [f"- [ ] {_one_line(task['title'], 140)}" for task in tasks] or ["- None."]
 
     out += ["", "## Decisions"]
-    decisions = store.list_decisions(project, limit=5)
+    decisions = store.list_decisions(project, limit=5, status="active")
     for decision in decisions:
         why = f" (why: {_one_line(decision['context'], 140)})" if decision["context"] else ""
         out.append(

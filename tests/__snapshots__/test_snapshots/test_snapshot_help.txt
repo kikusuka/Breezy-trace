@@ -15,7 +15,7 @@ Breezy Trace
 │Delete      Remove the highlighted project; asks first and leaves your files alone││
 │S (lobby)   Cycle project order: recent, name, attention││
 │F (lobby)   Cycle project filter: all, needs attention│▔▔▔▔│
-│w           Open the project's Git host page in your browser▃│mo │
+│w           Open the project's Git host page in your browser▅│mo │
 │v           Open the project in an editor, File Explorer, or terminal│▁▁▁▁│
 │R           Run one of the project's detected commands││
 │u           Show standup; press again for 3 and 7 days · CLI: breezy-trace standup [--days N]││
@@ -31,7 +31,7 @@ Breezy Trace
 │N  Write a note in your editor · CLI: breezy-trace note││
 │t  Add a task · CLI: breezy-trace task "Title"││
 │d  Record a decision · CLI: breezy-trace decision "Title" "Decision"││
-│x  Complete a task · CLI: breezy-trace done TASK_ID││
+│D  Mark a decision as replaced by a newer one · CLI: breezy-trace supersede OLD NEW││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯│
 Esc, ? or F1 to close · ↑ ↓ to scroll
  o Add repo  n New  c Clone  S Sort  F Filter  u Standup  / Search  : Commands  T Theme  ? Help  q Quit

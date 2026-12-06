@@ -315,6 +315,23 @@ def build_parser() -> argparse.ArgumentParser:
     decision.add_argument("title")
     decision.add_argument("decision")
     decision.add_argument("--context", default="", help="Context behind the decision.")
+    decision.add_argument(
+        "--supersedes",
+        default=None,
+        metavar="ID",
+        help="Mark this decision ID as replaced by the new one.",
+    )
+
+    decisions = commands.add_parser("decisions", help="List decisions for the current project.")
+    decisions.add_argument("--all", action="store_true", help="Include superseded decisions.")
+    _add_output_flags(decisions)
+
+    supersede = commands.add_parser("supersede", help="Mark one decision as replaced by another.")
+    supersede.add_argument("old_id", help="The decision being replaced.")
+    supersede.add_argument("new_id", help="The active decision that replaces it.")
+
+    reinstate = commands.add_parser("reinstate", help="Move a superseded decision back to active.")
+    reinstate.add_argument("decision_id")
 
     focus = commands.add_parser("focus", help="Start, stop and review focus sessions.")
     focus_commands = focus.add_subparsers(dest="focus_command", required=True)
@@ -474,7 +491,7 @@ def _resume_data(project, registry: ProjectRegistry) -> dict[str, object]:
         "behind": status.behind,
         "next_tasks": store.list_tasks(project, status="open"),
         "recent_notes": store.list_entries(project, limit=5),
-        "recent_decisions": store.list_decisions(project, limit=3),
+        "recent_decisions": store.list_decisions(project, limit=3, status="active"),
         "recent_sessions": sessions,
         "recent_commits": commits,
     }
@@ -709,6 +726,9 @@ def main() -> None:
         "reopen",
         "journal",
         "decision",
+        "decisions",
+        "supersede",
+        "reinstate",
         "sessions",
         "activity",
         "code",
@@ -1033,8 +1053,55 @@ def main() -> None:
                         if entry["body"]:
                             print(f"  {entry['body']}")
             elif args.command == "decision":
-                store.add_decision(project, args.title, args.decision, args.context)
-                print(f"Recorded decision: {args.title}")
+                store.add_decision(
+                    project,
+                    args.title,
+                    args.decision,
+                    args.context,
+                    supersedes=args.supersedes,
+                )
+                suffix = " (supersedes an earlier decision)" if args.supersedes else ""
+                print(f"Recorded decision: {args.title}{suffix}")
+            elif args.command == "decisions":
+                items = store.list_decisions(project, status=None if args.all else "active")
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("decisions", items)
+                elif mode == "plain":
+                    emit_rows(
+                        (
+                            item["status"],
+                            item["id"],
+                            item["title"],
+                            item["decision"],
+                            item["context"],
+                            item["created_at"],
+                            item["superseded_at"] or "",
+                        )
+                        for item in items
+                    )
+                else:
+                    for item in items:
+                        marker = "x" if item["status"] == "superseded" else " "
+                        suffix = ""
+                        if item["status"] == "superseded":
+                            suffix = f"  · superseded {format_when(item['superseded_at'])}"
+                        print(f"[{marker}] {item['title']}: {item['decision']}{suffix}")
+            elif args.command == "supersede":
+                if store.supersede_decision(project, args.old_id, args.new_id):
+                    print("Decision marked as superseded.")
+                else:
+                    print(
+                        "No match — both IDs must be active decisions in this project.",
+                        file=sys.stderr,
+                    )
+                    raise SystemExit(1)
+            elif args.command == "reinstate":
+                if store.reinstate_decision(project, args.decision_id):
+                    print("Decision reinstated.")
+                else:
+                    print("No superseded decision matched that ID.", file=sys.stderr)
+                    raise SystemExit(1)
             elif args.command == "focus":
                 if args.focus_command == "start":
                     try:
