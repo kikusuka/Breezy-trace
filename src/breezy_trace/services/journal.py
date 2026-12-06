@@ -64,7 +64,7 @@ class JournalStore:
             return connection.execute(
                 """SELECT id, title, body, entry_type, created_at, updated_at
                    FROM journal_entries WHERE project_id = ?
-                   ORDER BY created_at DESC LIMIT ?""",
+                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
                 (project.id, limit),
             ).fetchall()
 
@@ -168,7 +168,7 @@ class JournalStore:
             return connection.execute(
                 """SELECT id, title, context, decision, created_at
                    FROM project_decisions WHERE project_id = ?
-                   ORDER BY created_at DESC LIMIT ?""",
+                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
                 (project.id, limit),
             ).fetchall()
 
