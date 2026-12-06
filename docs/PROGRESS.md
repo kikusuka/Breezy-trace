@@ -18,6 +18,7 @@
 - [x] M13 — Commit–focus links (merged via PR #57).
 - [x] M14 — Tasks v2 (merged via PR #58).
 - [x] M15 — Decisions v2 (merged via PR #59).
+- [ ] M16 — Notes v2 (in progress on `m16-notes-v2`).
 
 ## M0 notes
 
