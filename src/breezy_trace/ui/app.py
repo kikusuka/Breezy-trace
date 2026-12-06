@@ -29,6 +29,7 @@ from breezy_trace.services.metrics import RepoMetrics
 from breezy_trace.services.registry import ProjectRegistry
 from breezy_trace.services.settings import load_settings
 from breezy_trace.ui import copy as ui_copy
+from breezy_trace.ui import keymap as ui_keymap
 from breezy_trace.ui.actions import TraceActions
 from breezy_trace.ui.render import TraceRendering
 from breezy_trace.ui.screens.activity import ActivityView
@@ -55,7 +56,6 @@ from breezy_trace.ui.theme.glyphs import glyph
 from breezy_trace.ui.views import (
     LIST_WIDTH,
     NARROW_WIDTH,
-    PROJECT_KEY_HINTS,
     TABS,
     WIDE_WIDTH,
 )
@@ -127,56 +127,11 @@ class TraceApp(
     TITLE = ui_copy.APP_TITLE
     SUB_TITLE = ui_copy.APP_SUBTITLE
     CSS = THEME_CSS
+    # Every key lives in ui.keymap.COMMANDS: the table drives these bindings,
+    # check_action, the footer, help and the command palette.
     BINDINGS: ClassVar[list[Binding]] = [
-        Binding("q", "quit", "Quit"),
-        Binding("question_mark", "show_help", "Help", key_display="?"),
-        Binding("f1", "show_help", "Help", show=False, priority=True),
-        Binding("colon", "command_palette", "Commands", key_display=":"),
-        Binding("ctrl+p", "command_palette", "Commands", key_display="ctrl+p", show=False),
-        Binding("o", "open_project", "Add repo"),
-        Binding("n", "new_project", "New"),
-        Binding("c", "clone_project", "Clone"),
-        Binding("delete", "remove_project", "Remove", show=False),
-        Binding("w", "open_web", "Web", show=False),
-        Binding("v", "open_in", "Open in", show=False),
-        Binding("v", "open_in_any", "Open in", show=False),
-        Binding("R", "run_command", "Run", show=False),
-        Binding("R", "run_command_any", "Run", show=False),
-        Binding("slash", "search", "Search", key_display="/"),
-        Binding("u", "standup", "Standup"),
-        Binding("u", "standup_any", "Standup", show=False),
-        Binding("S", "cycle_lobby_sort", "Sort"),
-        Binding("F", "cycle_lobby_filter", "Filter"),
-        Binding("escape", "goto('home')", "Lobby"),
-        Binding("n", "new_note", "Note"),
-        Binding("t", "new_task", "Task"),
-        Binding("d", "new_decision", "Decision"),
-        Binding("x", "complete_task", "Done"),
-        Binding("e", "export_handoff", "Export", show=False),
-        Binding("i", "index_code", "Index", show=False),
-        Binding("i", "index_code_any", "Index", show=False),
-        Binding("a", "scan_activity", "Scan", show=False),
-        Binding("a", "scan_activity_any", "Scan", show=False),
-        Binding("s", "sync_sessions", "Sessions", show=False),
-        Binding("s", "sync_sessions_any", "Sessions", show=False),
-        Binding("b", "backup_data", "Backup", show=False),
-        Binding("b", "backup_data_any", "Backup", show=False),
-        Binding("m", "import_todos", "TODOs", show=False),
-        Binding("m", "import_todos_any", "TODOs", show=False),
-        Binding("N", "new_note_editor", "Editor note", show=False),
-        Binding("N", "new_note_editor_any", "Editor note", show=False),
-        Binding("r", "refresh_view", "Refresh", show=False),
-        Binding("E", "toggle_exit_note", "Exit note", show=False),
-        Binding("T", "cycle_theme", "Theme"),
-        Binding("f2", "cycle_theme", "Theme", show=False),
-        Binding("1", "goto('overview')", "Resume", show=False),
-        Binding("2", "goto('metrics')", "Metrics", show=False),
-        Binding("3", "goto('journal')", "Journal", show=False),
-        Binding("4", "goto('git')", "Git", show=False),
-        Binding("5", "goto('activity')", "Activity", show=False),
-        Binding("6", "goto('code')", "Code", show=False),
-        Binding("7", "goto('settings')", "Settings", show=False),
-        *[Binding(key, f"need_project('{key}')", show=False) for key in PROJECT_KEY_HINTS],
+        *ui_keymap.bindings(),
+        *ui_keymap.stub_bindings(),
     ]
 
     def __init__(
