@@ -215,6 +215,7 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
         for column in ("status", "superseded_by", "superseded_at"):
             connection.execute(f"ALTER TABLE project_decisions DROP COLUMN {column}")
         connection.execute("ALTER TABLE journal_entries DROP COLUMN pinned")
+        connection.execute("DROP TABLE IF EXISTS search_fts")
         connection.execute("PRAGMA user_version = 5")
 
     with connect(db) as connection:
