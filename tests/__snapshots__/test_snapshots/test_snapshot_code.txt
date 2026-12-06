@@ -34,4 +34,4 @@ Breezy Trace
 │breezy-trace code index│
 │breezy-trace code languages│
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Commands  n Note  / Search  esc Lobby  t Task  d Decision  x Done  T Theme
+ esc Lobby  n Note  / Search  t Task  d Decision  x Done  : Commands  T Theme  ? Help  q Quit

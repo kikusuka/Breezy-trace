@@ -16,4 +16,4 @@ Breezy Trace
 │tasks, decisions and Git state,│
 │kept per project and stored only on this│
 │machine.│
- q Quit  ? Help  : Commands  o Add repo  n New
+ o Add repo  n New  c Clone  S Sort  F Filter  u
