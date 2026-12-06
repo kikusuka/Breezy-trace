@@ -356,6 +356,55 @@ def test_supersede_and_reinstate_decision_flow(tmp_path: Path, monkeypatch) -> N
     asyncio.run(exercise())
 
 
+def test_pin_and_edit_note_flow(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "notes-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            project = app.active_project
+            store = JournalStore(app.registry.db_path)
+            note_id = store.add_note(project, "Draft", "original body")
+
+            # Pin via picker toggles the flag on.
+            app.action_pin_note()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(note_id)
+            await settle(pilot)
+            row = next(r for r in store.list_entries(project) if r["id"] == note_id)
+            assert row["pinned"] == 1
+
+            # Editing opens a pre-filled form; saving updates title and body.
+            app.action_edit_note()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(note_id)
+            await settle(pilot)
+            form = app.screen
+            assert isinstance(form, FormScreen)
+            assert form.query_one("#field-title", Input).value == "Draft"
+            form.query_one("#field-title", Input).value = "Draft v2"
+            form.query_one("#field-body", Input).value = "edited body"
+            form._save()
+            await settle(pilot)
+            row = next(r for r in store.list_entries(project) if r["id"] == note_id)
+            assert row["title"] == "Draft v2" and row["body"] == "edited body"
+
+            # Pinning again toggles it back off.
+            app.action_pin_note()
+            await settle(pilot)
+            app.screen.dismiss(note_id)
+            await settle(pilot)
+            row = next(r for r in store.list_entries(project) if r["id"] == note_id)
+            assert row["pinned"] == 0
+
+    asyncio.run(exercise())
+
+
 def test_required_form_fields_block_saving(tmp_path: Path, monkeypatch) -> None:
     _isolate(tmp_path, monkeypatch)
     repository = _init_repo(tmp_path / "required-project")
