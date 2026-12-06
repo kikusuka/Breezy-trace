@@ -10,6 +10,7 @@
 - [x] M5 — Design system (merged via PR #45; follow-ups #46 footer polish, #47 theme identity, #48 intro splash).
 - [ ] M6 — Resume v2 view model and welcome-back/timeline preview (merged via PR #49).
 - [ ] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (ready for maintainer review on `m07-lobby-v2`).
+- [ ] M8 — One keymap table powering navigation, footer, help and palette (ready for maintainer review on `m08-keymap`).
 
 ## M0 notes
 
@@ -30,6 +31,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M8 notes
+
+M8 replaces the four hand-synced binding surfaces (app `BINDINGS`, `check_action`'s `CONTEXT_KEYS`/`LOBBY_ONLY_ACTIONS`/`PROJECT_ONLY_ACTIONS` rules, `copy.py`'s palette tuples and help rows) with one table: `ui/keymap.py` `COMMANDS`, where each `KeyCommand` declares the action, key, footer label, help meaning, active view set, footer flag, priority and palette scope/title/help. `keymap.bindings()` generates every `Binding` (including the hidden `need_project` stubs from `PROJECT_KEY_HINTS`, which moved into the keymap module), `keymap.action_views()` feeds a much smaller `check_action` (only `need_project` and `goto('home')` remain special cases), `copy.HELP_KEYS` builds its Navigate/Do-things sections from `keymap.help_rows()` plus three manual non-key rows, and `get_system_commands` yields palette entries from `keymap.palette_commands(scope)` in table order. The former `_any` twin bindings are now explicit complementary view sets in the table, and `tests/test_keymap.py` pins the invariants (one binding per command, footer keys documented, palette scopes, context twins partitioning project views). Palette dispatch now calls the action method directly because palette scope — not the key's narrower view set — decides availability; this also fixes context commands (e.g. "Index code") disappearing from the palette on their own view. Palette gains: lobby gets Standup/Search, projects get Help; ordering is navigation-first (actions grouped before meta keys in the footer). Fresh verification in a new venv completed with `383 passed, 3 skipped` (386 collected, 13 text snapshots included), exit 0; Ruff check and format clean, build + twine PASSED, clean-wheel `--version`/`--self-test` OK.
 
 ## M7 notes
 

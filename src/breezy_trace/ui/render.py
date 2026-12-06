@@ -11,6 +11,7 @@ from textual.app import App
 from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import DataTable, Static
 
+from breezy_trace.ui.keymap import LOBBY_VIEWS
 from breezy_trace.ui.text import _colorize, _segments_text
 from breezy_trace.ui.theme import (
     PALETTE,
@@ -18,7 +19,7 @@ from breezy_trace.ui.theme import (
     is_unavailable,
     needs_attention,
 )
-from breezy_trace.ui.views import ASYNC_VIEWS, LOBBY_VIEWS, VIEW_TITLES, WIDE_WIDTH
+from breezy_trace.ui.views import ASYNC_VIEWS, VIEW_TITLES, WIDE_WIDTH
 from breezy_trace.ui.widgets import TabLabel
 
 

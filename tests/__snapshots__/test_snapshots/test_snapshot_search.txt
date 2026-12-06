@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Commands  / Search  esc Lobby  T Theme
+ esc Lobby  / Search  : Commands  T Theme  ? Help  q Quit

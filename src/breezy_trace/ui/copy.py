@@ -6,6 +6,10 @@ own product language. Section headings are deliberately uppercase at render
 time; ordinary messages use calm, direct sentences with a useful next step.
 """
 
+from breezy_trace.ui import keymap as _keymap
+from breezy_trace.ui.keymap import DO as _HELP_DO
+from breezy_trace.ui.keymap import NAV as _HELP_NAV
+
 APP_TITLE = "Breezy Trace"
 APP_SUBTITLE = "by Breezy Labs"
 APP_TAGLINE = "project memory for the terminal"
@@ -31,114 +35,23 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
 )
 EXTRA_VIEW_TITLES = {"search": "SEARCH", "standup": "STANDUP"}
 
-PROJECT_KEY_HINTS = {
-    "n": "add a note",
-    "t": "add a task",
-    "d": "record a decision",
-    "x": "complete a task",
-    "e": "export a handoff",
-    "w": "open the project on the web",
-    "i": "index its code",
-    "a": "scan its activity",
-    "s": "sync agent sessions",
-    "m": "import its TODOs",
-    "N": "write a note in your editor",
-    "v": "open it in your editor, file manager or terminal",
-    "R": "run its tests or build",
-}
+# Rows that are not single keys (widgets, ranges) lead the generated key rows.
+_MANUAL_NAV_ROWS: tuple[tuple[str, str], ...] = (
+    ("Enter", "Open the selected project (lobby)"),
+    ("↑ ↓", "Move through projects; scroll a page"),
+    ("1 … 7", "Resume · Metrics · Journal · Git · Activity · Code · Settings"),
+)
 
-# (title, explanation, action, action parameters)
-LOBBY_PALETTE: tuple[tuple[str, str, str, tuple[object, ...]], ...] = (
-    ("Help", "Show every key and manual feature.", "show_help", ()),
-    ("Add a repository", "Add an existing Git repository.", "open_project", ()),
-    ("New project", "Create a folder with an empty Git repository.", "new_project", ()),
-    ("Clone from URL", "Clone a Git repository and add it.", "clone_project", ()),
-    (
-        "Remove project",
-        "Forget the highlighted project; files are untouched.",
-        "remove_project",
-        (),
-    ),
-    ("Switch theme", "Switch between blue and midnight blue.", "cycle_theme", ()),
-    ("Quit", "Close Breezy Trace.", "quit", ()),
-)
-PROJECT_PALETTE: tuple[tuple[str, str, str, tuple[object, ...]], ...] = (
-    ("New note", "Add a note to this project's journal.", "new_note", ()),
-    ("New task", "Add a task to this project.", "new_task", ()),
-    ("Record a decision", "Record what was decided and why.", "new_decision", ()),
-    ("Complete a task", "Mark one of this project's tasks done.", "complete_task", ()),
-    ("Export a handoff", "Write a Markdown handoff.", "export_handoff", ()),
-    ("Run tests or build", "Run one of the project's own commands.", "run_command", ()),
-    ("Search everything", "Search notes, tasks and decisions.", "search", ()),
-    ("Standup", "Commits, finished tasks and what is next.", "standup_any", ()),
-    ("Index code", "Index symbols and imports.", "index_code_any", ()),
-    ("Scan activity", "Take a read-only file activity snapshot.", "scan_activity_any", ()),
-    ("Sync agent sessions", "Discover local session metadata.", "sync_sessions_any", ()),
-    ("Back up data", "Create a portable database backup.", "backup_data_any", ()),
-    ("Import TODOs", "Turn TODO and FIXME comments into tasks.", "import_todos_any", ()),
-    ("Refresh", "Reload the current view.", "refresh_view", ()),
-    ("Go to Resume", "Open the project's Resume page.", "goto", ("overview",)),
-    ("Go to Metrics", "Open the project's Metrics page.", "goto", ("metrics",)),
-    ("Go to Journal", "Open the project's Journal page.", "goto", ("journal",)),
-    ("Go to Git", "Open the project's Git page.", "goto", ("git",)),
-    ("Go to Activity", "Open the project's Activity page.", "goto", ("activity",)),
-    ("Go to Code", "Open the project's Code page.", "goto", ("code",)),
-    ("Go to Settings", "Open the project's Settings page.", "goto", ("settings",)),
-    ("Go to lobby", "Return to the project lobby.", "goto", ("home",)),
-    ("Switch theme", "Switch between blue and midnight blue.", "cycle_theme", ()),
-    ("Quit", "Close Breezy Trace.", "quit", ()),
-)
+_HELP_KEY_ROWS = _keymap.help_rows()
 
 HELP_KEYS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
     (
         "Navigate",
-        (
-            ("Enter", "Open the selected project (lobby)"),
-            ("↑ ↓", "Move through projects; scroll a page"),
-            ("Esc", "Back to the lobby; close any dialog"),
-            ("1 … 7", "Resume · Metrics · Journal · Git · Activity · Code · Settings"),
-            ("o", "Add an existing repository · CLI: breezy-trace register PATH"),
-            ("n (lobby)", "Create a new project · CLI: breezy-trace new NAME"),
-            ("c (lobby)", "Clone a Git URL · CLI: breezy-trace clone URL"),
-            ("Delete", "Remove the highlighted project; asks first and leaves your files alone"),
-            ("w", "Open the project's Git host page in your browser"),
-            ("v", "Open the project in an editor, File Explorer, or terminal"),
-            ("R", "Run one of the project's detected commands"),
-            (
-                "u",
-                "Show standup; press again for 3 and 7 days · CLI: breezy-trace standup [--days N]",
-            ),
-            ("/", "Search notes, tasks, and decisions · CLI: breezy-trace search QUERY"),
-            ("S (lobby)", "Cycle project order: recent, name, attention"),
-            ("F (lobby)", "Cycle project filter: all, needs attention"),
-            (": / Ctrl+P", "Open the command palette with every action"),
-            ("r", "Refresh the current view"),
-            ("T / F2", "Switch theme; your choice is remembered"),
-            ("? / F1", "Show this help from anywhere"),
-            ("q", "Quit"),
-        ),
+        _MANUAL_NAV_ROWS + tuple(_HELP_KEY_ROWS.get(_HELP_NAV, ())),
     ),
     (
         "Do things (inside a project)",
-        (
-            ("n", 'Add a note · CLI: breezy-trace note "Title" --body "..."'),
-            ("N", "Write a note in your editor · CLI: breezy-trace note"),
-            ("t", 'Add a task · CLI: breezy-trace task "Title"'),
-            ("d", 'Record a decision · CLI: breezy-trace decision "Title" "Decision"'),
-            ("x", "Complete a task · CLI: breezy-trace done TASK_ID"),
-            ("i", "Index code symbols and imports · CLI: breezy-trace code index"),
-            ("a", "Scan the working tree for file activity · CLI: breezy-trace activity scan"),
-            (
-                "s",
-                "Sync Claude Code / OpenCode session metadata · CLI: breezy-trace sessions --sync",
-            ),
-            (
-                "m",
-                "Turn TODO/FIXME comments into tasks without duplicates · CLI: breezy-trace todos [--import]",
-            ),
-            ("e", "Export a Markdown handoff · CLI: breezy-trace handoff [--out FILE]"),
-            ("b", "Back up local data · CLI: breezy-trace backup"),
-        ),
+        tuple(_HELP_KEY_ROWS.get(_HELP_DO, ())),
     ),
     (
         "Also from the shell",

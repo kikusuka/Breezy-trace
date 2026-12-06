@@ -34,4 +34,4 @@ Breezy Trace
 ││││
 ││││
 ╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
- q Quit  ? Help  : Commands  o Add repo  n New  c Clone  / Search  u Standup  S Sort  F Filter  T Theme
+ o Add repo  n New  c Clone  S Sort  F Filter  u Standup  / Search  : Commands  T Theme  ? Help  q Quit

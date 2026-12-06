@@ -4,6 +4,7 @@ These methods used to live on ``TraceApp`` itself; they are unchanged and still
 reach every other part of the app through ``self``.
 """
 
+import inspect
 import sqlite3
 import subprocess
 import time
@@ -34,6 +35,8 @@ from breezy_trace.services.runners import detect_commands, resolve_executable
 from breezy_trace.services.settings import load_settings, save_setting
 from breezy_trace.services.visits import begin_visit, end_visit
 from breezy_trace.ui import copy as ui_copy
+from breezy_trace.ui import keymap as ui_keymap
+from breezy_trace.ui.keymap import LOBBY_VIEWS, PROJECT_KEY_HINTS, PROJECT_VIEWS
 from breezy_trace.ui.screens.dialogs import (
     ChoiceScreen,
     ConfirmScreen,
@@ -48,14 +51,6 @@ from breezy_trace.ui.theme import (
     next_theme,
     theme_label,
 )
-from breezy_trace.ui.views import (
-    CONTEXT_KEYS,
-    LOBBY_ONLY_ACTIONS,
-    LOBBY_VIEWS,
-    PROJECT_KEY_HINTS,
-    PROJECT_ONLY_ACTIONS,
-    PROJECT_VIEWS,
-)
 from breezy_trace.ui.widgets import ProjectPicker
 
 
@@ -69,11 +64,7 @@ class PaletteAction:
     params: tuple[object, ...] = ()
 
 
-# Commands offered in the lobby. Project names are added at runtime.
-LOBBY_PALETTE_ACTIONS = tuple(PaletteAction(*entry) for entry in ui_copy.LOBBY_PALETTE)
-
-# Commands offered inside a project.
-PROJECT_PALETTE_ACTIONS = tuple(PaletteAction(*entry) for entry in ui_copy.PROJECT_PALETTE)
+# Commands offered by the command palette come from ui.keymap.COMMANDS.
 
 
 class TraceActions:
@@ -156,10 +147,13 @@ class TraceActions:
             self._activate_project(project)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        """Show only the keys that make sense here: project choice and adding repos are
-        lobby actions; project actions and the way back appear inside a project."""
-        if action in LOBBY_ONLY_ACTIONS:
-            return self.current_view == "home"
+        """Show only the keys that make sense here.
+
+        Every command's active views live in ``ui.keymap.COMMANDS``; this
+        resolves them per action, with two hand-kept exceptions: ``need_project``
+        stubs explain themselves outside a project, and ``goto('home')`` is the
+        way back so it hides on the lobby itself.
+        """
         if action == "need_project":
             key = parameters[0] if parameters else ""
             if self.current_view in PROJECT_VIEWS:
@@ -167,18 +161,8 @@ class TraceActions:
             return not (key == "n" and self.current_view == "home")  # n = new project here
         if action == "goto" and parameters == ("home",):
             return self.current_view != "home"
-        if action in PROJECT_ONLY_ACTIONS:
-            return self.current_view in PROJECT_VIEWS
-        if action in CONTEXT_KEYS:
-            return self.current_view in CONTEXT_KEYS[action]
-        if action.endswith("_any") and action[:-4] in CONTEXT_KEYS:
-            base = action[:-4]
-            if base in ("backup_data", "standup"):
-                return self.current_view not in CONTEXT_KEYS[base]
-            return (
-                self.current_view in PROJECT_VIEWS and self.current_view not in CONTEXT_KEYS[base]
-            )
-        return True
+        views = ui_keymap.action_views(action)
+        return True if views is None else self.current_view in views
 
     def _exit_note_due(self) -> bool:
         project = self.active_project
@@ -278,7 +262,15 @@ class TraceActions:
             elif spec.action == "_open_project_by_id":
                 app._open_project_by_id(str(spec.params[0]))
             else:
-                await app.run_action(spec.action)
+                # Palette scope already decided this command belongs here, so
+                # dispatch directly instead of run_action (which would re-apply
+                # the key's narrower check_action view set).
+                method = getattr(app, f"action_{spec.action}", None)
+                if method is None:
+                    return
+                result = method(*spec.params)
+                if inspect.isawaitable(result):
+                    await result
 
         return callback
 
@@ -290,22 +282,24 @@ class TraceActions:
         project actions. Quit is available everywhere.
         """
         del screen  # The available actions depend on the app view, not the palette screen.
-        if self.current_view in LOBBY_VIEWS or self.active_project is None:
-            specs = list(LOBBY_PALETTE_ACTIONS)
+        lobby = self.current_view in LOBBY_VIEWS or self.active_project is None
+        scope = "lobby" if lobby else "project"
+        for command in ui_keymap.palette_commands(scope):
+            spec = PaletteAction(
+                command.palette_title or command.label,
+                command.palette_help or command.help,
+                command.action,
+                command.params,
+            )
+            yield SystemCommand(spec.title, spec.help, self._command_callback(self, spec))
+        if lobby:
             for project in self.registry.list_projects():
-                specs.append(
-                    PaletteAction(
-                        f"Go to {project.name}",
-                        f"Open {project.name}'s project page.",
-                        "_open_project_by_id",
-                        (project.id,),
-                    )
+                spec = PaletteAction(
+                    f"Go to {project.name}",
+                    f"Open {project.name}'s project page.",
+                    "_open_project_by_id",
+                    (project.id,),
                 )
-        else:
-            specs = list(PROJECT_PALETTE_ACTIONS)
-
-        for spec in specs:
-            if spec.action == "_open_project_by_id" or self.check_action(spec.action, spec.params):
                 yield SystemCommand(spec.title, spec.help, self._command_callback(self, spec))
 
     def action_goto(self, view: str) -> None:
