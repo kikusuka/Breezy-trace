@@ -237,6 +237,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     note.add_argument("--body", default="", help="Note content.")
 
+    edit = commands.add_parser("edit", help="Edit a journal note's title or body.")
+    edit.add_argument("note_id")
+    edit.add_argument("--title", default=None, help="New note title.")
+    edit.add_argument("--body", default=None, help="New note content.")
+
+    pin = commands.add_parser("pin", help="Pin a journal note so it stands out.")
+    pin.add_argument("note_id")
+    unpin = commands.add_parser("unpin", help="Unpin a journal note.")
+    unpin.add_argument("note_id")
+
     task = commands.add_parser("task", help="Add a task to the current registered project.")
     task.add_argument("title")
     task.add_argument("--details", default="", help="Additional task details.")
@@ -720,6 +730,9 @@ def main() -> None:
 
     if args.command in {
         "note",
+        "edit",
+        "pin",
+        "unpin",
         "task",
         "tasks",
         "done",
@@ -916,6 +929,21 @@ def main() -> None:
                         return
                 store.add_note(project, title, body)
                 print(f"Saved note: {title}")
+            elif args.command == "edit":
+                if args.title is None and args.body is None:
+                    parser.error("edit needs --title and/or --body.")
+                if store.update_note(project, args.note_id, title=args.title, body=args.body):
+                    print("Note updated.")
+                else:
+                    print("No note matched that ID.", file=sys.stderr)
+                    raise SystemExit(1)
+            elif args.command in {"pin", "unpin"}:
+                pinned = args.command == "pin"
+                if store.set_note_pinned(project, args.note_id, pinned):
+                    print("Note pinned." if pinned else "Note unpinned.")
+                else:
+                    print("No note matched that ID.", file=sys.stderr)
+                    raise SystemExit(1)
             elif args.command == "todos":
                 mode = _output_mode(args)
                 if args.import_tasks:
@@ -1040,8 +1068,10 @@ def main() -> None:
                     emit_rows(
                         (
                             entry["created_at"],
+                            entry["id"],
                             entry["title"],
                             entry["body"],
+                            "pinned" if entry["pinned"] else "",
                         )
                         for entry in entries
                     )
@@ -1049,7 +1079,11 @@ def main() -> None:
                     if not entries:
                         print('No journal entries yet. Add one with: breezy-trace note "Title"')
                     for entry in entries:
-                        print(f"{format_when(entry['created_at'])}  {entry['title']}")
+                        marker = " [pinned]" if entry["pinned"] else ""
+                        print(
+                            f"{format_when(entry['created_at'])}  "
+                            f"{entry['title']}  ({entry['id']}){marker}"
+                        )
                         if entry["body"]:
                             print(f"  {entry['body']}")
             elif args.command == "decision":
