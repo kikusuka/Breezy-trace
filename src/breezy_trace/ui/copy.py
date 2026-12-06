@@ -190,7 +190,12 @@ NEW_NOTE_FIELDS = (
 )
 NEW_NOTE_HINT = "Saved to this project's journal. Nothing is inferred."
 NEW_TASK_TITLE = "NEW TASK"
-NEW_TASK_FIELDS = (("title", "Task", "What needs doing?"), ("details", "Details (optional)", ""))
+NEW_TASK_FIELDS = (
+    ("title", "Task", "What needs doing?"),
+    ("details", "Details (optional)", ""),
+    ("priority", "Priority (high, normal or low)", "normal"),
+    ("due", "Due date YYYY-MM-DD (optional)", ""),
+)
 NEW_DECISION_TITLE = "RECORD A DECISION"
 NEW_DECISION_FIELDS = (
     ("title", "Topic", "What was decided about?"),
@@ -212,8 +217,11 @@ NOTE_SAVED = "Note saved."
 TASK_ADDED = "Task added."
 DECISION_RECORDED = "Decision recorded."
 TASK_COMPLETED = "Task completed."
+TASK_REOPENED = "Task reopened."
 NO_OPEN_TASKS = "This project has no open tasks. Add one with t."
+NO_DONE_TASKS = "This project has no completed tasks to reopen."
 COMPLETE_TASK_TITLE = "COMPLETE A TASK"
+REOPEN_TASK_TITLE = "REOPEN A TASK"
 NOT_SAVED = "Not saved"
 WORKING = "Working"
 JOB_IN_PROGRESS = "{label}…"

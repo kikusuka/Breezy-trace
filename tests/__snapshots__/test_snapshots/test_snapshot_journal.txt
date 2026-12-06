@@ -14,10 +14,10 @@ Breezy Trace
 │RECENT DECISIONS│
 │• Storage: Keep SQLite│
 ││
-│Keys: n new note · N write a note in your editor · t new task · d record decision · x complete a task│
-│CLI: note TITLE · task TITLE · tasks [--all] · done TASK_ID│
-│CLI: decision TITLE DECISION · journal · resume│
-││
+│Keys: n new note · N write a note in your editor · t new task · d record decision│
+│      x complete a task · X reopen one│
+│CLI: note TITLE · task TITLE [--priority high] [--due YYYY-MM-DD] · tasks [--all]│
+│CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION · journal · resume│
 ││
 ││
 ││
@@ -34,4 +34,4 @@ Breezy Trace
 ││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- esc Lobby  n Note  / Search  t Task  d Decision  x Done  f Focus  : Commands  T Theme  ? Help  q Quit
+ esc Lobby  n Note  / Search  t Task  d Decision  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Quit

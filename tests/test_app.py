@@ -288,7 +288,7 @@ def test_manual_features_save_through_forms(tmp_path: Path, monkeypatch) -> None
             await fill(pilot, title="First note", body="details")
             app.action_new_task()
             await settle(pilot)
-            await fill(pilot, title="Ship it")
+            await fill(pilot, title="Ship it", priority="high", due="2030-01-01")
             app.action_new_decision()
             await settle(pilot)
             await fill(pilot, title="Storage", decision="SQLite", context="simple")
@@ -296,6 +296,8 @@ def test_manual_features_save_through_forms(tmp_path: Path, monkeypatch) -> None
 
             assert [row["title"] for row in store.list_entries(project)] == ["First note"]
             assert [row["title"] for row in store.list_tasks(project, "open")] == ["Ship it"]
+            task_row = store.list_tasks(project, "open")[0]
+            assert (task_row["priority"], task_row["due"]) == ("high", "2030-01-01")
             assert [row["title"] for row in store.list_decisions(project)] == ["Storage"]
 
             app.action_complete_task()
@@ -305,6 +307,13 @@ def test_manual_features_save_through_forms(tmp_path: Path, monkeypatch) -> None
             app.screen.dismiss(task_id)
             await settle(pilot)
             assert store.list_tasks(project, "open") == []
+
+            app.action_reopen_task()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(task_id)
+            await settle(pilot)
+            assert [row["id"] for row in store.list_tasks(project, "open")] == [task_id]
 
     asyncio.run(exercise())
 

@@ -412,9 +412,16 @@ def _seed_memory(project: Project, registry: ProjectRegistry, now: datetime) -> 
         project,
         "Add --weekly rollup to stats",
         "Group sessions by ISO week; see the TODO in pomo/stats.py.",
+        priority="high",
         at=at(2, 11),
     )
-    store.add_task(project, "Write a --help example for the README", at=at(5, 8))
+    store.add_task(
+        project,
+        "Write a --help example for the README",
+        priority="low",
+        due=(datetime.now(UTC).date() + timedelta(days=14)).isoformat(),
+        at=at(5, 8),
+    )
 
     for days_ago, duration in ((3, 42), (2, 18), (1, 55)):
         opened = at(days_ago, 19)

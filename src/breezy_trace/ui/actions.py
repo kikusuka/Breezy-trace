@@ -449,7 +449,13 @@ class TraceActions:
         if values:
             self._journal_call(
                 ui_copy.TASK_ADDED,
-                lambda store: store.add_task(project, values["title"], values.get("details", "")),
+                lambda store: store.add_task(
+                    project,
+                    values["title"],
+                    values.get("details", ""),
+                    priority=values.get("priority", "") or "normal",
+                    due=values.get("due") or None,
+                ),
             )
 
     def action_new_decision(self) -> None:
@@ -496,6 +502,28 @@ class TraceActions:
         if task_id:
             self._journal_call(
                 ui_copy.TASK_COMPLETED, lambda store: store.complete_task(project, task_id)
+            )
+
+    def action_reopen_task(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        done_tasks = JournalStore(self.registry.db_path).list_tasks(project, "done")
+        if not done_tasks:
+            self.notify(ui_copy.NO_DONE_TASKS)
+            return
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.REOPEN_TASK_TITLE,
+                [(row["id"], _clean(row["title"])) for row in done_tasks],
+            ),
+            lambda task_id: self._reopen_task(project, task_id),
+        )
+
+    def _reopen_task(self, project: Project, task_id: str | None) -> None:
+        if task_id:
+            self._journal_call(
+                ui_copy.TASK_REOPENED, lambda store: store.reopen_task(project, task_id)
             )
 
     def action_focus_session(self) -> None:

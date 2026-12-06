@@ -151,7 +151,7 @@ def import_todos(
         elif added >= limit:
             deferred += 1
         else:
-            store.add_task(project, title, f"Imported from {name}:{line}")
+            store.add_task(project, title, f"Imported from {name}:{line}", origin="todo")
             existing.add(title)
             added += 1
     message = f"Imported {added} task{'s' if added != 1 else ''} from TODO/FIXME comments"

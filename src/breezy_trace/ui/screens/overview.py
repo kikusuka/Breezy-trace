@@ -13,7 +13,12 @@ from rich.text import Text
 
 from breezy_trace.core.events import list_events
 from breezy_trace.core.models import Project
-from breezy_trace.core.resume import ResumeInput, build_resume, timeline_row_from_event
+from breezy_trace.core.resume import (
+    OpenTask,
+    ResumeInput,
+    build_resume,
+    timeline_row_from_event,
+)
 from breezy_trace.core.series import bucket_days
 from breezy_trace.core.time import format_date, format_when, parse_timestamp
 from breezy_trace.services.focus import active_focus
@@ -78,7 +83,15 @@ class OverviewView:
             since_files=digest.files if digest else 0,
             since_added=digest.added if digest else 0,
             since_deleted=digest.deleted if digest else 0,
-            open_tasks=[(row["title"], row["created_at"]) for row in open_tasks],
+            open_tasks=[
+                OpenTask(
+                    title=row["title"],
+                    created_at=row["created_at"],
+                    priority=row["priority"],
+                    due=row["due"],
+                )
+                for row in open_tasks
+            ],
             focus_started=focus_row["started_at_utc"] if focus_here else None,
             focus_intent=focus_row["intent"] if focus_here else None,
             events=[timeline_row_from_event(row) for row in events],

@@ -141,6 +141,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `t` | Add a task. |
 | `d` | Record a decision. |
 | `x` | Complete a task. |
+| `X` | Reopen a completed task. |
 | `f` | Start a focus session (optionally naming what you're on); press `f` again to end it. Only one session can be open at a time, and it shows on the project page and timeline. |
 | `i` | Index code. |
 | `a` | Scan file activity. |
@@ -213,10 +214,11 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace resume` | Show notes, open tasks, decisions, Git state, and recent local commits. |
 | `breezy-trace note "Title" --body "..."` | Save project context. |
 | `breezy-trace journal` | List recent notes. |
-| `breezy-trace task "Title" --details "..."` | Add an open task. |
-| `breezy-trace tasks` | List open tasks. |
+| `breezy-trace task "Title" --details "..." [--priority high\|normal\|low] [--due YYYY-MM-DD]` | Add an open task. |
+| `breezy-trace tasks` | List open tasks (priority first, then oldest), with priority/due markers. |
 | `breezy-trace tasks --all` | Include completed tasks. |
 | `breezy-trace done <task-id>` | Complete an open task. |
+| `breezy-trace reopen <task-id>` | Move a completed task back to open. |
 | `breezy-trace focus start [--intent "..."] [--task ID]` | Open a focus session on this project (one at a time across all projects). |
 | `breezy-trace focus stop` | End the open focus session and link the commits made during it. |
 | `breezy-trace focus link [--all]` | Backfill commit links for ended sessions (idempotent). |

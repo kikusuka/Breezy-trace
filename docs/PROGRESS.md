@@ -15,7 +15,8 @@
 - [x] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
 - [x] M11 — Settings v2 and validated configuration (merged via PR #55).
 - [x] M12 — Focus sessions tied to the journal timeline (merged via PR #56).
-- [ ] M13 — Commit–focus links (in progress on `m13-commit-focus`).
+- [x] M13 — Commit–focus links (merged via PR #57).
+- [ ] M14 — Tasks v2 (in progress on `m14-tasks-v2`).
 
 ## M0 notes
 
