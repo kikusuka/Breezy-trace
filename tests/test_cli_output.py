@@ -230,6 +230,65 @@ def test_task_rejects_bad_priority_and_due(tmp_path: Path, monkeypatch, capsys) 
         )
 
 
+def test_decisions_supersede_reinstate_and_list_modes(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(monkeypatch, ["breezy-trace", "decision", "Storage", "Use JSON"], cwd=repo)
+    capsys.readouterr()
+    _run(
+        monkeypatch,
+        ["breezy-trace", "decision", "Storage v2", "Use SQLite"],
+        cwd=repo,
+    )
+    capsys.readouterr()
+
+    store = JournalStore(ProjectRegistry().db_path)
+    project = ProjectRegistry().list_projects()[0]
+    old_id = next(r["id"] for r in store.list_decisions(project) if r["title"] == "Storage")
+    new_id = next(r["id"] for r in store.list_decisions(project) if r["title"] == "Storage v2")
+
+    # supersede marks the old decision; decisions list hides it by default.
+    _run(monkeypatch, ["breezy-trace", "supersede", old_id, new_id], cwd=repo)
+    assert "superseded" in capsys.readouterr().out
+    _run(monkeypatch, ["breezy-trace", "decisions"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "Storage v2" in out and "Use JSON" not in out
+
+    _run(monkeypatch, ["breezy-trace", "decisions", "--all"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "Storage v2" in out and "Use JSON" in out and "superseded" in out
+
+    _run(monkeypatch, ["breezy-trace", "decisions", "--plain"], cwd=repo)
+    plain = capsys.readouterr().out
+    assert "active" in plain and "\t" in plain
+
+    _run(monkeypatch, ["breezy-trace", "decisions", "--json"], cwd=repo)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "decisions"
+    assert all(row["status"] == "active" for row in payload["data"])
+
+    # reinstate brings it back; --supersedes does it at record time.
+    _run(monkeypatch, ["breezy-trace", "reinstate", old_id], cwd=repo)
+    assert "reinstated" in capsys.readouterr().out.lower()
+
+    third_id = store.add_decision(project, "Third", "C")
+    _run(
+        monkeypatch,
+        ["breezy-trace", "decision", "Fourth", "D", "--supersedes", third_id],
+        cwd=repo,
+    )
+    assert "supersedes" in capsys.readouterr().out
+    row = next(r for r in store.list_decisions(project, status="superseded") if r["id"] == third_id)
+    assert row["superseded_by"] is not None
+
+    # Bad references fail cleanly.
+    with pytest.raises(SystemExit):
+        _run(monkeypatch, ["breezy-trace", "supersede", "nope", "alsono"], cwd=repo)
+    assert "No match" in capsys.readouterr().err
+
+
 def test_plain_escapes_tabs_and_newlines_in_fields(capsys) -> None:
     emit_rows([("a\tb", "line1\nline2", "carriage\rreturn")])
     out = capsys.readouterr().out

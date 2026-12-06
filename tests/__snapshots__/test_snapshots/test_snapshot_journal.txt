@@ -11,14 +11,14 @@ Breezy Trace
 │OPEN TASKS (1)│
 │○ Wire up the picker│
 ││
-│RECENT DECISIONS│
+│ACTIVE DECISIONS (1)│
 │• Storage: Keep SQLite│
 ││
 │Keys: n new note · N write a note in your editor · t new task · d record decision│
-│      x complete a task · X reopen one│
+│      x complete a task · X reopen one · D supersede a decision│
 │CLI: note TITLE · task TITLE [--priority high] [--due YYYY-MM-DD] · tasks [--all]│
-│CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION · journal · resume│
-││
+│CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION [--supersedes ID]│
+│CLI: supersede OLD_ID NEW_ID · reinstate ID · decisions [--all] · journal · resume│
 ││
 ││
 ││
@@ -34,4 +34,4 @@ Breezy Trace
 ││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- esc Lobby  n Note  / Search  t Task  d Decision  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Quit
+ esc Lobby  n Note  / Search  t Task  d Decision  D Supersede  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q

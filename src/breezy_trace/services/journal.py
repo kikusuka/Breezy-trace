@@ -216,6 +216,14 @@ class JournalStore:
             )
         return True
 
+    def _decision(self, connection, project: Project, decision_id: str):
+        """Fetch one decision row scoped to ``project`` (inside a transaction)."""
+        return connection.execute(
+            """SELECT id, title, status FROM project_decisions
+               WHERE id = ? AND project_id = ?""",
+            (decision_id, project.id),
+        ).fetchone()
+
     def add_decision(
         self,
         project: Project,
@@ -223,21 +231,48 @@ class JournalStore:
         decision: str,
         context: str = "",
         *,
+        supersedes: str | None = None,
         at: datetime | str | None = None,
     ) -> str:
         title, decision = title.strip(), decision.strip()
         if not title or not decision:
             raise ValueError("A decision needs both a title and a decision.")
         self._project(project)
-        decision_id = str(uuid.uuid4())
         now = _stamp(at)
         with closing(connect(self.db_path)) as connection, connection:
+            if supersedes is not None:
+                old = self._decision(connection, project, supersedes)
+                if old is None:
+                    raise ValueError("No such decision in this project.")
+                if old["status"] != "active":
+                    raise ValueError("That decision is already superseded.")
+            decision_id = str(uuid.uuid4())
             connection.execute(
                 """INSERT INTO project_decisions
                    (id, project_id, title, context, decision, created_at)
                    VALUES (?, ?, ?, ?, ?, ?)""",
                 (decision_id, project.id, title, context, decision, now),
             )
+            meta = {"context": context}
+            if supersedes is not None:
+                connection.execute(
+                    """UPDATE project_decisions
+                       SET status = 'superseded', superseded_by = ?, superseded_at = ?
+                       WHERE id = ?""",
+                    (decision_id, now, supersedes),
+                )
+                meta["supersedes"] = supersedes
+                record_event(
+                    project.id,
+                    "decision",
+                    self._source,
+                    old["title"],
+                    "",
+                    ref=supersedes,
+                    meta={"superseded": True, "superseded_by": decision_id},
+                    ts=now,
+                    connection=connection,
+                )
             record_event(
                 project.id,
                 "decision",
@@ -245,23 +280,115 @@ class JournalStore:
                 title,
                 decision,
                 ref=decision_id,
-                meta={"context": context},
+                meta=meta,
                 ts=now,
                 connection=connection,
             )
         return decision_id
 
-    def list_decisions(self, project: Project, limit: int = 20) -> list[sqlite3.Row]:
+    def supersede_decision(
+        self,
+        project: Project,
+        decision_id: str,
+        replacement_id: str,
+        *,
+        at: datetime | str | None = None,
+    ) -> bool:
+        """Mark ``decision_id`` superseded by the already-recorded ``replacement_id``."""
+        self._project(project)
+        now = _stamp(at)
+        with closing(connect(self.db_path)) as connection, connection:
+            old = self._decision(connection, project, decision_id)
+            new = self._decision(connection, project, replacement_id)
+            if (
+                old is None
+                or new is None
+                or decision_id == replacement_id
+                or old["status"] != "active"
+                or new["status"] != "active"
+            ):
+                return False
+            connection.execute(
+                """UPDATE project_decisions
+                   SET status = 'superseded', superseded_by = ?, superseded_at = ?
+                   WHERE id = ?""",
+                (replacement_id, now, decision_id),
+            )
+            record_event(
+                project.id,
+                "decision",
+                self._source,
+                old["title"],
+                "",
+                ref=decision_id,
+                meta={"superseded": True, "superseded_by": replacement_id},
+                ts=now,
+                connection=connection,
+            )
+        return True
+
+    def reinstate_decision(
+        self, project: Project, decision_id: str, *, at: datetime | str | None = None
+    ) -> bool:
+        """Move a superseded decision back to active, clearing the link."""
+        self._project(project)
+        now = _stamp(at)
+        with closing(connect(self.db_path)) as connection, connection:
+            row = connection.execute(
+                """UPDATE project_decisions
+                   SET status = 'active', superseded_by = NULL, superseded_at = NULL
+                   WHERE id = ? AND project_id = ? AND status = 'superseded'
+                   RETURNING title""",
+                (decision_id, project.id),
+            ).fetchone()
+            if row is None:
+                return False
+            record_event(
+                project.id,
+                "decision",
+                self._source,
+                row["title"],
+                "",
+                ref=decision_id,
+                meta={"reinstated": True},
+                ts=now,
+                connection=connection,
+            )
+        return True
+
+    def list_decisions(
+        self,
+        project: Project,
+        limit: int = 20,
+        status: str | None = None,
+    ) -> list[sqlite3.Row]:
         self._project(project)
         if limit < 1:
             raise ValueError("Limit must be at least 1.")
+        if status not in (None, "active", "superseded"):
+            raise ValueError("Decision status must be 'active', 'superseded', or omitted.")
+        query = """SELECT id, title, context, decision, created_at,
+                          status, superseded_by, superseded_at
+                   FROM project_decisions WHERE project_id = ?"""
+        params: list[str] = [project.id]
+        if status:
+            query += " AND status = ?"
+            params.append(status)
         with closing(connect(self.db_path)) as connection, connection:
-            return connection.execute(
-                """SELECT id, title, context, decision, created_at
-                   FROM project_decisions WHERE project_id = ?
-                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
-                (project.id, limit),
-            ).fetchall()
+            rows = connection.execute(query, params).fetchall()
+        # Active decisions lead, newest first; superseded history follows,
+        # most recently superseded first.
+        active = sorted(
+            (row for row in rows if row["status"] == "active"),
+            key=lambda row: row["created_at"],
+            reverse=True,
+        )
+        superseded = sorted(
+            (row for row in rows if row["status"] != "active"),
+            key=lambda row: row["superseded_at"] or row["created_at"],
+            reverse=True,
+        )
+        return (active + superseded)[:limit]
 
     def recent_open_tasks(self, limit: int = 6) -> list[sqlite3.Row]:
         """Newest open tasks across every registered project (for the lobby)."""

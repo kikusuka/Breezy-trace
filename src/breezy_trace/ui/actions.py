@@ -482,6 +482,88 @@ class TraceActions:
             ),
         )
 
+    def action_supersede_decision(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        active = JournalStore(self.registry.db_path).list_decisions(project, status="active")
+        if len(active) < 2:
+            self.notify(ui_copy.NEED_TWO_ACTIVE_DECISIONS)
+            return
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.SUPERSEDE_PICK_TITLE,
+                [(row["id"], _clean(row["title"])) for row in active],
+            ),
+            lambda decision_id: self._pick_superseding(project, decision_id),
+        )
+
+    def _pick_superseding(self, project: Project, old_id: str | None) -> None:
+        if old_id is None:
+            return
+        replacements = [
+            row
+            for row in JournalStore(self.registry.db_path).list_decisions(project, status="active")
+            if row["id"] != old_id
+        ]
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.SUPERSEDE_BY_TITLE,
+                [(row["id"], _clean(row["title"])) for row in replacements],
+            ),
+            lambda new_id: self._supersede(project, old_id, new_id),
+        )
+
+    def _supersede(self, project: Project, old_id: str, new_id: str | None) -> None:
+        if new_id is None:
+            return
+        try:
+            done = JournalStore(self.registry.db_path, source="human:tui").supersede_decision(
+                project, old_id, new_id
+            )
+        except (OSError, sqlite3.Error) as error:
+            self.notify(str(error) or ui_copy.NOT_SAVED, severity="error")
+            return
+        if done:
+            self.notify(ui_copy.DECISION_SUPERSEDED)
+            self._render_view(self.current_view)
+        else:
+            self.notify(ui_copy.NOT_SAVED, severity="warning")
+
+    def action_reinstate_decision(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        superseded = JournalStore(self.registry.db_path).list_decisions(
+            project, status="superseded"
+        )
+        if not superseded:
+            self.notify(ui_copy.NO_SUPERSEDED_DECISIONS)
+            return
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.REINSTATE_PICK_TITLE,
+                [(row["id"], _clean(row["title"])) for row in superseded],
+            ),
+            lambda decision_id: self._reinstate(project, decision_id),
+        )
+
+    def _reinstate(self, project: Project, decision_id: str | None) -> None:
+        if decision_id is None:
+            return
+        try:
+            done = JournalStore(self.registry.db_path, source="human:tui").reinstate_decision(
+                project, decision_id
+            )
+        except (OSError, sqlite3.Error) as error:
+            self.notify(str(error) or ui_copy.NOT_SAVED, severity="error")
+            return
+        if done:
+            self.notify(ui_copy.DECISION_REINSTATED)
+            self._render_view(self.current_view)
+        else:
+            self.notify(ui_copy.NOT_SAVED, severity="warning")
+
     def action_complete_task(self) -> None:
         project = self._project_for_action()
         if project is None:

@@ -140,6 +140,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `n` | Add a note. |
 | `t` | Add a task. |
 | `d` | Record a decision. |
+| `D` | Mark a decision as replaced by a newer one. |
 | `x` | Complete a task. |
 | `X` | Reopen a completed task. |
 | `f` | Start a focus session (optionally naming what you're on); press `f` again to end it. Only one session can be open at a time, and it shows on the project page and timeline. |
@@ -223,7 +224,10 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace focus stop` | End the open focus session and link the commits made during it. |
 | `breezy-trace focus link [--all]` | Backfill commit links for ended sessions (idempotent). |
 | `breezy-trace focus list [--all]` | List recent sessions with linked-commit counts; `--all` spans every project. |
-| `breezy-trace decision "Title" "Decision"` | Record a project decision. |
+| `breezy-trace decision "Title" "Decision" [--supersedes ID]` | Record a project decision, optionally replacing an earlier one. |
+| `breezy-trace decisions [--all]` | List active decisions (`--all` includes superseded history). |
+| `breezy-trace supersede <old-id> <new-id>` | Mark one decision as replaced by another. |
+| `breezy-trace reinstate <id>` | Move a superseded decision back to active. |
 | `breezy-trace update --check` | Ask PyPI once whether a newer version exists (one request, no upgrade). |
 | `breezy-trace update [--yes]` | Upgrade with the method used to install Breezy Trace (uv tool, pipx, or pip). |
 | `breezy-trace unregister <name-or-path>` | Remove a project from the selector. |
