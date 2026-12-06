@@ -168,6 +168,19 @@ def build_parser() -> argparse.ArgumentParser:
         "open", help="Open a folder in Breezy Trace, adding it first if needed (used by Explorer)."
     )
     open_cmd.add_argument("path", nargs="?", type=Path, help="Folder to open (default: here).")
+    demo = commands.add_parser(
+        "demo", help="Build the packaged demo project and open it in Breezy Trace."
+    )
+    demo.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="Wipe and recreate the demo workspace and its recorded data.",
+    )
+    demo.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Only prepare the demo workspace; do not open the app.",
+    )
     integrate_cmd = commands.add_parser(
         "integrate", help="Add or remove the Windows Explorer right-click menu entry."
     )
@@ -520,6 +533,8 @@ def _run_self_test() -> int:
     import tempfile
 
     temp_data_dir = Path(tempfile.mkdtemp(prefix="breezy-trace-self-test-"))
+    # The first-run tour would cover the lobby and swallow the key presses below.
+    (temp_data_dir / "settings.json").write_text('{"tour_done": "on"}', encoding="utf-8")
     previous = os.environ.get("BREEZY_TRACE_DATA_DIR")
     os.environ["BREEZY_TRACE_DATA_DIR"] = str(temp_data_dir)
     try:
@@ -951,6 +966,21 @@ def main() -> None:
 
     if args.command == "open":
         _open_path(args, registry, args.path or Path.cwd())
+        return
+
+    if args.command == "demo":
+        from breezy_trace.services.demo import ensure_demo
+
+        try:
+            project, created = ensure_demo(registry, rebuild=args.rebuild)
+        except (ProjectError, OSError) as error:
+            parser.error(str(error))
+        if created:
+            print(f"Demo workspace ready: {project.path}")
+        if args.no_open:
+            return
+        registry.mark_opened(project.id)
+        _run_tui(args, project, None)
         return
 
     if args.command in ("new", "clone"):
