@@ -29,7 +29,13 @@ from breezy_trace.core.models import Project
 from breezy_trace.services import actions, launchers
 from breezy_trace.services.demo import ensure_demo
 from breezy_trace.services.editor import NOTE_TEMPLATE, edit_text, parse_note_text
-from breezy_trace.services.focus import active_focus, end_focus, start_focus
+from breezy_trace.services.focus import (
+    active_focus,
+    end_focus,
+    link_session_commits,
+    start_focus,
+)
+from breezy_trace.services.git import commits_between
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectError
 from breezy_trace.services.remotes import list_remotes, primary_remote
@@ -535,11 +541,21 @@ class TraceActions:
 
     def _end_focus(self, row) -> None:
         try:
-            end_focus(row["id"], db_path=self.registry.db_path, source="human:tui")
+            session_id = end_focus(row["id"], db_path=self.registry.db_path, source="human:tui")
         except (OSError, sqlite3.Error) as error:
             self.notify(str(error) or ui_copy.FOCUS_NOT_RECORDED, severity="error")
             return
-        self.notify(ui_copy.FOCUS_ENDED)
+        linked = 0
+        if session_id is not None:
+            with suppress(Exception):  # linking is best-effort; never fail the key press
+                linked = link_session_commits(
+                    session_id, commits_between, db_path=self.registry.db_path
+                )
+        message = ui_copy.FOCUS_ENDED
+        if linked:
+            noun = "commit" if linked == 1 else "commits"
+            message += f" Linked {linked} {noun}."
+        self.notify(message)
         self._render_view(self.current_view)
 
     def _start_job(self, label: str, work) -> None:

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -207,3 +208,93 @@ def test_jsonable_handles_rows_dataclasses_and_containers() -> None:
     }
     assert jsonable(("a", 1)) == ["a", 1]
     assert jsonable({"k": status})["k"]["branch"] == "main"
+
+
+def _commit_at(repo: Path, name: str, when: str) -> None:
+    """Commit ``name`` with Git dates pinned to ``when`` (ISO-8601)."""
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+        "GIT_AUTHOR_DATE": when,
+        "GIT_COMMITTER_DATE": when,
+    }
+    (repo / name).write_text(name, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", name], check=True, env=env)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", f"add {name}"],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+
+def test_focus_link_backfills_commits_in_the_window(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    project = ProjectRegistry().register(repo)
+
+    # A session that ended without linking (as if Trace closed mid-flow).
+    from breezy_trace.services.focus import end_focus, start_focus
+
+    start_focus(
+        project.id,
+        db_path=ProjectRegistry().db_path,
+        source="human:cli",
+        at="2026-12-01T09:00:00+00:00",
+    )
+    end_focus(
+        db_path=ProjectRegistry().db_path,
+        source="human:cli",
+        at="2026-12-01T09:30:00+00:00",
+    )
+    _commit_at(repo, "inside.txt", "2026-12-01T09:15:00+00:00")
+    _commit_at(repo, "outside.txt", "2026-12-01T12:00:00+00:00")
+
+    _run(monkeypatch, ["breezy-trace", "focus", "link"], cwd=repo)
+    assert "Linked 1 commit" in capsys.readouterr().out
+
+    _run(monkeypatch, ["breezy-trace", "focus", "list"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "1 commit" in out
+
+    # Re-running is idempotent.
+    _run(monkeypatch, ["breezy-trace", "focus", "link"], cwd=repo)
+    assert "Linked 0 commits" in capsys.readouterr().out
+
+
+def test_focus_stop_links_commits_made_during_the_session(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(monkeypatch, ["breezy-trace", "focus", "start"], cwd=repo)
+    capsys.readouterr()
+    # A real commit "now" lands inside the open session's window.
+    (repo / "real.txt").write_text("real", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "real.txt"], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@e.com",
+            "commit",
+            "-q",
+            "-m",
+            "real work",
+        ],
+        check=True,
+        capture_output=True,
+    )
+    _run(monkeypatch, ["breezy-trace", "focus", "stop"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "Focus session ended." in out
+    assert "Linked 1 commit." in out
