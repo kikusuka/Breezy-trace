@@ -139,3 +139,83 @@ def test_open_session_survives_in_active_focus(tmp_path: Path) -> None:
     assert row["id"] == session_id
     # end_focus with no id closes whichever session is open.
     assert focus.end_focus(db_path=db) == session_id
+
+
+def test_link_commits_stores_and_counts(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    session_id = focus.start_focus("p1", db_path=db, at=T0)
+    focus.end_focus(at=T0 + timedelta(minutes=30), db_path=db)
+
+    commits = [
+        {"sha": "abc123", "subject": "first", "committed_at": "2026-12-01T09:10:00+00:00"},
+        {"sha": "def456", "subject": "second", "committed_at": "2026-12-01T09:20:00+00:00"},
+    ]
+    assert focus.link_commits(session_id, commits, db_path=db) == 2
+    rows = focus.session_commits(session_id, db_path=db)
+    assert [row["sha"] for row in rows] == ["abc123", "def456"]
+    assert focus.list_focus("p1", db_path=db)[0]["commit_count"] == 2
+
+
+def test_link_commits_is_idempotent(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    session_id = focus.start_focus("p1", db_path=db, at=T0)
+    focus.end_focus(db_path=db)
+    commits = [{"sha": "abc123", "subject": "first", "committed_at": ""}]
+
+    assert focus.link_commits(session_id, commits, db_path=db) == 1
+    assert focus.link_commits(session_id, commits, db_path=db) == 0
+    assert len(focus.session_commits(session_id, db_path=db)) == 1
+
+
+def test_link_commits_rejects_unknown_session(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    with pytest.raises(ValueError, match="not found"):
+        focus.link_commits("ghost", [{"sha": "x"}], db_path=db)
+
+
+def test_link_session_commits_uses_the_session_window(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    session_id = focus.start_focus("p1", db_path=db, at=T0)
+    focus.end_focus(at=T0 + timedelta(minutes=30), db_path=db)
+
+    seen: list[tuple[Path, str, str]] = []
+
+    def fetcher(path: Path, start: str, end: str):
+        seen.append((path, start, end))
+        return [{"sha": "abc123", "subject": "s", "committed_at": ""}]
+
+    added = focus.link_session_commits(session_id, fetcher, db_path=db)
+    assert added == 1
+    path, start, end = seen[0]
+    assert path == Path(db.parent / "demo-p1")
+    assert start == "2026-12-01T09:00:00+00:00"
+    assert end == "2026-12-01T09:30:00+00:00"
+
+
+def test_link_session_commits_skips_open_sessions(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    session_id = focus.start_focus("p1", db_path=db, at=T0)
+
+    def fetcher(path: Path, start: str, end: str):  # pragma: no cover - must not run
+        raise AssertionError("fetcher called for an open session")
+
+    assert focus.link_session_commits(session_id, fetcher, db_path=db) == 0
+
+
+def test_focus_commits_cascade_on_project_delete(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    _register_project(db)
+    session_id = focus.start_focus("p1", db_path=db, at=T0)
+    focus.end_focus(db_path=db)
+    focus.link_commits(session_id, [{"sha": "abc123", "subject": "s"}], db_path=db)
+
+    with connect(db) as connection, connection:
+        connection.execute("DELETE FROM projects WHERE id = 'p1'")
+    assert focus.list_focus(db_path=db) == []
+    with connect(db) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM focus_commits").fetchone()[0] == 0

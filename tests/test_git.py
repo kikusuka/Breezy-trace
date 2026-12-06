@@ -149,3 +149,64 @@ def test_terminal_sanitizer_preserves_git_protocol_delimiters() -> None:
     from breezy_trace.services.git import _clean_terminal_text
 
     assert _clean_terminal_text("branch\0sha\x1fsubject") == "branch\0sha\x1fsubject"
+
+
+def _commit_at(repo: Path, name: str, when: str) -> None:
+    """Commit ``name`` with both Git dates pinned to ``when`` (ISO-8601)."""
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@example.com",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@example.com",
+        "GIT_AUTHOR_DATE": when,
+        "GIT_COMMITTER_DATE": when,
+    }
+    (repo / name).write_text(name, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", name], check=True, env=env)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", f"add {name}"],
+        check=True,
+        capture_output=True,
+        env=env,
+    )
+
+
+def _repo_with_dated_commits(tmp_path: Path) -> Path:
+    repo = tmp_path / "dated"
+    repo.mkdir()
+    subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
+    _commit_at(repo, "old.txt", "2026-12-01T09:00:00+00:00")
+    _commit_at(repo, "mid.txt", "2026-12-01T10:00:00+00:00")
+    _commit_at(repo, "new.txt", "2026-12-01T11:00:00+00:00")
+    return repo
+
+
+def test_commits_between_returns_only_the_window(tmp_path: Path) -> None:
+    from breezy_trace.services.git import commits_between
+
+    repo = _repo_with_dated_commits(tmp_path)
+    rows = commits_between(repo, "2026-12-01T09:30:00+00:00", "2026-12-01T10:30:00+00:00")
+    assert [row["subject"] for row in rows] == ["add mid.txt"]
+    assert len(rows[0]["sha"]) == 40
+    assert rows[0]["committed_at"].startswith("2026-12-01T10:00:00")
+
+
+def test_commits_between_empty_window_and_non_repo(tmp_path: Path) -> None:
+    from breezy_trace.services.git import commits_between
+
+    repo = _repo_with_dated_commits(tmp_path)
+    assert commits_between(repo, "2026-12-02T00:00:00+00:00", "2026-12-03T00:00:00+00:00") == []
+    assert (
+        commits_between(
+            tmp_path / "missing", "2026-12-01T00:00:00+00:00", "2026-12-02T00:00:00+00:00"
+        )
+        == []
+    )
+
+
+def test_commits_between_validates_limit(tmp_path: Path) -> None:
+    from breezy_trace.services.git import commits_between
+
+    with pytest.raises(ValueError, match="between 1 and 500"):
+        commits_between(tmp_path, "a", "b", limit=0)

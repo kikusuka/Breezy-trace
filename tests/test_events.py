@@ -208,6 +208,7 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
     # Strip post-v5 objects to simulate a real v5 database, then migrate.
     with sqlite3.connect(db) as connection:
         connection.execute("DROP TABLE events")
+        connection.execute("DROP TABLE focus_commits")
         connection.execute("DROP TABLE focus_sessions")
         connection.execute("PRAGMA user_version = 5")
 

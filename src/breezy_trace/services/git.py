@@ -4,10 +4,11 @@ import re
 import subprocess
 import time
 from collections import Counter
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from breezy_trace.core.models import GitStatus
+from breezy_trace.core.time import iso_utc
 
 GIT_TIMEOUT_SECONDS = 5
 
@@ -133,6 +134,45 @@ def recent_commits(path: Path, limit: int = 5) -> list[dict[str, str]]:
                     "subject": _clean_terminal_text(parts[2]),
                 }
             )
+    return commits
+
+
+def commits_between(path: Path, start: str, end: str, limit: int = 100) -> list[dict[str, str]]:
+    """Commits on HEAD whose committer date falls inside ``[start, end]``.
+
+    ``start``/``end`` are ISO-8601 timestamps. Read-only: ``git log`` on the
+    current branch only — commits made on other branches are not linked.
+    Returns ``[]`` when Git is unavailable, the folder is not a repository,
+    or the window contains no commits.
+    """
+    if not 1 <= limit <= 500:
+        raise ValueError("Commit limit must be between 1 and 500.")
+    command = _run(
+        path,
+        "log",
+        f"-{limit}",
+        f"--since={start}",
+        f"--until={end}",
+        "--format=%H%x1f%ct%x1f%s",
+    )
+    if command is None or command.returncode != 0:
+        return []
+    commits: list[dict[str, str]] = []
+    for line in command.stdout.splitlines():
+        parts = line.split("\x1f", 2)
+        if len(parts) != 3:
+            continue
+        try:
+            committed_at = iso_utc(datetime.fromtimestamp(int(parts[1]), UTC))
+        except (OverflowError, OSError, ValueError):
+            committed_at = ""
+        commits.append(
+            {
+                "sha": parts[0],
+                "committed_at": committed_at,
+                "subject": _clean_terminal_text(parts[2]),
+            }
+        )
     return commits
 
 
