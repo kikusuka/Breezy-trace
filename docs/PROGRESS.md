@@ -12,7 +12,8 @@
 - [x] M7 — Lobby v2 with where-left-off, sort/filter, cache-first loading, and staleness (merged via PR #50; follow-up #52 same-second ordering fix).
 - [x] M8 — One keymap table powering navigation, footer, help and palette (merged via PR #51).
 - [x] M9 — `--plain`/`--json` CLI output modes (merged via PR #53).
-- [ ] M10 — Packaged demo workspace + first-run tour (ready for maintainer review on `m10-demo-tour`).
+- [ ] M10 — Packaged demo workspace + first-run tour (merged via PR #54).
+- [ ] M11 — Settings v2 and validated configuration (ready for maintainer review on `m11-settings-v2`).
 
 ## M0 notes
 
@@ -33,6 +34,10 @@ M2 adds `breezy_trace.core.time` (the first module in the future `core` package)
 ## M3 notes
 
 M3 adds the append-only `events` table (schema v6) and the `breezy_trace.events` read/write API per ADR-002 (`docs/adr/002-events-and-provenance.md`). `record_event` enforces the provenance sources (`human:tui`, `human:cli`, `git`, `system`, `agent:<client>`) and can join the caller's transaction; `list_events` filters by project, kind and source and already honours `deleted_at` for M24 soft-delete. Journal writes (notes, tasks including completion, decisions) and visit open/close/auto-close now append events inside the same transaction as the row they describe; the TUI passes `human:tui` and the CLI defaults to `human:cli`. The v6 migration backfills events from existing notes, tasks (creation plus completion), decisions and visits, honestly marked `source='system'` with `meta_json.backfilled=true`, and every pending migration now takes an automatic pre-migration backup (`<name>.backup-v<old>-to-v<new>-<UTC stamp>` beside the database). Fresh verification in a new venv completed with `312 passed, 3 skipped`; Ruff, build, twine, clean-wheel `--version`, and clean-wheel `--self-test` also passed.
+
+## M11 notes
+
+M11 answers audit finding 9 (settings was project-shaped, unvalidated). `services/settings.py` now declares every preference once in `SETTING_SPECS` — key, default, kind (`flag`/`choice`/`text`), section, description, `choices`, `hidden` — and `load_settings()` returns only known keys holding valid values (hand-edited garbage is ignored, not propagated). `save_setting` raises `ValueError` on unknown keys or malformed values; `effective_setting`, `unset_setting` and `settings_report()` round out the API. Theme name membership cannot live in services (layering: services never import ui), so the theme spec validates non-empty and the CLI checks `ui.theme.THEMES` itself; a test pins the spec default to `ui.theme.DEFAULT_THEME` and every shipped theme round-trips through `save_setting`. `breezy-trace config` was rebuilt on the catalogue: bare `config` lists every user-facing preference with its effective value (hidden internals like `tour_done` excluded), `config KEY` shows value/default/kind/description, `config KEY VALUE` sets with per-kind validation (`theme` accepts only shipped names), and `config KEY default` resets an override; the argparse `choices=("on","off")` restriction is gone. The Settings tab is reorganised into "THIS PROJECT" and "PREFERENCES — APPLY TO EVERY PROJECT" sections driven by `settings_report()`, with a "(applies on next launch)" note when the stored theme differs from the applied one. Deliberate scope: preferences remain reachable via the project Settings tab and the CLI — a lobby-level preferences surface is future work. `tests/test_settings_schema.py` (8 tests) covers the catalogue invariants; `test_config_command.py` gained 6 CLI tests. Fresh verification in a new venv completed with `417 passed, 3 skipped` (420 collected, 13 text snapshots included), exit 0; Ruff check and format clean, build + twine PASSED, clean-wheel smoke (`--version`, `config`, `config exit_note off`, unknown-key error) OK.
 
 ## M10 notes
 
