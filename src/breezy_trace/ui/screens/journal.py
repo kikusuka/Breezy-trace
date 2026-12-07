@@ -1,11 +1,28 @@
-"""Journal tab: notes, tasks and decisions for the active project."""
+"""Journal tab: notes, tasks, decisions and the event timeline."""
 
+import json
+
+from breezy_trace.core.events import list_events
 from breezy_trace.core.models import Project
+from breezy_trace.core.resume import KIND_GLYPHS, SOURCE_BADGES
 from breezy_trace.core.time import format_when
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.ui.theme.glyphs import glyph
 
 SECTION_ROWS_SHOWN = 5
+TIMELINE_ROWS_SHOWN = 12
+
+
+def _event_suffix(row) -> str:
+    """Provenance badge plus an honesty marker for backfilled rows."""
+    parts = [SOURCE_BADGES.get(row["source"], row["source"])]
+    try:
+        meta = json.loads(row["meta_json"] or "{}")
+    except (ValueError, AttributeError):
+        meta = {}
+    if meta.get("backfilled"):
+        parts.append("imported")
+    return "  ·  " + " · ".join(parts)
 
 
 def _task_suffix(row, today: str) -> str:
@@ -98,6 +115,24 @@ class JournalView:
             )
             if len(superseded_decisions) > SECTION_ROWS_SHOWN:
                 lines.append(f"… and {len(superseded_decisions) - SECTION_ROWS_SHOWN} more")
+        events = list_events(project.id, limit=TIMELINE_ROWS_SHOWN, db_path=self.registry.db_path)
+        lines.extend(["", f"TIMELINE ({len(events)}) — who did what, newest first"])
+        for row in events:
+            kind_glyph = KIND_GLYPHS.get(row["kind"], "bullet")
+            title = row["title"]
+            if row["body"]:
+                title += " — " + row["body"]
+            lines.append(
+                format_when(row["ts_utc"], self._now())
+                + "  "
+                + glyph(kind_glyph)
+                + " "
+                + f"{row['kind']:<9} "
+                + title
+                + _event_suffix(row)
+            )
+        if not events:
+            lines.append("Nothing recorded yet.")
         lines.extend(
             [
                 "",

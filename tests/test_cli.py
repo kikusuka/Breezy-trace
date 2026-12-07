@@ -118,3 +118,59 @@ def test_projects_marks_registered_home_folder(tmp_path: Path, monkeypatch, caps
     cli.main()
 
     assert "stray  (home folder, not a real project)" in capsys.readouterr().out
+
+
+def _run_cli(monkeypatch, argv: list[str]) -> str:
+    monkeypatch.setattr(sys, "argv", argv)
+    cli.main()
+    return ""
+
+
+def test_timeline_lists_events_and_filters(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    project = ProjectRegistry().register(repo)
+    from breezy_trace.services.journal import JournalStore
+
+    store = JournalStore()
+    store.add_note(project, "Timeline note", "body text")
+    store.add_task(project, "Timeline task")
+
+    _run_cli(monkeypatch, ["breezy-trace", "timeline"])
+    out = capsys.readouterr().out
+    assert "note" in out and "Timeline note" in out
+    assert "human:cli" in out
+
+    _run_cli(monkeypatch, ["breezy-trace", "timeline", "--kind", "task"])
+    out = capsys.readouterr().out
+    assert "Timeline task" in out and "Timeline note" not in out
+
+    _run_cli(monkeypatch, ["breezy-trace", "timeline", "--project", "repo", "--json"])
+    import json
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "timeline"
+    events = payload["data"]
+    assert any(row["title"] == "Timeline note" for row in events)
+
+
+def test_timeline_delete_and_restore(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    project = ProjectRegistry().register(repo)
+    from breezy_trace.core.events import list_events
+    from breezy_trace.services.journal import JournalStore
+
+    JournalStore().add_note(project, "Doomed note")
+    event_id = list_events(project_id=project.id)[0]["id"]
+
+    _run_cli(monkeypatch, ["breezy-trace", "timeline", "--delete", event_id])
+    assert "soft-deleted" in capsys.readouterr().out
+    _run_cli(monkeypatch, ["breezy-trace", "timeline"])
+    assert "Doomed note" not in capsys.readouterr().out
+    _run_cli(monkeypatch, ["breezy-trace", "timeline", "--all"])
+    assert "(deleted)" in capsys.readouterr().out
+    _run_cli(monkeypatch, ["breezy-trace", "timeline", "--restore", event_id])
+    assert "restored" in capsys.readouterr().out
+    _run_cli(monkeypatch, ["breezy-trace", "timeline"])
+    assert "Doomed note" in capsys.readouterr().out

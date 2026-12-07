@@ -1324,3 +1324,53 @@ def test_weekly_review_view_shows_retrospective(tmp_path: Path, monkeypatch) -> 
             assert "last 24 hours" in app._standup_text().plain
 
     asyncio.run(exercise())
+
+
+def test_delete_timeline_event_flow(tmp_path: Path, monkeypatch) -> None:
+    from breezy_trace.core.events import list_events
+    from breezy_trace.ui.screens.dialogs import ConfirmScreen
+
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "timeline-project")
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            project = app.active_project
+            JournalStore(app.registry.db_path).add_note(project, "Doomed note")
+            event_id = next(
+                row["id"]
+                for row in list_events(project_id=project.id, db_path=app.registry.db_path)
+                if row["kind"] == "note"
+            )
+
+            app.action_delete_event()
+            await settle(pilot)
+            assert isinstance(app.screen, ChoiceScreen)
+            app.screen.dismiss(event_id)
+            await settle(pilot)
+            assert isinstance(app.screen, ConfirmScreen)
+            app.screen.dismiss(False)
+            await settle(pilot)
+            visible = list_events(project_id=project.id, db_path=app.registry.db_path)
+            assert any(row["id"] == event_id for row in visible)
+
+            app.action_delete_event()
+            await settle(pilot)
+            app.screen.dismiss(event_id)
+            await settle(pilot)
+            app.screen.dismiss(True)
+            await settle(pilot)
+            visible = list_events(project_id=project.id, db_path=app.registry.db_path)
+            assert all(row["id"] != event_id for row in visible)
+            deleted = list_events(
+                project_id=project.id,
+                include_deleted=True,
+                db_path=app.registry.db_path,
+            )
+            row = next(r for r in deleted if r["id"] == event_id)
+            assert row["deleted_at"]
+
+    asyncio.run(exercise())

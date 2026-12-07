@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from breezy_trace.core.database import SCHEMA_VERSION, connect
-from breezy_trace.core.events import list_events, record_event
+from breezy_trace.core.events import (
+    list_events,
+    record_event,
+    restore_event,
+    soft_delete_event,
+)
 from breezy_trace.core.models import Project
 from breezy_trace.services import visits
 from breezy_trace.services.journal import JournalStore
@@ -247,3 +252,23 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
         if row["kind"] == "task" and json.loads(row["meta_json"]).get("completed")
     ]
     assert len(completed) == 1 and completed[0]["ref"] == task_id
+
+
+def test_soft_delete_and_restore(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    project = _register_project(db)
+    event_id = record_event(project.id, "note", "human:cli", "A note", db_path=db)
+    assert len(list_events(project_id=project.id, db_path=db)) == 1
+
+    assert soft_delete_event(event_id, db_path=db) is True
+    # Hidden from default reads, still listed with include_deleted.
+    assert list_events(project_id=project.id, db_path=db) == []
+    rows = list_events(project_id=project.id, include_deleted=True, db_path=db)
+    assert len(rows) == 1 and rows[0]["deleted_at"]
+    # Idempotent: a second delete reports nothing changed.
+    assert soft_delete_event(event_id, db_path=db) is False
+
+    assert restore_event(event_id, db_path=db) is True
+    assert len(list_events(project_id=project.id, db_path=db)) == 1
+    assert restore_event(event_id, db_path=db) is False
+    assert soft_delete_event("missing-id", db_path=db) is False

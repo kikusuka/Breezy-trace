@@ -13,7 +13,12 @@ from breezy_trace.cli.output import emit_json, emit_kv, emit_rows, jsonable
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
-from breezy_trace.core.events import record_event
+from breezy_trace.core.events import (
+    list_events,
+    record_event,
+    restore_event,
+    soft_delete_event,
+)
 from breezy_trace.core.models import Project
 from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
@@ -252,6 +257,23 @@ def build_parser() -> argparse.ArgumentParser:
         "mcp",
         help="Serve read-only project memory to MCP clients over stdio (ADR-006).",
     )
+    timeline = commands.add_parser(
+        "timeline",
+        help="Show the append-only event timeline with provenance (M24).",
+    )
+    timeline.add_argument("--project", help="Only this project (name, id or path).")
+    timeline.add_argument(
+        "--kind",
+        action="append",
+        choices=("note", "task", "decision", "visit", "commit", "merge", "focus"),
+        help="Only this event kind; repeatable.",
+    )
+    timeline.add_argument("--source", help="Only events from this source (e.g. git, agent:cursor).")
+    timeline.add_argument("--limit", type=int, default=30, help="Max events (default 30).")
+    timeline.add_argument("--all", action="store_true", help="Include soft-deleted events.")
+    timeline.add_argument("--delete", metavar="EVENT_ID", help="Soft-delete an event, then exit.")
+    timeline.add_argument("--restore", metavar="EVENT_ID", help="Restore a soft-deleted event.")
+    _add_output_flags(timeline)
     search = commands.add_parser(
         "search", help="Search notes, tasks and decisions across every project."
     )
@@ -524,6 +546,24 @@ def _match_project(registry: ProjectRegistry, name: str):
     if len(prefixed) == 1:
         return prefixed[0]
     return prefixed or None
+
+
+def _timeline_project(registry: ProjectRegistry, spec: str):
+    """Resolve ``--project`` for timeline: path, id, exact name or unique prefix."""
+    project = registry.find_by_path(Path(spec))
+    if project is not None:
+        return project
+    for project in registry.list_projects():
+        if project.id == spec:
+            return project
+    match = _match_project(registry, spec)
+    if isinstance(match, list):
+        print("Ambiguous project: " + ", ".join(p.name for p in match))
+        return None
+    if match is None:
+        print(f"No registered project matches '{spec}'.")
+        return None
+    return match
 
 
 def _command_names(parser: argparse.ArgumentParser) -> set[str]:
@@ -1601,6 +1641,58 @@ def main() -> None:
         from breezy_trace.cli.mcp import serve
 
         return serve()
+
+    if args.command == "timeline":
+        if args.delete:
+            if soft_delete_event(args.delete, db_path=registry.db_path):
+                print("Event hidden from the timeline (soft-deleted; row kept).")
+            else:
+                print("No matching event, or it is already deleted.")
+            return
+        if args.restore:
+            if restore_event(args.restore, db_path=registry.db_path):
+                print("Event restored to the timeline.")
+            else:
+                print("No matching deleted event.")
+            return
+        project_id = ""
+        if args.project:
+            project = _timeline_project(registry, args.project)
+            if project is None:
+                return
+            project_id = project.id
+        rows = list_events(
+            project_id,
+            kinds=args.kind,
+            source=args.source,
+            limit=args.limit,
+            include_deleted=args.all,
+            db_path=registry.db_path,
+        )
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json("timeline", rows)
+        elif mode == "plain":
+            emit_rows(
+                (
+                    row["ts_utc"],
+                    row["kind"],
+                    row["source"],
+                    row["title"],
+                    "deleted" if row["deleted_at"] else "",
+                )
+                for row in rows
+            )
+        else:
+            if not rows:
+                print("No events recorded yet.")
+            for row in rows:
+                mark = " (deleted)" if row["deleted_at"] else ""
+                print(
+                    f"{format_when(row['ts_utc'])}  {row['kind']:<9} {row['source']:<12} "
+                    f"{row['title']}{mark}"
+                )
+        return
 
     if args.command == "search":
         store = JournalStore(registry.db_path)
