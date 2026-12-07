@@ -41,6 +41,7 @@ from breezy_trace.services.journal import JournalStore, parse_search_filter
 from breezy_trace.services.registry import ProjectError
 from breezy_trace.services.remotes import list_remotes, primary_remote
 from breezy_trace.services.runners import detect_commands, resolve_executable
+from breezy_trace.services.secrets import find_secrets
 from breezy_trace.services.settings import load_settings, save_setting
 from breezy_trace.services.visits import begin_visit, end_visit
 from breezy_trace.ui import copy as ui_copy
@@ -404,13 +405,20 @@ class TraceActions:
             return None
         return self.active_project
 
-    def _journal_call(self, message: str, operation) -> None:
+    def _journal_call(self, message: str, operation, *secret_parts: str) -> None:
         try:
             operation(JournalStore(self.registry.db_path, source="human:tui"))
         except (ValueError, RuntimeError) as error:
             self.notify(str(error), title="Not saved", severity="error")
             return
         self.notify(message)
+        kinds = find_secrets(" ".join(part for part in secret_parts if part))
+        if kinds:
+            self.notify(
+                ui_copy.SECRET_WARNING.format(kinds=", ".join(kinds)),
+                title="Credential-looking text",
+                severity="warning",
+            )
         self._render_view(self.current_view)
 
     def action_new_note(self) -> None:
@@ -432,6 +440,8 @@ class TraceActions:
             self._journal_call(
                 ui_copy.NOTE_SAVED,
                 lambda store: store.add_note(project, values["title"], values.get("body", "")),
+                values["title"],
+                values.get("body", ""),
             )
 
     def action_pin_note(self) -> None:
@@ -508,6 +518,8 @@ class TraceActions:
                 lambda store: store.update_note(
                     project, entry_id, title=values["title"], body=values.get("body", "")
                 ),
+                values["title"],
+                values.get("body", ""),
             )
 
     def action_new_task(self) -> None:
@@ -533,6 +545,8 @@ class TraceActions:
                     priority=values.get("priority", "") or "normal",
                     due=values.get("due") or None,
                 ),
+                values["title"],
+                values.get("details", ""),
             )
 
     def action_new_decision(self) -> None:
@@ -557,6 +571,9 @@ class TraceActions:
             lambda store: store.add_decision(
                 project, values["title"], values["decision"], values.get("context", "")
             ),
+            values["title"],
+            values["decision"],
+            values.get("context", ""),
         )
 
     def action_supersede_decision(self) -> None:

@@ -247,3 +247,7 @@ HOOKS_ALREADY_INSTALLED = "Git hooks are already installed."
 HOOKS_REMOVED = "Git hooks removed."
 HOOKS_NONE_INSTALLED = "No Breezy Trace hooks were installed."
 HOOKS_NOT_A_REPO = "This project is not a Git repository, so hooks cannot be installed."
+SECRET_WARNING = (
+    "This looks like it contains a credential ({kinds}). Stored locally only; "
+    "exports redact secrets automatically."
+)
