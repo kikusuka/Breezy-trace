@@ -20,7 +20,8 @@
 - [x] M15 — Decisions v2 (merged via PR #59).
 - [x] M16 — Notes v2 (merged via PR #60).
 - [x] M17 — FTS5 search (merged via PR #61).
-- [ ] M18 — Opt-in Git hooks (ready for review on `m18-git-hooks`).
+- [x] M18 — Opt-in Git hooks (merged via PR #62).
+- [ ] M19 — Explainable next-up (ready for review on `m19-next-up`).
 
 ## M0 notes
 
