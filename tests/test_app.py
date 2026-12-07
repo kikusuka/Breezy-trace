@@ -1291,3 +1291,36 @@ def test_focus_key_outside_a_project_explains_itself(tmp_path: Path, monkeypatch
             assert "focus session" in app._home().plain.lower() or app.screen is app._main
 
     asyncio.run(exercise())
+
+
+def test_weekly_review_view_shows_retrospective(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    repository = _init_repo(tmp_path / "review-project", commit=True)
+    subprocess.run(
+        ["git", "-C", str(repository), "config", "user.email", "t@e.com"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            app = pilot.app
+            app._handle_project_pick(repository)
+            await settle(pilot)
+            store = JournalStore(app.registry.db_path)
+            store.add_task(app.active_project, "Carry this over", priority="high")
+            await pilot.press("u")
+            assert app.current_view == "standup"
+            assert app._review_mode is False
+            app.action_weekly_review()
+            await settle(pilot)
+            text = app._standup_text().plain
+            assert "Weekly review" in text and "last 7 days" in text
+            assert "review-project" in text
+            assert "Carry this over" in text and "high priority" in text
+            await pilot.press("u")
+            assert app._review_mode is False
+            assert "last 24 hours" in app._standup_text().plain
+
+    asyncio.run(exercise())

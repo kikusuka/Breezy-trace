@@ -162,6 +162,7 @@ class TraceApp(
         self._lobby_filter = "all"
         self._last_search: tuple[str, list] = ("", [])
         self._standup_days = 1
+        self._review_mode = False
         self._highlighted: str | None = None
         self._view_seq = 0
         self._overview_state: dict[str, tuple[GitStatus, list[int]]] = {}

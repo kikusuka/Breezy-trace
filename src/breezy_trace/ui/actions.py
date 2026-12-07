@@ -1183,11 +1183,20 @@ class TraceActions:
         """Your commits, finished tasks and what is next, across every project."""
         if self.screen is not self._main:
             return
+        self._review_mode = False
         windows = (1, 3, 7)
         if self.current_view == "standup":
             self._standup_days = windows[(windows.index(self._standup_days) + 1) % len(windows)]
         else:
             self._standup_days = 1
+        self._render_async("standup", self._standup_text)
+
+    def action_weekly_review(self) -> None:
+        """The weekly retrospective: focus, decisions, shipped work, still open."""
+        if self.screen is not self._main:
+            return
+        self._review_mode = True
+        self._standup_days = 7
         self._render_async("standup", self._standup_text)
 
     def action_standup_any(self) -> None:
