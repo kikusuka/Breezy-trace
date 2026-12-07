@@ -24,6 +24,7 @@ KIND_GLYPHS = {
     "decision": "decision",
     "visit": "bullet",
     "commit": "block",
+    "merge": "changed",
     "focus": "changed",
 }
 
