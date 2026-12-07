@@ -248,6 +248,10 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument("--fast", action="store_true", help="Project name and open tasks only.")
     prompt.add_argument("--unicode", action="store_true", help="Use ± ↑ ↓ ✓ ○ instead of ASCII.")
     prompt.add_argument("--init", choices=SHELLS, help="Print setup code for a shell and exit.")
+    commands.add_parser(
+        "mcp",
+        help="Serve read-only project memory to MCP clients over stdio (ADR-006).",
+    )
     search = commands.add_parser(
         "search", help="Search notes, tasks and decisions across every project."
     )
@@ -1592,6 +1596,11 @@ def main() -> None:
         else:
             print(format_review(report, days), end="")
         return
+
+    if args.command == "mcp":
+        from breezy_trace.cli.mcp import serve
+
+        return serve()
 
     if args.command == "search":
         store = JournalStore(registry.db_path)
