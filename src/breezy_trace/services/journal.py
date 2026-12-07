@@ -803,6 +803,17 @@ class JournalStore:
                 ).fetchall(),
             }
 
+    def decisions_superseded_since(self, project: Project, since: str) -> list[sqlite3.Row]:
+        """Decisions superseded for ``project`` at or after the ISO time ``since``."""
+        self._project(project)
+        with closing(connect(self.db_path)) as connection, connection:
+            return connection.execute(
+                "SELECT title, decision, superseded_at FROM project_decisions "
+                "WHERE project_id = ? AND status = 'superseded' AND superseded_at >= ? "
+                "ORDER BY superseded_at",
+                (project.id, since),
+            ).fetchall()
+
     def project_counts(self, project: Project) -> dict[str, int]:
         """What removing ``project`` from Trace would delete from the database."""
         with closing(connect(self.db_path)) as connection, connection:
