@@ -253,9 +253,14 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument("--fast", action="store_true", help="Project name and open tasks only.")
     prompt.add_argument("--unicode", action="store_true", help="Use ± ↑ ↓ ✓ ○ instead of ASCII.")
     prompt.add_argument("--init", choices=SHELLS, help="Print setup code for a shell and exit.")
-    commands.add_parser(
+    mcp = commands.add_parser(
         "mcp",
-        help="Serve read-only project memory to MCP clients over stdio (ADR-006).",
+        help="Serve project memory to MCP clients over stdio (ADR-006/013).",
+    )
+    mcp.add_argument(
+        "--allow-writes",
+        action="store_true",
+        help="Enable journal write tools (notes, tasks, decisions) for this session.",
     )
     timeline = commands.add_parser(
         "timeline",
@@ -1640,7 +1645,7 @@ def main() -> None:
     if args.command == "mcp":
         from breezy_trace.cli.mcp import serve
 
-        return serve()
+        return serve(allow_writes=args.allow_writes)
 
     if args.command == "timeline":
         if args.delete:
