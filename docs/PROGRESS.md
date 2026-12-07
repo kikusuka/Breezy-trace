@@ -24,7 +24,8 @@
 - [x] M19 — Explainable next-up (merged via PR #63).
 - [x] M20 — Standup/weekly review (merged via PR #64).
 - [x] M21 — Secret guard and export redaction (merged via PR #65).
-- [ ] M22 — Handoff v2 (ready for review on `m22-handoff-v2`).
+- [x] M22 — Handoff v2 (merged via PR #66).
+- [ ] M23 — Read-only MCP (in progress on `m23-readonly-mcp`).
 
 ## M0 notes
 
