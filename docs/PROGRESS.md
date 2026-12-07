@@ -23,7 +23,8 @@
 - [x] M18 — Opt-in Git hooks (merged via PR #62).
 - [x] M19 — Explainable next-up (merged via PR #63).
 - [x] M20 — Standup/weekly review (merged via PR #64).
-- [ ] M21 — Secret guard and export redaction (ready for review on `m21-secret-guard`).
+- [x] M21 — Secret guard and export redaction (merged via PR #65).
+- [ ] M22 — Handoff v2 (ready for review on `m22-handoff-v2`).
 
 ## M0 notes
 
