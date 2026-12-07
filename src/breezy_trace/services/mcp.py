@@ -12,6 +12,7 @@ are deferred to M25 behind an explicit opt-in.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from breezy_trace.services.actions import build_handoff
 from breezy_trace.services.git import inspect_status, recent_commits
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectError, ProjectRegistry
+from breezy_trace.services.secrets import find_secrets
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_INFO = {"name": "breezy-trace", "version": __version__}
@@ -209,16 +211,137 @@ def _limit(args: dict[str, Any], default: int = 25, cap: int = 100) -> int:
     return min(value, cap)
 
 
-_TOOL_HANDLERS = {
-    "list_projects": lambda reg, store, args, db: _tool_list_projects(reg, args),
-    "project_status": lambda reg, store, args, db: _tool_project_status(reg, store, args),
-    "search_journal": lambda reg, store, args, db: _tool_search_journal(reg, store, args),
-    "list_tasks": lambda reg, store, args, db: _tool_list_tasks(reg, store, args),
-    "list_decisions": lambda reg, store, args, db: _tool_list_decisions(reg, store, args),
-    "project_activity": lambda reg, store, args, db: _tool_project_activity(reg, store, args, db),
-    "recent_commits": lambda reg, store, args, db: _tool_recent_commits(reg, store, args),
-    "get_handoff": lambda reg, store, args, db: _tool_get_handoff(reg, store, args, db),
+# -- Opt-in write tools (ADR-013) ------------------------------------------
+
+_CLIENT_SAFE = re.compile(r"[^a-z0-9_.-]+")
+
+
+def _agent_source(session: dict[str, Any] | None) -> str:
+    """``agent:<client>`` provenance from the MCP initialize handshake."""
+    name = str((session or {}).get("client") or "mcp").lower()
+    name = _CLIENT_SAFE.sub("-", name).strip("-_.")[:32] or "mcp"
+    if not name[0].isalnum():
+        name = "mcp"
+    return f"agent:{name}"
+
+
+def _write_store(db_path: Path, session: dict[str, Any] | None) -> JournalStore:
+    return JournalStore(db_path, source=_agent_source(session))
+
+
+def _secret_warnings(*texts: str) -> list[str]:
+    """M21 guard for agent writes: warn with kinds, never the secret."""
+    kinds = sorted({kind for text in texts for kind in find_secrets(text)})
+    if not kinds:
+        return []
+    return [
+        "Possible secrets detected ("
+        + ", ".join(kinds)
+        + "): stored locally only; exports redact secrets automatically."
+    ]
+
+
+def _tool_add_note(
+    registry: ProjectRegistry,
+    _store: JournalStore,
+    args: dict[str, Any],
+    db_path: Path,
+    session: dict[str, Any] | None,
+) -> Any:
+    project = _project_arg(registry, args.get("project"))
+    title = args.get("title")
+    body = args.get("body") or ""
+    if not isinstance(title, str) or not title.strip():
+        raise ProjectError("'title' must be a non-empty string.")
+    if not isinstance(body, str):
+        raise ProjectError("'body' must be a string.")
+    entry_id = _write_store(db_path, session).add_note(project, title, body)
+    return {
+        "id": entry_id,
+        "kind": "note",
+        "title": title.strip(),
+        "warnings": _secret_warnings(title, body),
+    }
+
+
+def _tool_add_task(
+    registry: ProjectRegistry,
+    _store: JournalStore,
+    args: dict[str, Any],
+    db_path: Path,
+    session: dict[str, Any] | None,
+) -> Any:
+    project = _project_arg(registry, args.get("project"))
+    title = args.get("title")
+    details = args.get("details") or ""
+    priority = args.get("priority", "normal")
+    due = args.get("due")
+    if not isinstance(title, str) or not title.strip():
+        raise ProjectError("'title' must be a non-empty string.")
+    if not isinstance(details, str):
+        raise ProjectError("'details' must be a string.")
+    if priority not in ("high", "normal", "low"):
+        raise ProjectError("'priority' must be high, normal or low.")
+    if due is not None and not isinstance(due, str):
+        raise ProjectError("'due' must be a YYYY-MM-DD string.")
+    task_id = _write_store(db_path, session).add_task(
+        project, title, details, priority=priority, due=due
+    )
+    return {
+        "id": task_id,
+        "kind": "task",
+        "title": title.strip(),
+        "warnings": _secret_warnings(title, details),
+    }
+
+
+def _tool_add_decision(
+    registry: ProjectRegistry,
+    _store: JournalStore,
+    args: dict[str, Any],
+    db_path: Path,
+    session: dict[str, Any] | None,
+) -> Any:
+    project = _project_arg(registry, args.get("project"))
+    title = args.get("title")
+    decision = args.get("decision")
+    context = args.get("context") or ""
+    for name, value in (("title", title), ("decision", decision), ("context", context)):
+        if not isinstance(value, str):
+            raise ProjectError(f"'{name}' must be a string.")
+    decision_id = _write_store(db_path, session).add_decision(project, title, decision, context)
+    return {
+        "id": decision_id,
+        "kind": "decision",
+        "title": title.strip(),
+        "warnings": _secret_warnings(title, decision, context),
+    }
+
+
+def _tool_complete_task(
+    registry: ProjectRegistry,
+    _store: JournalStore,
+    args: dict[str, Any],
+    db_path: Path,
+    session: dict[str, Any] | None,
+) -> Any:
+    project = _project_arg(registry, args.get("project"))
+    task_id = args.get("task_id")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ProjectError("'task_id' must be a non-empty string.")
+    done = _write_store(db_path, session).complete_task(project, task_id.strip())
+    if not done:
+        raise ProjectError("No open task with that id in this project.")
+    return {"id": task_id.strip(), "kind": "task", "completed": True}
+
+
+_WRITE_TOOL_HANDLERS = {
+    "add_note": _tool_add_note,
+    "add_task": _tool_add_task,
+    "add_decision": _tool_add_decision,
+    "complete_task": _tool_complete_task,
 }
+
 
 _PROJECT_PROP = {
     "type": "string",
@@ -344,8 +467,91 @@ TOOLS = [
 
 _TOOLS_BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
+_PROJECT_WRITE = dict(_PROJECT_PROP)
+_PROJECT_WRITE["description"] += " Required for writes."
 
-def _handle_initialize(request_id: Any, _params: Any) -> dict[str, Any]:
+WRITE_TOOLS = [
+    {
+        "name": "add_note",
+        "description": "Leave a journal note for the project (agent-provenance).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT_WRITE,
+                "title": {"type": "string"},
+                "body": {"type": "string", "default": ""},
+            },
+            "required": ["project", "title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "add_task",
+        "description": "Add an open task to the project.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT_WRITE,
+                "title": {"type": "string"},
+                "details": {"type": "string", "default": ""},
+                "priority": {"type": "string", "enum": ["high", "normal", "low"]},
+                "due": {"type": "string", "description": "Optional YYYY-MM-DD."},
+            },
+            "required": ["project", "title"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "add_decision",
+        "description": "Record a project decision with its rationale.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT_WRITE,
+                "title": {"type": "string"},
+                "decision": {"type": "string"},
+                "context": {"type": "string", "default": ""},
+            },
+            "required": ["project", "title", "decision"],
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "complete_task",
+        "description": "Mark an open task done by id (see list_tasks).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "project": _PROJECT_WRITE,
+                "task_id": {"type": "string"},
+            },
+            "required": ["project", "task_id"],
+            "additionalProperties": False,
+        },
+    },
+]
+
+
+_TOOL_HANDLERS = {
+    "list_projects": lambda reg, store, args, db: _tool_list_projects(reg, args),
+    "project_status": lambda reg, store, args, db: _tool_project_status(reg, store, args),
+    "search_journal": lambda reg, store, args, db: _tool_search_journal(reg, store, args),
+    "list_tasks": lambda reg, store, args, db: _tool_list_tasks(reg, store, args),
+    "list_decisions": lambda reg, store, args, db: _tool_list_decisions(reg, store, args),
+    "project_activity": lambda reg, store, args, db: _tool_project_activity(reg, store, args, db),
+    "recent_commits": lambda reg, store, args, db: _tool_recent_commits(reg, store, args),
+    "get_handoff": lambda reg, store, args, db: _tool_get_handoff(reg, store, args, db),
+}
+
+
+def _handle_initialize(
+    request_id: Any, params: Any, session: dict[str, Any] | None
+) -> dict[str, Any]:
+    client_info = params.get("clientInfo") if isinstance(params, dict) else None
+    if session is not None and isinstance(client_info, dict):
+        name = client_info.get("name")
+        if isinstance(name, str) and name.strip():
+            session["client"] = name.strip()
     return _result(
         request_id,
         {
@@ -356,8 +562,9 @@ def _handle_initialize(request_id: Any, _params: Any) -> dict[str, Any]:
     )
 
 
-def _handle_tools_list(request_id: Any, _params: Any) -> dict[str, Any]:
-    return _result(request_id, {"tools": TOOLS})
+def _handle_tools_list(request_id: Any, allow_writes: bool) -> dict[str, Any]:
+    tools = TOOLS + WRITE_TOOLS if allow_writes else TOOLS
+    return _result(request_id, {"tools": tools})
 
 
 def _handle_tools_call(
@@ -365,16 +572,38 @@ def _handle_tools_call(
     params: Any,
     registry: ProjectRegistry,
     db_path: Path,
+    allow_writes: bool,
+    session: dict[str, Any] | None,
 ) -> dict[str, Any]:
     if not isinstance(params, dict):
         return _error(request_id, INVALID_PARAMS, "tools/call params must be an object.")
     name = params.get("name")
     args = params.get("arguments") or {}
     tool = _TOOLS_BY_NAME.get(name) if isinstance(name, str) else None
-    if tool is None:
+    write_handler = _WRITE_TOOL_HANDLERS.get(name) if isinstance(name, str) else None
+    if tool is None and write_handler is None:
         return _error(request_id, INVALID_PARAMS, f"Unknown tool: {name!r}")
     if not isinstance(args, dict):
         return _error(request_id, INVALID_PARAMS, "Tool 'arguments' must be an object.")
+    if write_handler is not None:
+        if not allow_writes:
+            return _result(
+                request_id,
+                _tool_error(
+                    "Write tools are disabled. Restart the server with "
+                    "`breezy-trace mcp --allow-writes` to enable them (ADR-013)."
+                ),
+            )
+        store = JournalStore(db_path)
+        try:
+            payload = write_handler(registry, store, args, db_path, session)
+        except ProjectError as exc:
+            return _result(request_id, _tool_error(str(exc)))
+        except ValueError as exc:
+            return _result(request_id, _tool_error(str(exc)))
+        except Exception as exc:  # noqa: BLE001 - one bad tool call must not kill the server
+            return _result(request_id, _tool_error(f"{type(exc).__name__}: {exc}"))
+        return _result(request_id, _tool_text(payload))
     store = JournalStore(db_path)
     try:
         payload = _TOOL_HANDLERS[name](registry, store, args, db_path)
@@ -392,8 +621,15 @@ def handle_message(
     *,
     registry: ProjectRegistry,
     db_path: Path,
+    allow_writes: bool = False,
+    session: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Map one decoded JSON-RPC message to a response, or ``None`` for notifications."""
+    """Map one decoded JSON-RPC message to a response, or ``None`` for notifications.
+
+    ``allow_writes`` exposes the ADR-013 journal write tools; ``session`` is an
+    optional mutable dict that captures the client's name at ``initialize``
+    for ``agent:<client>`` event provenance.
+    """
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _error(None, INVALID_REQUEST, "Expected a JSON-RPC 2.0 message object.")
     method = message.get("method")
@@ -402,13 +638,13 @@ def handle_message(
     is_notification = "id" not in message
 
     if method == "initialize":
-        response = _handle_initialize(request_id, params)
+        response = _handle_initialize(request_id, params, session)
     elif method == "ping":
         response = _result(request_id, {})
     elif method == "tools/list":
-        response = _handle_tools_list(request_id, params)
+        response = _handle_tools_list(request_id, allow_writes)
     elif method == "tools/call":
-        response = _handle_tools_call(request_id, params, registry, db_path)
+        response = _handle_tools_call(request_id, params, registry, db_path, allow_writes, session)
     elif isinstance(method, str) and method.startswith("notifications/"):
         return None
     else:

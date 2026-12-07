@@ -199,7 +199,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace search QUERY [--kind note\|task\|decision] [--project NAME]` | Search notes, tasks, and decisions across every project (FTS5-ranked; repeat `--kind` to combine). |
 | `breezy-trace search --rebuild` | Rebuild the search index from the journal tables. |
 | `breezy-trace timeline [--project NAME] [--kind KIND] [--source SRC]` | The append-only event timeline with provenance badges; `--all` includes soft-deleted rows, `--delete`/`--restore EVENT_ID` hide or bring back an entry. |
-| `breezy-trace mcp` | Serve read-only project memory to MCP clients over stdio: projects, status, journal search, tasks, decisions, activity, commits, and the redacted handoff document. No writes, no network (ADR-006). |
+| `breezy-trace mcp [--allow-writes]` | Serve project memory to MCP clients over stdio: projects, status, journal search, tasks, decisions, activity, commits, and the redacted handoff document. Read-only by default; `--allow-writes` adds journal note/task/decision writes with `agent:*` provenance (ADR-006/013). |
 | `breezy-trace handoff [--out FILE]` | Markdown summary for any agent or teammate: next-up with reasons, focus, pinned notes, tasks, decisions, activity, commits. Secrets are redacted automatically. |
 | `breezy-trace --no-intro` | Skip the animated boot sequence (or set `BREEZY_TRACE_NO_INTRO=1`). |
 | `breezy-trace status` | Show read-only Git status. |

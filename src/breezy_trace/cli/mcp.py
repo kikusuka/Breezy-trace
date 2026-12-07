@@ -22,10 +22,14 @@ def _error_response(request_id: object, code: int, message: str) -> dict[str, ob
     }
 
 
-def serve() -> int:
-    """Serve MCP on stdin/stdout until EOF. Returns a process exit code."""
+def serve(*, allow_writes: bool = False) -> int:
+    """Serve MCP on stdin/stdout until EOF. Returns a process exit code.
+
+    ``allow_writes`` enables the ADR-013 journal write tools for this session.
+    """
     registry = ProjectRegistry()
     db_path = registry.db_path
+    session: dict = {}
     stdin = sys.stdin
     stdout = sys.stdout
     for line in stdin:
@@ -37,7 +41,13 @@ def serve() -> int:
         except json.JSONDecodeError as exc:
             response = _error_response(None, PARSE_ERROR, f"Parse error: {exc}")
         else:
-            response = handle_message(message, registry=registry, db_path=db_path)
+            response = handle_message(
+                message,
+                registry=registry,
+                db_path=db_path,
+                allow_writes=allow_writes,
+                session=session,
+            )
         if response is not None:
             stdout.write(json.dumps(response) + "\n")
             stdout.flush()
