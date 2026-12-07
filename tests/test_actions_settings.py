@@ -117,3 +117,46 @@ def test_handoff_summarises_state_and_exports_markdown(tmp_path: Path) -> None:
     assert exported.read_text(encoding="utf-8") == text or "Generated" in exported.read_text(
         encoding="utf-8"
     )
+
+
+def test_handoff_v2_leads_with_next_up_and_new_sections(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    registry = ProjectRegistry(db)
+    project = registry.register(_repo(tmp_path / "proj"))
+    store = JournalStore(db)
+    note_id = store.add_note(project, "Pinned context", "keep this")
+    store.set_note_pinned(project, note_id, True)
+    store.add_note(project, "Fresh note", "latest")
+    store.add_task(project, "Ship v2", priority="high", due="2000-01-01")
+    old = store.add_decision(project, "Old way", "rest")
+    new = store.add_decision(project, "New way", "graphql")
+    store.supersede_decision(project, old, new)
+
+    text = actions.build_handoff(db, project)
+
+    assert text.index("## Next up") < text.index("## Latest notes")
+    assert "**Ship v2**" in text and "high priority" in text and "overdue" in text
+    assert "## Pinned notes" in text and "Pinned context" in text
+    assert "Fresh note" in text
+    assert "(high · due 2000-01-01)" in text
+    assert "**New way**: graphql" in text
+    assert "1 superseded decision on record." in text
+    assert "## Recent activity" in text and "decision" in text
+    # Pinned notes do not repeat under Latest notes.
+    latest = text.split("## Latest notes")[1].split("## Open tasks")[0]
+    assert "Pinned context" not in latest
+
+
+def test_handoff_shows_open_focus_session(tmp_path: Path) -> None:
+    from breezy_trace.services.focus import end_focus, start_focus
+
+    db = tmp_path / "trace.sqlite3"
+    registry = ProjectRegistry(db)
+    project = registry.register(_repo(tmp_path / "proj"))
+    session_id = start_focus(project.id, intent="handoff polish", db_path=db)
+
+    text = actions.build_handoff(db, project)
+    assert "## Focus" in text and "handoff polish" in text
+
+    end_focus(session_id, db_path=db)
+    assert "## Focus" not in actions.build_handoff(db, project)

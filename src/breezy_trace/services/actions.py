@@ -10,12 +10,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from breezy_trace.core.backup import backup_database
+from breezy_trace.core.events import list_events
 from breezy_trace.core.models import Project
+from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services.activity import FileActivityStore
 from breezy_trace.services.agents import AgentSessionStore
 from breezy_trace.services.code_index import PythonCodeIndex
-from breezy_trace.services.git import hot_files, inspect_status, recent_commits
+from breezy_trace.services.focus import active_focus
+from breezy_trace.services.git import (
+    changed_files,
+    hot_files,
+    inspect_details,
+    inspect_status,
+    recent_commits,
+)
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import TreeSitterCodeIndex
@@ -67,15 +76,29 @@ def _one_line(text: str, limit: int = 240) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def _task_marker(task) -> str:
+    """`` · high · due 2026-01-01`` style suffix for handoff task lines."""
+    parts = []
+    if task["priority"] != "normal":
+        parts.append(task["priority"])
+    if task["due"]:
+        parts.append(f"due {task['due']}")
+    return f" ({' · '.join(parts)})" if parts else ""
+
+
 def build_handoff(db_path: Path, project: Project) -> str:
     """Markdown summary of where a project stands, for a teammate or any coding agent.
 
-    Built only from local Git state and what you recorded in the journal.
+    Handoff v2 leads with the explainable next-up list, then focus, pinned
+    and recent notes, tasks with priority/due markers, active decisions,
+    the event timeline, commits and hot files. Built only from local Git
+    state and what you recorded in the journal.
     """
     path = Path(project.path)
     status = inspect_status(path)
     store = JournalStore(db_path)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    git_ok = status.branch != "unknown"
     out = [
         f"# {project.name}: handoff",
         "",
@@ -91,19 +114,71 @@ def build_handoff(db_path: Path, project: Project) -> str:
     if status.ahead or status.behind:
         out.append(f"- Upstream: {status.ahead} ahead, {status.behind} behind")
 
+    open_tasks = store.list_tasks(project, "open")
+    details = inspect_details(path) if git_ok else {}
+    changes_total = changed_files(path, limit=1)[0] if git_ok else 0
+    pinned = store.list_entries(project, limit=1, pinned=True)
+    next_up = next_up_items(
+        ResumeInput(
+            name=project.name,
+            path=project.path,
+            open_tasks=[
+                OpenTask(
+                    title=row["title"],
+                    created_at=row["created_at"],
+                    priority=row["priority"],
+                    due=row["due"],
+                )
+                for row in open_tasks
+            ],
+            changes_total=changes_total,
+            staged=status.staged,
+            modified=status.modified,
+            untracked=status.untracked,
+            conflicts=int(details.get("conflicts", 0)),
+            pinned_note_title=pinned[0]["title"] if pinned else None,
+        ),
+        datetime.now(UTC),
+    )
+
+    out += ["", "## Next up"]
+    for item in next_up:
+        out.append(f"- **{_one_line(item.title, 100)}** — {_one_line(item.why, 140)}")
+    if not next_up:
+        out.append("- Nothing queued.")
+
+    focus = active_focus(db_path=db_path)
+    if focus is not None and focus["project_id"] == project.id:
+        intent = f" — {focus['intent']}" if focus["intent"] else ""
+        out += [
+            "",
+            "## Focus",
+            f"- Session open since {format_when(focus['started_at_utc'])}{intent}",
+        ]
+
+    pinned_notes = store.list_entries(project, limit=3, pinned=True)
+    if pinned_notes:
+        out += ["", "## Pinned notes"]
+        for note in pinned_notes:
+            body = f": {_one_line(note['body'])}" if note["body"] else ""
+            out.append(
+                f"- **{_one_line(note['title'], 100)}** ({format_when(note['created_at'])}){body}"
+            )
+
     out += ["", "## Latest notes"]
-    notes = store.list_entries(project, limit=3)
+    notes = [row for row in store.list_entries(project, limit=5) if not row["pinned"]][:3]
     for note in notes:
         body = f": {_one_line(note['body'])}" if note["body"] else ""
         out.append(
             f"- **{_one_line(note['title'], 100)}** ({format_when(note['created_at'])}){body}"
         )
-    if not notes:
+    if not notes and not pinned_notes:
         out.append("- None recorded.")
 
     out += ["", "## Open tasks"]
-    tasks = store.list_tasks(project, "open")
-    out += [f"- [ ] {_one_line(task['title'], 140)}" for task in tasks] or ["- None."]
+    out += [
+        f"- [ ] {_one_line(task['title'], 140)}{_task_marker(task)}" for task in open_tasks
+    ] or ["- None."]
 
     out += ["", "## Decisions"]
     decisions = store.list_decisions(project, limit=5, status="active")
@@ -114,6 +189,20 @@ def build_handoff(db_path: Path, project: Project) -> str:
         )
     if not decisions:
         out.append("- None recorded.")
+    superseded = len(store.list_decisions(project, limit=100, status="superseded"))
+    if superseded:
+        out.append(
+            f"- _{superseded} superseded decision{'s' if superseded != 1 else ''} on record._"
+        )
+
+    events = list_events(project.id, limit=8, db_path=db_path)
+    if events:
+        out += ["", "## Recent activity"]
+        for row in events:
+            out.append(
+                f"- `{format_when(row['ts_utc'])}` {row['kind']} · {row['source']} — "
+                f"{_one_line(row['title'], 100)}"
+            )
 
     out += ["", "## Recent commits"]
     commits = recent_commits(path, limit=8)
