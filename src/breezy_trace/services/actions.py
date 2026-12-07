@@ -30,6 +30,7 @@ from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import TreeSitterCodeIndex
 from breezy_trace.services.registry import ProjectError, ProjectRegistry
 from breezy_trace.services.remotes import parse_remote_url
+from breezy_trace.services.runners import detect_commands
 from breezy_trace.services.secrets import find_secrets, redact_secrets
 
 
@@ -230,6 +231,123 @@ def export_handoff(db_path: Path, project: Project, target_dir: Path) -> Path:
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / f"handoff-{slug}-{stamp}.md"
     target.write_text(build_handoff(db_path, project), encoding="utf-8")
+    return target.resolve()
+
+
+def build_context(db_path: Path, project: Project) -> str:
+    """Markdown context file for coding agents (M27) — safe to commit.
+
+    Unlike the handoff (a point-in-time briefing), the context file is meant
+    to live *inside* the repository where agents read it at session start:
+    project identity, detected commands, and the durable journal state
+    (next-up, open tasks, active decisions, pinned notes). It is curated —
+    no timeline dump, no file contents, no environment data — and passes
+    through the same secret redaction as the handoff before leaving the
+    process.
+    """
+    path = Path(project.path)
+    status = inspect_status(path)
+    store = JournalStore(db_path)
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    git_ok = status.branch != "unknown"
+    out = [
+        f"# {project.name} — agent context",
+        "",
+        "_Generated " + stamp + " by Breezy Trace from local data. Safe to commit: curated fields "
+        "only, secrets redacted._",
+        "",
+        "## Project",
+        f"- Path: `{project.path}`",
+        f"- Branch: `{status.branch}`",
+        (
+            f"- Working tree: {status.staged} staged, {status.modified} modified, "
+            f"{status.untracked} untracked"
+        ),
+    ]
+    if status.ahead or status.behind:
+        out.append(f"- Upstream: {status.ahead} ahead, {status.behind} behind")
+
+    commands = detect_commands(path)
+    out += ["", "## Commands"]
+    out += [
+        f"- `{command.display}` — {command.label} ({command.source})" for command in commands
+    ] or ["- None detected."]
+
+    open_tasks = store.list_tasks(project, "open")
+    details = inspect_details(path) if git_ok else {}
+    changes_total = changed_files(path, limit=1)[0] if git_ok else 0
+    pinned = store.list_entries(project, limit=1, pinned=True)
+    next_up = next_up_items(
+        ResumeInput(
+            name=project.name,
+            path=project.path,
+            open_tasks=[
+                OpenTask(
+                    title=row["title"],
+                    created_at=row["created_at"],
+                    priority=row["priority"],
+                    due=row["due"],
+                )
+                for row in open_tasks
+            ],
+            changes_total=changes_total,
+            staged=status.staged,
+            modified=status.modified,
+            untracked=status.untracked,
+            conflicts=int(details.get("conflicts", 0)),
+            pinned_note_title=pinned[0]["title"] if pinned else None,
+        ),
+        datetime.now(UTC),
+    )
+
+    out += ["", "## Next up"]
+    out += [
+        f"- **{_one_line(item.title, 100)}** — {_one_line(item.why, 140)}" for item in next_up
+    ] or ["- Nothing queued."]
+
+    out += ["", "## Open tasks"]
+    out += [
+        f"- [ ] {_one_line(task['title'], 140)}{_task_marker(task)}" for task in open_tasks
+    ] or ["- None."]
+
+    decisions = store.list_decisions(project, limit=8, status="active")
+    if decisions:
+        out += ["", "## Active decisions"]
+        for decision in decisions:
+            why = f" (why: {_one_line(decision['context'], 140)})" if decision["context"] else ""
+            out.append(
+                f"- **{_one_line(decision['title'], 100)}**: "
+                f"{_one_line(decision['decision'], 160)}{why}"
+            )
+
+    pinned_notes = store.list_entries(project, limit=3, pinned=True)
+    if pinned_notes:
+        out += ["", "## Pinned notes"]
+        for note in pinned_notes:
+            body = f": {_one_line(note['body'])}" if note["body"] else ""
+            out.append(f"- **{_one_line(note['title'], 100)}**{body}")
+
+    out += [
+        "",
+        "## Refresh",
+        "- `breezy-trace handoff` — the full live briefing (activity, commits, hot files).",
+        "- `breezy-trace resume` — where you left off, with reasons.",
+        "- Regenerate this file after big changes; it is a snapshot, not live data.",
+    ]
+    text = "\n".join(out) + "\n"
+    kinds = find_secrets(text)
+    if kinds:
+        text = redact_secrets(text)
+        text += f"\n_{len(kinds)} possible secret(s) redacted before export._\n"
+    return text
+
+
+def export_context(db_path: Path, project: Project, target_dir: Path) -> Path:
+    """Write the context file under a stable, repo-friendly name."""
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", project.name).strip("-") or "project"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{slug}-agent-context.md"
+    target.write_text(build_context(db_path, project), encoding="utf-8")
     return target.resolve()
 
 

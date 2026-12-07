@@ -539,6 +539,16 @@ COMMANDS: tuple[KeyCommand, ...] = (
         palette_title="Export a handoff",
         palette_help="Write a Markdown handoff.",
     ),
+    KeyCommand(
+        "export_context",
+        key=None,
+        label="Context file",
+        views=PROJECT_VIEWS,
+        footer=False,
+        palette="project",
+        palette_title="Export an agent context file",
+        palette_help="Write a safe-to-commit Markdown context file for coding agents.",
+    ),
     # ---------------------------------------------------------- meta keys
     KeyCommand(
         "command_palette",

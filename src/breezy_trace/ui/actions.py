@@ -881,6 +881,21 @@ class TraceActions:
                 ),
             )
 
+    def action_export_context(self) -> None:
+        project = self._project_for_action()
+        if project is not None:
+            self._start_job(
+                "Writing context file",
+                lambda: (
+                    "Context file written: "
+                    + str(
+                        actions.export_context(
+                            self.registry.db_path, project, data_dir() / "context"
+                        )
+                    )
+                ),
+            )
+
     def _set_hooks(self, install: bool) -> None:
         project = self._project_for_action()
         if project is None:
