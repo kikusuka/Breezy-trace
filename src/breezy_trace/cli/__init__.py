@@ -15,6 +15,7 @@ from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
 from breezy_trace.core.events import record_event
 from breezy_trace.core.models import Project
+from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services import integrate
 from breezy_trace.services.actions import (
@@ -37,6 +38,7 @@ from breezy_trace.services.focus import (
 )
 from breezy_trace.services.git import (
     branch_intelligence,
+    changed_files,
     commits_between,
     head_commit,
     hooks_dir,
@@ -552,10 +554,39 @@ def _open_shortcut(
 
 def _resume_data(project, registry: ProjectRegistry) -> dict[str, object]:
     """Everything ``resume`` shows, gathered once for text/JSON/plain modes."""
-    status = inspect_status(Path(project.path))
+    path = Path(project.path)
+    status = inspect_status(path)
     store = JournalStore(registry.db_path)
     sessions = AgentSessionStore(registry.db_path).list_sessions(project, limit=5)
-    commits = recent_commits(Path(project.path), limit=5)
+    commits = recent_commits(path, limit=5)
+    open_tasks = store.list_tasks(project, status="open")
+    git_ok = status.branch != "unknown"
+    details = inspect_details(path) if git_ok else {}
+    changes_total = changed_files(path, limit=1)[0] if git_ok else 0
+    pinned = store.list_entries(project, limit=1, pinned=True)
+    next_up = next_up_items(
+        ResumeInput(
+            name=project.name,
+            path=project.path,
+            status=status if git_ok else None,
+            open_tasks=[
+                OpenTask(
+                    title=row["title"],
+                    created_at=row["created_at"],
+                    priority=row["priority"],
+                    due=row["due"],
+                )
+                for row in open_tasks
+            ],
+            changes_total=changes_total,
+            staged=status.staged,
+            modified=status.modified,
+            untracked=status.untracked,
+            conflicts=int(details.get("conflicts", 0)),
+            pinned_note_title=pinned[0]["title"] if pinned else None,
+        ),
+        datetime.now(UTC),
+    )
     return {
         "name": project.name,
         "path": project.path,
@@ -563,7 +594,8 @@ def _resume_data(project, registry: ProjectRegistry) -> dict[str, object]:
         "summary": status.summary,
         "ahead": status.ahead,
         "behind": status.behind,
-        "next_tasks": store.list_tasks(project, status="open"),
+        "next_up": [{"title": i.title, "why": i.why, "hint": i.hint} for i in next_up],
+        "next_tasks": open_tasks,
         "recent_notes": store.list_entries(project, limit=5),
         "recent_decisions": store.list_decisions(project, limit=3, status="active"),
         "recent_sessions": sessions,
@@ -577,6 +609,14 @@ def _print_resume(project, registry: ProjectRegistry) -> None:
     print(f"Branch: {data['branch']}")
     print(f"Working tree: {data['summary']}")
     print(f"Remote tracking: ahead {data['ahead']}, behind {data['behind']}")
+
+    next_up = data["next_up"]
+    print(f"\nNEXT UP ({len(next_up)})")
+    for item in next_up:
+        print(f"- {item['title']}")
+        print(f"  why: {item['why']}")
+    if not next_up:
+        print("- Nothing queued.")
 
     tasks = data["next_tasks"]
     print(f"\nNEXT TASKS ({len(tasks)})")
@@ -633,6 +673,8 @@ def _emit_resume_modes(project, registry: ProjectRegistry, mode: str) -> None:
             ("behind", data["behind"]),
         ]
     )
+    for item in data["next_up"]:
+        emit_rows([("next_up", item["title"], item["why"], item["hint"])])
     for item in data["next_tasks"][:10]:
         emit_rows(
             [
