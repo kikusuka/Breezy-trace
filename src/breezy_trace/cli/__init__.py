@@ -56,6 +56,7 @@ from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS, TreeSitterCodeIndex
 from breezy_trace.services.registry import ProjectError, ProjectRegistry, project_root_reason
+from breezy_trace.services.review import collect_review, format_review
 from breezy_trace.services.standup import collect_standup, format_standup
 from breezy_trace.ui.visuals import basic_glyphs
 
@@ -231,6 +232,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--all-authors", action="store_true", help="Include everyone's commits, not just yours."
     )
     _add_output_flags(standup)
+    review = commands.add_parser(
+        "review",
+        help="Markdown weekly review: focus, decisions, shipped work and what is still open.",
+    )
+    review.add_argument("--days", type=int, default=7, help="Look back this many days (default 7).")
+    review.add_argument(
+        "--all-authors", action="store_true", help="Include everyone's commits, not just yours."
+    )
+    _add_output_flags(review)
     prompt = commands.add_parser(
         "prompt", help="Print the current project's state for a shell prompt (silent elsewhere)."
     )
@@ -1485,6 +1495,85 @@ def main() -> None:
                     emit_rows([("next", entry.name, title)])
         else:
             print(format_standup(report, days), end="")
+        return
+
+    if args.command == "review":
+        days = max(1, args.days)
+        since = datetime.now(UTC) - timedelta(days=days)
+        report = collect_review(
+            registry.db_path,
+            registry.list_projects(),
+            since,
+            mine_only=not args.all_authors,
+        )
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json(
+                "review",
+                {
+                    "days": days,
+                    "window": "last 24 hours" if days == 1 else f"last {days} days",
+                    "projects": [
+                        {
+                            "name": entry.name,
+                            "commits": [
+                                {"sha": sha, "date": day, "subject": subject}
+                                for sha, day, subject in entry.commits
+                            ],
+                            "focus": [
+                                {
+                                    "intent": session.intent,
+                                    "started_at": session.started_at,
+                                    "ended_at": session.ended_at,
+                                    "minutes": session.minutes,
+                                    "commit_count": session.commit_count,
+                                }
+                                for session in entry.focus
+                            ],
+                            "decisions": [
+                                {"title": title, "decision": decision}
+                                for title, decision in entry.decisions
+                            ],
+                            "superseded": entry.superseded,
+                            "done": entry.done,
+                            "notes": entry.notes,
+                            "carry_over": [
+                                {"title": title, "why": why} for title, why in entry.carry_over
+                            ],
+                        }
+                        for entry in report
+                    ],
+                },
+            )
+        elif mode == "plain":
+            for entry in report:
+                for session in entry.focus:
+                    emit_rows(
+                        [
+                            (
+                                "focus",
+                                entry.name,
+                                session.intent,
+                                session.started_at,
+                                session.ended_at or "",
+                                session.commit_count,
+                            )
+                        ]
+                    )
+                for title, decision in entry.decisions:
+                    emit_rows([("decision", entry.name, title, decision)])
+                for title in entry.superseded:
+                    emit_rows([("superseded", entry.name, title)])
+                for title in entry.done:
+                    emit_rows([("done", entry.name, title)])
+                for title in entry.notes:
+                    emit_rows([("note", entry.name, title)])
+                for title, why in entry.carry_over:
+                    emit_rows([("carry_over", entry.name, title, why)])
+                for sha, day, subject in entry.commits:
+                    emit_rows([("commit", entry.name, sha, day, subject)])
+        else:
+            print(format_review(report, days), end="")
         return
 
     if args.command == "search":
