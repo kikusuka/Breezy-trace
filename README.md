@@ -152,7 +152,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `N` | Write a note in your editor. |
 | `m` | Turn TODO/FIXME comments into tasks. |
 | `b` | Back up local data. |
-| `u` | Show the standup. Press again for 3 and 7 days. |
+| `u` | Show the standup. Press again for 3 and 7 days. The palette's "Weekly review" shows the 7-day retrospective instead. |
 | `/` | Search across all projects. |
 | `Ctrl+P` or `:` | Open the command palette with actions for this project. |
 | `r` | Refresh. |
@@ -188,6 +188,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace note` (no title) | Write the note in your editor (`$VISUAL` / `$EDITOR`; Notepad on Windows). |
 | `breezy-trace todos [--import]` | List TODO/FIXME comments, or turn them into tasks without duplicates. |
 | `breezy-trace standup [--days N] [--all-authors]` | Markdown standup: your commits, finished tasks, decisions, and what is next, across all projects. |
+| `breezy-trace review [--days N] [--all-authors]` | Markdown weekly review (default 7 days): commits, focus sessions, decisions made and superseded, and what is still open. |
 | `breezy-trace prompt [--fast] [--unicode]` | A few characters of project state for your shell prompt; silent outside registered repositories. |
 | `breezy-trace prompt --init SHELL` | Setup code for `powershell`, `bash`, `zsh`, or `starship`. |
 | `breezy-trace open [PATH]` | Open a folder in Breezy Trace, adding it first if needed (offers `git init` for a plain folder). |
