@@ -57,6 +57,7 @@ from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS, TreeSitterCodeIndex
 from breezy_trace.services.registry import ProjectError, ProjectRegistry, project_root_reason
 from breezy_trace.services.review import collect_review, format_review
+from breezy_trace.services.secrets import find_secrets
 from breezy_trace.services.standup import collect_standup, format_standup
 from breezy_trace.ui.visuals import basic_glyphs
 
@@ -400,6 +401,18 @@ def build_parser() -> argparse.ArgumentParser:
     hook = commands.add_parser("hook", help="Record a Git hook event (used by installed hooks).")
     hook.add_argument("name", choices=("post-commit", "post-merge"))
     return parser
+
+
+def _warn_if_secret(*parts: str) -> None:
+    """Warn (never block) when journal text looks like it holds a credential."""
+    kinds = find_secrets(" ".join(part for part in parts if part))
+    if kinds:
+        print(
+            "warning: this looks like it contains a credential "
+            f"({', '.join(kinds)}). Stored locally only; exports redact secrets "
+            "automatically.",
+            file=sys.stderr,
+        )
 
 
 def _record_hook_event(registry: ProjectRegistry, hook_name: str) -> None:
@@ -1053,11 +1066,13 @@ def main() -> None:
                         return
                 store.add_note(project, title, body)
                 print(f"Saved note: {title}")
+                _warn_if_secret(title, body)
             elif args.command == "edit":
                 if args.title is None and args.body is None:
                     parser.error("edit needs --title and/or --body.")
                 if store.update_note(project, args.note_id, title=args.title, body=args.body):
                     print("Note updated.")
+                    _warn_if_secret(args.title or "", args.body or "")
                 else:
                     print("No note matched that ID.", file=sys.stderr)
                     raise SystemExit(1)
@@ -1099,6 +1114,7 @@ def main() -> None:
                     due=args.due,
                 )
                 print(f"Added task: {args.title} ({task_id})")
+                _warn_if_secret(args.title, args.details)
             elif args.command == "tasks":
                 items = store.list_tasks(project, None if args.all else "open")
                 mode = _output_mode(args)
@@ -1220,6 +1236,7 @@ def main() -> None:
                 )
                 suffix = " (supersedes an earlier decision)" if args.supersedes else ""
                 print(f"Recorded decision: {args.title}{suffix}")
+                _warn_if_secret(args.title, args.decision, args.context)
             elif args.command == "decisions":
                 items = store.list_decisions(project, status=None if args.all else "active")
                 mode = _output_mode(args)

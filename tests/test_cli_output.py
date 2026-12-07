@@ -554,3 +554,30 @@ def test_review_markdown_and_modes(tmp_path: Path, monkeypatch, capsys) -> None:
     _run(monkeypatch, ["breezy-trace", "review", "--days", "1", "--plain"], cwd=repo)
     plain = capsys.readouterr().out
     assert "carry_over" in plain and "Write the retro" in plain
+
+
+def test_journal_writes_warn_on_credential_looking_text(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+    aws_key = "AKIAIOSFODNN7EXAMPLE"
+
+    _run(monkeypatch, ["breezy-trace", "note", "deploy", "--body", f"key {aws_key}"], cwd=repo)
+    captured = capsys.readouterr()
+    assert "Saved note" in captured.out
+    assert "credential" in captured.err and "aws-access-key" in captured.err
+    # The warning names the kind, never the secret itself.
+    assert aws_key not in captured.err
+
+    # Clean text stays quiet.
+    _run(monkeypatch, ["breezy-trace", "note", "plain"], cwd=repo)
+    assert "credential" not in capsys.readouterr().err
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "decision", "Auth", "use tokens", "--context", f"ghp_{'b' * 36}"],
+        cwd=repo,
+    )
+    assert "github-token" in capsys.readouterr().err
