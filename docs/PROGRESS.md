@@ -25,7 +25,7 @@
 - [x] M20 — Standup/weekly review (merged via PR #64).
 - [x] M21 — Secret guard and export redaction (merged via PR #65).
 - [x] M22 — Handoff v2 (merged via PR #66).
-- [ ] M26 — Documented agent discovery (in progress on `m26-agent-discovery-docs`).
+- [ ] M27 — Safe context-file generator (in progress on `m27-context-file`).
 
 ## M0 notes
 

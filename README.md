@@ -201,6 +201,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace timeline [--project NAME] [--kind KIND] [--source SRC]` | The append-only event timeline with provenance badges; `--all` includes soft-deleted rows, `--delete`/`--restore EVENT_ID` hide or bring back an entry. |
 | `breezy-trace mcp [--allow-writes]` | Serve project memory to MCP clients over stdio: projects, status, journal search, tasks, decisions, activity, commits, and the redacted handoff document. Read-only by default; `--allow-writes` adds journal note/task/decision writes with `agent:*` provenance (ADR-006/013). |
 | `breezy-trace handoff [--out FILE]` | Markdown summary for any agent or teammate: next-up with reasons, focus, pinned notes, tasks, decisions, activity, commits. Secrets are redacted automatically. |
+| `breezy-trace context [--out FILE]` | Safe-to-commit agent context file: project, detected commands, next-up, open tasks, active decisions, pinned notes. Curated fields only; secrets redacted (M27). |
 | `breezy-trace --no-intro` | Skip the animated boot sequence (or set `BREEZY_TRACE_NO_INTRO=1`). |
 | `breezy-trace status` | Show read-only Git status. |
 | `breezy-trace inspect` | Show staged/unstaged diff summaries, merge conflicts, and stash count. |
