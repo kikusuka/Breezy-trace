@@ -232,6 +232,16 @@ COMMANDS: tuple[KeyCommand, ...] = (
         views=ALL_VIEWS - HOME_OR_STANDUP,
     ),
     KeyCommand(
+        "weekly_review",
+        key=None,
+        label="Review",
+        views=HOME_OR_STANDUP,
+        footer=False,
+        palette="both",
+        palette_title="Weekly review",
+        palette_help="Retrospective: focus, decisions, shipped work and what is still open.",
+    ),
+    KeyCommand(
         "search",
         "slash",
         label="Search",

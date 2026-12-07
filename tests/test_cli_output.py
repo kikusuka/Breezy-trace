@@ -526,3 +526,31 @@ def test_resume_shows_explainable_next_up(tmp_path: Path, monkeypatch, capsys) -
     _run(monkeypatch, ["breezy-trace", "resume", "--plain"], cwd=repo)
     plain = capsys.readouterr().out
     assert "next_up" in plain and "Ship it" in plain
+
+
+def test_review_markdown_and_modes(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    project = ProjectRegistry().register(repo)
+    store = JournalStore(ProjectRegistry().db_path)
+
+    store.add_task(project, "Write the retro", priority="high")
+    capsys.readouterr()
+
+    _run(monkeypatch, ["breezy-trace", "review"], cwd=repo)
+    out = capsys.readouterr().out
+    assert out.startswith("# Weekly review: last 7 days")
+    assert project.name in out
+    assert "**Still open**" in out and "Write the retro" in out
+
+    _run(monkeypatch, ["breezy-trace", "review", "--json"], cwd=repo)
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["command"] == "review"
+    assert payload["data"]["days"] == 7
+    (entry,) = payload["data"]["projects"]
+    assert entry["carry_over"][0]["title"] == "Write the retro"
+    assert "high priority" in entry["carry_over"][0]["why"]
+
+    _run(monkeypatch, ["breezy-trace", "review", "--days", "1", "--plain"], cwd=repo)
+    plain = capsys.readouterr().out
+    assert "carry_over" in plain and "Write the retro" in plain
