@@ -25,7 +25,7 @@
 - [x] M20 — Standup/weekly review (merged via PR #64).
 - [x] M21 — Secret guard and export redaction (merged via PR #65).
 - [x] M22 — Handoff v2 (merged via PR #66).
-- [ ] M25 — Opt-in MCP writes (in progress on `m25-mcp-writes`).
+- [ ] M26 — Documented agent discovery (in progress on `m26-agent-discovery-docs`).
 
 ## M0 notes
 

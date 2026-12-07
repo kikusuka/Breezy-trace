@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 Release candidate: a preview used to test the release process. The stable 0.3.0 follows. Normal installs (`pip install breezy-trace`) do not pick up pre-releases.
 
 ### Added
+- `docs/AGENT-DISCOVERY.md`: the documented metadata-only agent-session contract — exact source files, stored allowlist, size/symlink/path guards, and what is never read (M26).
 - `breezy-trace timeline`: the append-only event timeline with provenance (`you`/`cli`/`git`/`system`/`agent:*`), kind and source filters, and soft-delete (`--delete`/`--restore`) that hides entries without rewriting the table (ADR-002/M24). The Journal tab now shows a TIMELINE section, and the palette offers "Delete a timeline event" with a confirmation.
 - `breezy-trace mcp [--allow-writes]`: an MCP server over stdio (ADR-006) exposing registered projects, per-project git/journal status, FTS journal search, tasks, decisions, timeline activity, recent commits, and the secret-redacted handoff document. Read-only by default; the flag adds opt-in journal writes (`add_note`, `add_task`, `add_decision`, `complete_task`) recorded with `agent:<client>` provenance and the secret-guard warning (ADR-013).
 - Standalone programs for six platforms: Windows x64/ARM64, macOS x64/ARM64, and Linux x64/ARM64.
