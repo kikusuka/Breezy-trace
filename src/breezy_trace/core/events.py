@@ -113,3 +113,28 @@ def list_events(
     params.append(limit)
     with closing(connect(db_path or database_path())) as connection, connection:
         return connection.execute(query, params).fetchall()
+
+
+def soft_delete_event(event_id: str, *, db_path: Path | None = None) -> bool:
+    """Hide one event from default reads by stamping ``deleted_at``.
+
+    The row is kept — soft-delete is reversible via :func:`restore_event` and
+    the append-only table is never rewritten. Returns False when the id is
+    unknown or the event is already deleted.
+    """
+    with closing(connect(db_path or database_path())) as connection, connection:
+        cursor = connection.execute(
+            "UPDATE events SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+            (iso_utc(utc_now()), event_id),
+        )
+        return cursor.rowcount == 1
+
+
+def restore_event(event_id: str, *, db_path: Path | None = None) -> bool:
+    """Undo :func:`soft_delete_event`. Returns False when nothing changed."""
+    with closing(connect(db_path or database_path())) as connection, connection:
+        cursor = connection.execute(
+            "UPDATE events SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
+            (event_id,),
+        )
+        return cursor.rowcount == 1
