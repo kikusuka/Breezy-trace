@@ -287,3 +287,165 @@ def test_stdio_serve_roundtrip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert tool_payload(second)[0]["name"] == project.name
     third = json.loads(lines[2])
     assert third["error"]["code"] == -32700
+
+
+# -- M25: opt-in write tools (ADR-013) --------------------------------------
+
+
+def _init_with_client(registry, db, client="test-agent"):
+    session = {}
+    handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 0,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-03-26",
+                "clientInfo": {"name": client},
+            },
+        },
+        registry=registry,
+        db_path=db,
+        session=session,
+    )
+    return session
+
+
+def test_write_tools_hidden_and_rejected_without_flag(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    registry, db = ctx(tmp_path)
+    _init_with_client(registry, db)
+
+    tools = call(1, "tools/list", registry=registry, db_path=db)["result"]["tools"]
+    names = {tool["name"] for tool in tools}
+    assert "add_note" not in names and "complete_task" not in names
+
+    response = call(
+        2,
+        "tools/call",
+        {
+            "name": "add_note",
+            "arguments": {"project": project.name, "title": "sneaky"},
+        },
+        registry,
+        db,
+    )
+    assert response["result"]["isError"] is True
+    assert "--allow-writes" in tool_payload(response)["error"]
+    # Nothing was written.
+    assert JournalStore(db).list_entries(project) == []
+
+
+def test_write_tools_roundtrip_with_provenance_and_warnings(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    registry, db = ctx(tmp_path)
+    session = _init_with_client(registry, db, client="My Agent!")
+
+    tools = handle_message(
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        registry=registry,
+        db_path=db,
+        allow_writes=True,
+        session=session,
+    )["result"]["tools"]
+    names = {tool["name"] for tool in tools}
+    assert {"add_note", "add_task", "add_decision", "complete_task"} <= names
+
+    def write(name, arguments, request_id):
+        return handle_message(
+            {
+                "jsonrpc": "2.0",
+                "id": request_id,
+                "method": "tools/call",
+                "params": {"name": name, "arguments": arguments},
+            },
+            registry=registry,
+            db_path=db,
+            allow_writes=True,
+            session=session,
+        )
+
+    note = tool_payload(write("add_note", {"project": project.name, "title": "Agent note"}, 2))
+    assert note["kind"] == "note" and note["warnings"] == []
+
+    task = tool_payload(
+        write(
+            "add_task",
+            {"project": project.name, "title": "Agent task", "priority": "high"},
+            3,
+        )
+    )
+    tool_payload(
+        write(
+            "add_decision",
+            {
+                "project": project.name,
+                "title": "Agent call",
+                "decision": "Ship it",
+            },
+            4,
+        )
+    )
+
+    # JournalStore sees the writes…
+    store = JournalStore(db)
+    assert [row["title"] for row in store.list_entries(project)] == ["Agent note"]
+    assert store.list_tasks(project, "open")[0]["title"] == "Agent task"
+    assert store.list_decisions(project)[0]["title"] == "Agent call"
+
+    # …and the timeline carries honest agent provenance.
+    from breezy_trace.core.events import list_events
+
+    sources = {
+        row["source"]
+        for row in list_events(project_id=project.id, db_path=db)
+        if row["kind"] in {"note", "task", "decision"}
+    }
+    assert sources == {"agent:my-agent"}
+
+    # complete_task works and reports unknown ids as tool errors.
+    done = tool_payload(
+        write(
+            "complete_task",
+            {"project": project.name, "task_id": task["id"]},
+            5,
+        )
+    )
+    assert done["completed"] is True
+    bad = write(
+        "complete_task",
+        {"project": project.name, "task_id": "nope"},
+        6,
+    )
+    assert bad["result"]["isError"] is True
+
+
+def test_write_tools_warn_on_secrets_without_blocking(tmp_path: Path) -> None:
+    project = registered_project(tmp_path)
+    registry, db = ctx(tmp_path)
+    session = _init_with_client(registry, db)
+    response = handle_message(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "add_note",
+                "arguments": {
+                    "project": project.name,
+                    "title": "Creds",
+                    "body": "aws key AKIAIOSFODNN7EXAMPLE here",
+                },
+            },
+        },
+        registry=registry,
+        db_path=db,
+        allow_writes=True,
+        session=session,
+    )
+    payload = tool_payload(response)
+    assert payload["warnings"] and "aws" in payload["warnings"][0].lower()
+    # The secret text itself never appears in the warning.
+    assert "AKIAIOSFODNN7EXAMPLE" not in payload["warnings"][0]
+    # …but it was still stored locally (guard warns, does not block).
+    assert JournalStore(db).list_entries(project)[0]["title"] == "Creds"
