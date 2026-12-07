@@ -499,3 +499,30 @@ def test_focus_stop_links_commits_made_during_the_session(
     out = capsys.readouterr().out
     assert "Focus session ended." in out
     assert "Linked 1 commit." in out
+
+
+def test_resume_shows_explainable_next_up(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+
+    _run(
+        monkeypatch,
+        ["breezy-trace", "task", "Ship it", "--priority", "high"],
+        cwd=repo,
+    )
+    capsys.readouterr()
+    # An uncommitted file surfaces the Git-side suggestion too.
+    (repo / "dirty.txt").write_text("dirty", encoding="utf-8")
+
+    _run(monkeypatch, ["breezy-trace", "resume"], cwd=repo)
+    out = capsys.readouterr().out
+    assert "NEXT UP" in out
+    assert "Ship it" in out
+    assert "high priority" in out
+    assert "uncommitted" in out
+    assert "why:" in out
+
+    _run(monkeypatch, ["breezy-trace", "resume", "--plain"], cwd=repo)
+    plain = capsys.readouterr().out
+    assert "next_up" in plain and "Ship it" in plain

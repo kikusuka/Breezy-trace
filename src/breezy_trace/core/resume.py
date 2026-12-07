@@ -3,8 +3,8 @@
 Pure data in, render-ready model out: no widgets, no I/O, no clock reads —
 ``now`` is passed in so every derivation is deterministic and unit-testable.
 The screen gathers service data into :class:`ResumeInput`; :func:`build_resume`
-derives everything the renderer needs. The next-up rules are a placeholder
-until the real engine lands (Part 12.3, milestone M19).
+derives everything the renderer needs. :func:`next_up_items` is the M19 rules
+engine: every suggestion carries the inputs that produced it in ``why``.
 """
 
 import json
@@ -74,7 +74,7 @@ class OpenTask:
 
 @dataclass
 class NextUpItem:
-    """One suggestion with its reason (placeholder rules until M19)."""
+    """One suggestion with the rule inputs that produced it (``why``)."""
 
     title: str
     why: str
@@ -107,6 +107,7 @@ class ResumeInput:
     previous_visit_closed: str | None = None
     last_note_title: str | None = None
     last_note_body: str | None = None
+    pinned_note_title: str | None = None
     since_commits: int = 0
     since_files: int = 0
     since_added: int = 0
@@ -220,28 +221,106 @@ def _due_reason(due: str | None, now: datetime) -> str | None:
     return f"due {due}"
 
 
-def _next_up(data: ResumeInput, now: datetime) -> list[NextUpItem]:
-    """Placeholder suggestions until the M19 rules engine.
+def _due_bucket(due: str | None, now: datetime) -> str:
+    """``overdue``/``today``/``future``/``none`` for the next-up score."""
+    if not due:
+        return "none"
+    try:
+        day = datetime.fromisoformat(due).date()
+    except ValueError:
+        return "future"
+    today = now.date()
+    if day < today:
+        return "overdue"
+    if day == today:
+        return "today"
+    return "future"
 
-    ``JournalStore.list_tasks`` already orders open work by priority then
-    age; the first ``NEXT_UP_MAX`` are the next-up candidates.
+
+# Next-up scores: blocking Git state first, then tasks by priority with the
+# due date breaking ties inside a priority band, then ambient suggestions.
+_SCORE_CONFLICTS = 1000
+_SCORE_UNCOMMITTED = 250
+_SCORE_PINNED = 50
+_TASK_PRIORITY = {"high": 500, "normal": 300, "low": 100}
+_TASK_DUE = {"overdue": 300, "today": 200, "future": 100, "none": 0}
+
+
+def next_up_items(data: ResumeInput, now: datetime) -> list[NextUpItem]:
+    """Ranked, explainable next-step suggestions (at most ``NEXT_UP_MAX``).
+
+    Every candidate states the rule inputs in ``why``: merge conflicts and
+    uncommitted work come from Git, tasks combine priority and due state with
+    their age, and a pinned note is offered last as a revisit prompt.
     """
-    items: list[NextUpItem] = []
-    for task in data.open_tasks[:NEXT_UP_MAX]:
-        reasons = [r for r in (_due_reason(task.due, now),) if r]
-        if task.priority != "normal":
-            reasons.append(f"{task.priority} priority")
+    candidates: list[tuple[int, NextUpItem]] = []
+
+    if data.conflicts:
+        count = data.conflicts
+        noun = "conflict" if count == 1 else "conflicts"
+        candidates.append(
+            (
+                _SCORE_CONFLICTS,
+                NextUpItem(
+                    title=f"{count} merge {noun} to resolve",
+                    why="git reports unresolved merge conflicts",
+                    hint="4 Git",
+                ),
+            )
+        )
+    changes = data.changes_total or (data.staged + data.modified + data.untracked)
+    if changes and not data.conflicts:
+        noun = "change" if changes == 1 else "changes"
+        candidates.append(
+            (
+                _SCORE_UNCOMMITTED,
+                NextUpItem(
+                    title=f"{changes} uncommitted {noun}",
+                    why="working tree has uncommitted work",
+                    hint="4 Git",
+                ),
+            )
+        )
+
+    for task in data.open_tasks:
+        priority = _TASK_PRIORITY.get(task.priority, _TASK_PRIORITY["normal"])
+        score = priority + _TASK_DUE[_due_bucket(task.due, now)]
+        reasons = [
+            reason
+            for reason in (
+                _due_reason(task.due, now),
+                f"{task.priority} priority" if task.priority != "normal" else None,
+            )
+            if reason
+        ]
         if not reasons:
             reasons.append("open task")
         reasons.append(f"added {format_when(task.created_at, now)}")
-        items.append(
-            NextUpItem(
-                title=task.title,
-                why=" · ".join(reasons),
-                hint="t add · x complete",
+        candidates.append(
+            (
+                score,
+                NextUpItem(
+                    title=task.title,
+                    why=" · ".join(reasons),
+                    hint="t add · x complete",
+                ),
             )
         )
-    return items
+
+    if data.pinned_note_title:
+        candidates.append(
+            (
+                _SCORE_PINNED,
+                NextUpItem(
+                    title=data.pinned_note_title,
+                    why="pinned note — you flagged this to revisit",
+                    hint="3 Journal",
+                ),
+            )
+        )
+
+    candidates.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in candidates[:NEXT_UP_MAX]]
 
 
 def build_resume(data: ResumeInput, now: datetime) -> ResumeVM:
@@ -274,7 +353,7 @@ def build_resume(data: ResumeInput, now: datetime) -> ResumeVM:
         first_visit=first_visit,
         welcome_back=welcome_back,
         focus=_focus_label(data, now),
-        next_up=_next_up(data, now),
+        next_up=next_up_items(data, now),
         timeline=[_timeline_entry(row) for row in data.events[:TIMELINE_PREVIEW]],
         changes=data.changes,
         changes_total=data.changes_total,

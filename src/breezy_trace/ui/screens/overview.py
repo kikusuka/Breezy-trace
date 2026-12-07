@@ -52,6 +52,7 @@ class OverviewView:
         commits = recent_commits(path, limit=8)
         store = JournalStore(self.registry.db_path)
         notes = store.list_entries(project, limit=1)
+        pinned_notes = store.list_entries(project, limit=1, pinned=True)
         open_tasks = [row for row in store.list_tasks(project) if row["status"] == "open"]
         visits = list_visits(project.id, limit=5, db_path=self.registry.db_path)
         events = list_events(project.id, limit=8, db_path=self.registry.db_path)
@@ -79,6 +80,7 @@ class OverviewView:
             previous_visit_closed=(previous["closed_at_utc"] if previous is not None else None),
             last_note_title=notes[0]["title"] if notes else None,
             last_note_body=notes[0]["body"] if notes else None,
+            pinned_note_title=pinned_notes[0]["title"] if pinned_notes else None,
             since_commits=digest.total_commits if digest else 0,
             since_files=digest.files if digest else 0,
             since_added=digest.added if digest else 0,

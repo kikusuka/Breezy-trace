@@ -108,7 +108,7 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | Area | What it does |
 | --- | --- |
 | Project lobby | Browse registered projects, add an existing folder, create a project, clone a repository, or remove a project from Trace. |
-| Resume | Shows notes, open tasks, decisions, Git state, and recent local commits for the current project. |
+| Resume | Shows notes, open tasks, decisions, Git state, recent local commits, and a ranked "Next up" list that explains why each item made the cut. |
 | Metrics | Commit activity, authors, TODO/FIXME markers, and project metrics. |
 | Journal | Notes, tasks, and decisions stored in the local SQLite database. |
 | Git | Read-only working-tree status, staged and unstaged diff summaries, conflicts, stash count, branches, upstream state, and cached remote branches. |
