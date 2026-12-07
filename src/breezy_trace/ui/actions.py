@@ -24,8 +24,10 @@ from textual.widgets import DataTable
 from textual.widgets.data_table import RowDoesNotExist
 
 from breezy_trace.core.config import data_dir
+from breezy_trace.core.events import list_events, soft_delete_event
 from breezy_trace.core.lobby import FILTERS, SORT_ORDERS, cycle_order
 from breezy_trace.core.models import Project
+from breezy_trace.core.time import format_when
 from breezy_trace.services import actions, launchers
 from breezy_trace.services.demo import ensure_demo
 from breezy_trace.services.editor import NOTE_TEMPLATE, edit_text, parse_note_text
@@ -654,6 +656,50 @@ class TraceActions:
             return
         if done:
             self.notify(ui_copy.DECISION_REINSTATED)
+            self._render_view(self.current_view)
+        else:
+            self.notify(ui_copy.NOT_SAVED, severity="warning")
+
+    def action_delete_event(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        events = list_events(project.id, limit=30, db_path=self.registry.db_path)
+        if not events:
+            self.notify(ui_copy.NO_EVENTS_TO_DELETE)
+            return
+        self.push_screen(
+            ChoiceScreen(
+                ui_copy.DELETE_EVENT_PICK_TITLE,
+                [
+                    (
+                        row["id"],
+                        f"{format_when(row['ts_utc'], self._now())} · "
+                        f"{row['kind']} · {_clean(row['title'])}",
+                    )
+                    for row in events
+                ],
+            ),
+            lambda event_id: self._confirm_delete_event(project, event_id),
+        )
+
+    def _confirm_delete_event(self, project: Project, event_id: str | None) -> None:
+        if event_id is None:
+            return
+        self.push_screen(
+            ConfirmScreen(
+                ui_copy.DELETE_EVENT_PICK_TITLE,
+                [ui_copy.DELETE_EVENT_CONFIRM],
+                "Delete event",
+            ),
+            lambda confirmed: self._delete_event(project, event_id, bool(confirmed)),
+        )
+
+    def _delete_event(self, project: Project, event_id: str, confirmed: bool) -> None:
+        if not confirmed:
+            return
+        if soft_delete_event(event_id, db_path=self.registry.db_path):
+            self.notify(ui_copy.EVENT_DELETED)
             self._render_view(self.current_view)
         else:
             self.notify(ui_copy.NOT_SAVED, severity="warning")

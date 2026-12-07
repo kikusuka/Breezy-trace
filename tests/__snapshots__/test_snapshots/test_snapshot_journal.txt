@@ -14,17 +14,17 @@ Breezy Trace
 │ACTIVE DECISIONS (1)│
 │• Storage: Keep SQLite│
 ││
+│TIMELINE (4) — who did what, newest first│
+│just now  ◆ decision  Storage — Keep SQLite  ·  cli│
+│just now  ○ task      Wire up the picker — polish the flow  ·  cli│
+│just now  ● note      Chose SQLite — Local-first, no server.  ·  cli│
+│just now  • visit     Opened project  ·  you│
+││
 │Keys: n new note · N write a note in your editor · p pin one · t new task│
 │      d record decision · x complete a task · X reopen one · D supersede│
 │CLI: note TITLE · edit NOTE_ID · pin|unpin NOTE_ID · task TITLE [--priority high]│
 │CLI: done TASK_ID · reopen TASK_ID · decision TITLE DECISION [--supersedes ID]│
 │CLI: supersede OLD_ID NEW_ID · reinstate ID · decisions [--all] · journal · resume│
-││
-││
-││
-││
-││
-││
 ││
 ││
 ││

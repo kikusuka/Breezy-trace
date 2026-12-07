@@ -358,6 +358,16 @@ COMMANDS: tuple[KeyCommand, ...] = (
         palette_help="Move a superseded decision back to active.",
     ),
     KeyCommand(
+        "delete_event",
+        key=None,
+        label="Delete event",
+        views=PROJECT_VIEWS,
+        footer=False,
+        palette="project",
+        palette_title="Delete a timeline event",
+        palette_help="Soft-delete one timeline entry; the row is kept and restorable.",
+    ),
+    KeyCommand(
         "complete_task",
         "x",
         label="Done",
