@@ -198,6 +198,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace demo [--rebuild] [--no-open]` | Build the packaged demo project (`pomo-demo`, a week of commits and journal history) and open it; `--rebuild` wipes and reseeds it. |
 | `breezy-trace search QUERY [--kind note\|task\|decision] [--project NAME]` | Search notes, tasks, and decisions across every project (FTS5-ranked; repeat `--kind` to combine). |
 | `breezy-trace search --rebuild` | Rebuild the search index from the journal tables. |
+| `breezy-trace mcp` | Serve read-only project memory to MCP clients over stdio: projects, status, journal search, tasks, decisions, activity, commits, and the redacted handoff document. No writes, no network (ADR-006). |
 | `breezy-trace handoff [--out FILE]` | Markdown summary for any agent or teammate: next-up with reasons, focus, pinned notes, tasks, decisions, activity, commits. Secrets are redacted automatically. |
 | `breezy-trace --no-intro` | Skip the animated boot sequence (or set `BREEZY_TRACE_NO_INTRO=1`). |
 | `breezy-trace status` | Show read-only Git status. |
@@ -250,7 +251,7 @@ The application database is stored in the operating system's per-user applicatio
 
 Unregistering a project removes its registry record and associated journal data through SQLite foreign-key cascading. Back up the application data directory before manually changing or deleting it.
 
-Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts.
+Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts. `breezy-trace mcp` exposes the same local data to MCP clients as a child process over stdio — it is read-only, writes nothing, opens no ports, and only runs while a client keeps it alive.
 
 ## Shell prompt
 

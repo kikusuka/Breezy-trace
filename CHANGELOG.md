@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 Release candidate: a preview used to test the release process. The stable 0.3.0 follows. Normal installs (`pip install breezy-trace`) do not pick up pre-releases.
 
 ### Added
+- `breezy-trace mcp`: a read-only MCP server over stdio (ADR-006) exposing registered projects, per-project git/journal status, FTS journal search, tasks, decisions, timeline activity, recent commits, and the secret-redacted handoff document to MCP clients. No writes, no network, no new dependencies.
 - Standalone programs for six platforms: Windows x64/ARM64, macOS x64/ARM64, and Linux x64/ARM64.
 - CLI shortcuts: `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project like `open`, with registration, home-folder protection, and plain-folder confirmation.
 - Command palette (Ctrl+P and `:`) offers a searchable list of actions valid for the current screen, with "Go to <project name>" entries for registered projects; built-in Theme and screenshot entries removed, Quit kept.
