@@ -21,7 +21,9 @@ _TOKENISH = r"[A-Za-z0-9+/=_-]{12,}"
 _PATTERNS: tuple[tuple[str, re.Pattern[str], str | None], ...] = (
     (
         "private-key",
-        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\s]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"),
+        re.compile(
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[A-Za-z0-9+/=\s]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+        ),
         None,
     ),
     ("private-key-header", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"), None),
@@ -71,7 +73,9 @@ def redact_secrets(text: str) -> str:
             redacted = pattern.sub(template, redacted)
         elif kind == "assigned-secret":
             # Keep ``name =`` visible; blank only the value.
-            redacted = pattern.sub(lambda m: m.group(0)[: m.start(1) - m.start(0)] + "[redacted]", redacted)
+            redacted = pattern.sub(
+                lambda m: m.group(0)[: m.start(1) - m.start(0)] + "[redacted]", redacted
+            )
         else:
             redacted = pattern.sub("[redacted]", redacted)
     return redacted

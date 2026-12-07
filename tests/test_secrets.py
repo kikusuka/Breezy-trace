@@ -27,11 +27,7 @@ def test_find_secrets_ignores_prose_and_short_values() -> None:
 
 
 def test_find_secrets_covers_url_and_assigned_and_jwt() -> None:
-    text = (
-        "see https://user:s3cr3tpassw0rd@example.com/x "
-        "api_key=abcdef1234567890jwt "
-        f"auth: {JWT}"
-    )
+    text = f"see https://user:s3cr3tpassw0rd@example.com/x api_key=abcdef1234567890jwt auth: {JWT}"
     kinds = find_secrets(text)
     assert "url-credentials" in kinds
     assert "assigned-secret" in kinds
