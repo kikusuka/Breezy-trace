@@ -21,6 +21,7 @@ from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import TreeSitterCodeIndex
 from breezy_trace.services.registry import ProjectError, ProjectRegistry
 from breezy_trace.services.remotes import parse_remote_url
+from breezy_trace.services.secrets import find_secrets, redact_secrets
 
 
 def index_code(db_path: Path, project: Project) -> str:
@@ -124,7 +125,14 @@ def build_handoff(db_path: Path, project: Project) -> str:
     if hot:
         out += ["", "## Most changed files (30 days)"]
         out += [f"- `{name}` ({count} commits)" for name, count in hot]
-    return "\n".join(out) + "\n"
+    text = "\n".join(out) + "\n"
+    # Handoffs leave the machine (agents, chat, teammates): never let a
+    # credential-looking span through, and say so honestly (M21).
+    kinds = find_secrets(text)
+    if kinds:
+        text = redact_secrets(text)
+        text += f"\n_{len(kinds)} possible secret(s) redacted before export._\n"
+    return text
 
 
 def export_handoff(db_path: Path, project: Project, target_dir: Path) -> Path:
