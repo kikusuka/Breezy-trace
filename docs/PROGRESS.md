@@ -19,7 +19,8 @@
 - [x] M14 — Tasks v2 (merged via PR #58).
 - [x] M15 — Decisions v2 (merged via PR #59).
 - [x] M16 — Notes v2 (merged via PR #60).
-- [ ] M17 — FTS5 search (ready for review on `m17-fts5-search`).
+- [x] M17 — FTS5 search (merged via PR #61).
+- [ ] M18 — Opt-in Git hooks (ready for review on `m18-git-hooks`).
 
 ## M0 notes
 
