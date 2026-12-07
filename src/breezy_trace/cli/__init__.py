@@ -4,6 +4,7 @@ import argparse
 import os
 import sqlite3
 import sys
+from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from breezy_trace.cli.output import emit_json, emit_kv, emit_rows, jsonable
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
+from breezy_trace.core.events import record_event
 from breezy_trace.core.models import Project
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services import integrate
@@ -36,9 +38,17 @@ from breezy_trace.services.focus import (
 from breezy_trace.services.git import (
     branch_intelligence,
     commits_between,
+    head_commit,
+    hooks_dir,
     inspect_details,
     inspect_status,
     recent_commits,
+)
+from breezy_trace.services.hooks import (
+    MANAGED_HOOKS,
+    hook_status,
+    install_hooks,
+    uninstall_hooks,
 )
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.metrics import find_todos
@@ -366,7 +376,51 @@ def build_parser() -> argparse.ArgumentParser:
     focus_list = focus_commands.add_parser("list", help="List recent focus sessions.")
     focus_list.add_argument("--all", action="store_true", help="Include every project.")
     _add_output_flags(focus_list)
+
+    hooks = commands.add_parser(
+        "hooks", help="Install or remove opt-in Git hooks for this project."
+    )
+    hooks_commands = hooks.add_subparsers(dest="hooks_command", required=True)
+    hooks_commands.add_parser("install", help="Write post-commit/post-merge hooks.")
+    hooks_commands.add_parser("uninstall", help="Remove Breezy Trace-managed hooks.")
+    hooks_commands.add_parser("status", help="Show hook state for this project.")
+
+    hook = commands.add_parser("hook", help="Record a Git hook event (used by installed hooks).")
+    hook.add_argument("name", choices=("post-commit", "post-merge"))
     return parser
+
+
+def _record_hook_event(registry: ProjectRegistry, hook_name: str) -> None:
+    """Append a ``commit``/``merge`` event for the hook that just ran (ADR-007).
+
+    Called by installed Git hooks with the repository as the working
+    directory. Silent no-op when the project is unregistered, HEAD is
+    unborn, or Git is unavailable.
+    """
+    project = registry.find_by_path(Path.cwd())
+    if project is None:
+        return
+    head = head_commit(Path.cwd())
+    if head is None:
+        return
+    where = f" on {head['branch']}" if head["branch"] else ""
+    if hook_name == "post-commit":
+        kind, title = "commit", head["subject"] or f"Commit {head['sha'][:7]}"
+        body = f"{head['sha'][:7]}{where}"
+    else:
+        kind = "merge"
+        title = f"Merged into {head['branch']}" if head["branch"] else "Git merge completed"
+        body = f"{head['sha'][:7]} · {head['subject']}"
+    record_event(
+        project.id,
+        kind,
+        "git",
+        title,
+        body,
+        ref=head["sha"],
+        meta={"sha": head["sha"], "branch": head["branch"], "hook": hook_name},
+        db_path=registry.db_path,
+    )
 
 
 def _link_focus_commits(db_path: Path, session_id: str) -> int:
@@ -738,6 +792,13 @@ def main() -> None:
         _open_shortcut(parser, args, registry, shortcut)
         return
 
+    if args.command == "hook":
+        # Internal: invoked by installed Git hooks. Observers only — every
+        # failure path exits quietly so Git is never blocked (ADR-007).
+        with suppress(Exception):
+            _record_hook_event(registry, args.name)
+        return
+
     if args.command in {
         "note",
         "edit",
@@ -758,6 +819,7 @@ def main() -> None:
         "handoff",
         "todos",
         "focus",
+        "hooks",
     }:
         project = _current_project(parser, registry)
         store = JournalStore(registry.db_path)
@@ -1225,6 +1287,40 @@ def main() -> None:
                                 f"{format_when(row['started_at_utc'])}  "
                                 f"{label}  [{state}{commits}]  {row['id'][:8]}"
                             )
+            elif args.command == "hooks":
+                hooks_path = hooks_dir(Path(project.path))
+                if hooks_path is None:
+                    parser.error("Could not locate this repository's hooks directory.")
+                if args.hooks_command == "install":
+                    results = install_hooks(hooks_path)
+                    installed = [name for name, state in results.items() if state == "installed"]
+                    foreign = [name for name, state in results.items() if state == "foreign"]
+                    if installed:
+                        print(f"Installed hooks: {', '.join(installed)}.")
+                    for name in foreign:
+                        print(
+                            f"Skipped {name}: a non-Breezy Trace hook already exists "
+                            "there; chain it manually if you want both.",
+                            file=sys.stderr,
+                        )
+                    if not installed and not foreign:
+                        print("Hooks are already installed.")
+                elif args.hooks_command == "uninstall":
+                    removed = uninstall_hooks(hooks_path)
+                    print(
+                        f"Removed hooks: {', '.join(removed)}."
+                        if removed
+                        else "No Breezy Trace hooks were installed."
+                    )
+                else:
+                    for name in MANAGED_HOOKS:
+                        state = hook_status(hooks_path, name)
+                        label = {
+                            "ours": "installed",
+                            "foreign": "foreign hook present",
+                            "missing": "not installed",
+                        }[state]
+                        print(f"{name}: {label}")
             elif args.command == "handoff":
                 text = build_handoff(registry.db_path, project)
                 if args.out:

@@ -176,6 +176,49 @@ def commits_between(path: Path, start: str, end: str, limit: int = 100) -> list[
     return commits
 
 
+def hooks_dir(path: Path) -> Path | None:
+    """The repository's hooks directory (``git rev-parse --git-path hooks``).
+
+    Resolves correctly for linked worktrees and submodules, where ``.git``
+    is a file pointing at the real git dir. Returns ``None`` outside a
+    repository or when Git is unavailable.
+    """
+    command = _run(path, "rev-parse", "--git-path", "hooks")
+    if command is None or command.returncode != 0:
+        return None
+    hooks = command.stdout.strip()
+    if not hooks:
+        return None
+    candidate = Path(hooks)
+    if not candidate.is_absolute():
+        candidate = path / candidate
+    return candidate
+
+
+def head_commit(path: Path) -> dict[str, str] | None:
+    """HEAD's full sha, subject and branch, or ``None`` when unavailable."""
+    command = _run(
+        path,
+        "log",
+        "-1",
+        "--format=%H%x1f%s",
+    )
+    branch_command = _run(path, "rev-parse", "--abbrev-ref", "HEAD")
+    if command is None or command.returncode != 0:
+        return None
+    parts = command.stdout.strip().split("\x1f", 1)
+    if len(parts) != 2 or not parts[0]:
+        return None
+    branch = ""
+    if branch_command is not None and branch_command.returncode == 0:
+        branch = _clean_terminal_text(branch_command.stdout.strip())
+    return {
+        "sha": parts[0],
+        "subject": _clean_terminal_text(parts[1]),
+        "branch": branch,
+    }
+
+
 def inspect_details(path: Path) -> dict[str, object]:
     """Return additional read-only Git signals for a project overview."""
     status = _run(path, "status", "--porcelain=v1", "-z", "--untracked-files=all")

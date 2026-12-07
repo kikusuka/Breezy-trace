@@ -15,7 +15,7 @@ Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps
 - **Git-native:** Git remains the source of truth for repository and commit state.
 - **No AI dependency:** core features are deterministic and require no model keys or network access.
 - **Honest evidence:** manually recorded context is not presented as automatically detected agent activity.
-- **Safe by default:** Breezy Trace reads Git state; it does not commit, pull, push, reset, stash, or discard changes.
+- **Safe by default:** Breezy Trace reads Git state; it does not commit, pull, push, reset, stash, or discard changes. Git hooks that record commits to the timeline are strictly opt-in (`breezy-trace hooks install` or the palette's "Install Git hooks") and can never block a Git operation — they discard output and always exit 0.
 - **No telemetry:** the application does not send project data to Breezy Labs.
 
 ## Requirements
@@ -228,6 +228,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace focus stop` | End the open focus session and link the commits made during it. |
 | `breezy-trace focus link [--all]` | Backfill commit links for ended sessions (idempotent). |
 | `breezy-trace focus list [--all]` | List recent sessions with linked-commit counts; `--all` spans every project. |
+| `breezy-trace hooks install` | Opt in to Git hooks: `post-commit`/`post-merge` record timeline events. Foreign hooks are never touched. |
+| `breezy-trace hooks status` | Show whether the managed hooks are installed, foreign, or missing. |
+| `breezy-trace hooks uninstall` | Remove only the Breezy Trace-managed hook files. |
 | `breezy-trace decision "Title" "Decision" [--supersedes ID]` | Record a project decision, optionally replacing an earlier one. |
 | `breezy-trace decisions [--all]` | List active decisions (`--all` includes superseded history). |
 | `breezy-trace supersede <old-id> <new-id>` | Mark one decision as replaced by another. |

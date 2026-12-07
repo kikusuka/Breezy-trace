@@ -35,7 +35,8 @@ from breezy_trace.services.focus import (
     link_session_commits,
     start_focus,
 )
-from breezy_trace.services.git import commits_between
+from breezy_trace.services.git import commits_between, hooks_dir
+from breezy_trace.services.hooks import install_hooks, uninstall_hooks
 from breezy_trace.services.journal import JournalStore, parse_search_filter
 from breezy_trace.services.registry import ProjectError
 from breezy_trace.services.remotes import list_remotes, primary_remote
@@ -816,6 +817,33 @@ class TraceActions:
                     )
                 ),
             )
+
+    def _set_hooks(self, install: bool) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        hooks_path = hooks_dir(Path(project.path))
+        if hooks_path is None:
+            self.notify(ui_copy.HOOKS_NOT_A_REPO, severity="warning")
+            return
+        try:
+            if install:
+                results = install_hooks(hooks_path)
+                if any(state != "foreign" for state in results.values()):
+                    self.notify(ui_copy.HOOKS_INSTALLED)
+                else:
+                    self.notify(ui_copy.HOOKS_ALREADY_INSTALLED)
+            else:
+                removed = uninstall_hooks(hooks_path)
+                self.notify(ui_copy.HOOKS_REMOVED if removed else ui_copy.HOOKS_NONE_INSTALLED)
+        except OSError as error:
+            self.notify(str(error) or "Git hooks failed", severity="error")
+
+    def action_install_hooks(self) -> None:
+        self._set_hooks(install=True)
+
+    def action_uninstall_hooks(self) -> None:
+        self._set_hooks(install=False)
 
     def action_import_todos(self) -> None:
         project = self._project_for_action()
