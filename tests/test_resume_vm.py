@@ -68,9 +68,12 @@ def test_next_up_surfaces_priority_and_due_reasons():
         OpenTask("later", "2026-02-07T00:00:00+00:00", due="2026-03-01"),
     ]
     vm = build_resume(_base(open_tasks=tasks), NOW)
-    assert "high priority" in vm.next_up[0].why
+    # Overdue (normal) outranks high-priority undated; both outrank a
+    # normal-priority future due date. The `why` strings carry the inputs.
+    assert [item.title for item in vm.next_up] == ["overdue", "urgent", "later"]
+    assert "overdue · due 2026-02-09" in vm.next_up[0].why
     assert "added" in vm.next_up[0].why
-    assert "overdue · due 2026-02-09" in vm.next_up[1].why
+    assert "high priority" in vm.next_up[1].why
     assert "due 2026-03-01" in vm.next_up[2].why
     assert (
         "due today"
@@ -155,3 +158,53 @@ def test_focus_label_without_session_is_none():
 def test_focus_label_just_started():
     vm = build_resume(_base(focus_started="2026-02-10T11:59:30+00:00"), NOW)
     assert vm.focus == "In focus · just started"
+
+
+def test_next_up_merge_conflicts_outrank_everything():
+    vm = build_resume(
+        _base(
+            conflicts=2,
+            changes_total=5,
+            open_tasks=[OpenTask("urgent", "2026-02-09T00:00:00+00:00", priority="high")],
+        ),
+        NOW,
+    )
+    assert vm.next_up[0].title == "2 merge conflicts to resolve"
+    assert "unresolved merge conflicts" in vm.next_up[0].why
+    # Conflicts suppress the generic uncommitted-changes suggestion.
+    assert all("uncommitted" not in item.title for item in vm.next_up)
+
+
+def test_next_up_uncommitted_changes_explained():
+    vm = build_resume(_base(changes_total=4, staged=1, modified=2, untracked=1), NOW)
+    assert vm.next_up[0].title == "4 uncommitted changes"
+    assert "uncommitted work" in vm.next_up[0].why
+    assert vm.next_up[0].hint == "4 Git"
+
+
+def test_next_up_falls_back_to_status_counts_without_changes_total():
+    vm = build_resume(_base(staged=0, modified=2, untracked=0), NOW)
+    assert vm.next_up[0].title == "2 uncommitted changes"
+
+
+def test_next_up_pinned_note_is_last_resort():
+    tasks = [OpenTask(f"task {i}", "2026-02-09T00:00:00+00:00") for i in range(3)]
+    vm = build_resume(_base(open_tasks=tasks, pinned_note_title="weekly rollup"), NOW)
+    # Three equal-scored tasks fill the cap; the pinned note waits its turn.
+    assert all(item.title != "weekly rollup" for item in vm.next_up)
+    vm = build_resume(_base(open_tasks=tasks[:1], pinned_note_title="weekly rollup"), NOW)
+    titles = [item.title for item in vm.next_up]
+    assert titles[-1] == "weekly rollup"
+    assert "pinned note" in vm.next_up[-1].why
+    assert vm.next_up[-1].hint == "3 Journal"
+
+
+def test_next_up_uncommitted_outranks_only_low_undated_tasks():
+    tasks = [
+        OpenTask("low", "2026-02-09T00:00:00+00:00", priority="low"),
+        OpenTask("normal", "2026-02-09T00:00:00+00:00"),
+    ]
+    vm = build_resume(_base(open_tasks=tasks, changes_total=2), NOW)
+    titles = [item.title for item in vm.next_up]
+    # normal (300) > uncommitted (250) > low (100)
+    assert titles == ["normal", "2 uncommitted changes", "low"]
