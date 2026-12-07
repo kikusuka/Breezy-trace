@@ -21,8 +21,8 @@
 - [x] M16 — Notes v2 (merged via PR #60).
 - [x] M17 — FTS5 search (merged via PR #61).
 - [x] M18 — Opt-in Git hooks (merged via PR #62).
-- [ ] M19 — Explainable next-up (ready for review on `m19-next-up`).
-- [ ] M20 — Standup/weekly review (ready for review on `m20-weekly-review`, stacked on M19).
+- [x] M19 — Explainable next-up (merged via PR #63).
+- [ ] M20 — Standup/weekly review (ready for review on `m20-weekly-review`).
 
 ## M0 notes
 
