@@ -1030,10 +1030,9 @@ def main() -> None:
                             f"{polyglot['stale_files_removed']} stale files removed."
                         )
                     else:
-                        print(
-                            "Other languages not indexed. Install optional support with: "
-                            "pip install 'breezy-trace[code]'"
-                        )
+                        from breezy_trace.services.updater import code_extra_hint
+
+                        print(f"Other languages not indexed. {code_extra_hint().capitalize()}.")
                 elif args.code_command == "calls":
                     records = PythonCallGraph().scan(project, query=args.query, limit=args.limit)
                     mode = _output_mode(args)
@@ -1091,10 +1090,15 @@ def main() -> None:
                         print("Optional Tree-sitter languages:")
                         for language, extensions in LANGUAGE_EXTENSIONS.items():
                             print(f"- {language}: {', '.join(sorted(extensions))}")
+                        tree_sitter = TreeSitterCodeIndex.available()
                         print(
                             "Tree-sitter package: "
-                            + ("installed" if TreeSitterCodeIndex.available() else "not installed")
+                            + ("installed" if tree_sitter else "not installed")
                         )
+                        if not tree_sitter:
+                            from breezy_trace.services.updater import code_extra_hint
+
+                            print(code_extra_hint().capitalize() + ".")
                 elif args.code_command == "search":
                     results = code_index.search(project, args.query, args.limit)
                     mode = _output_mode(args)

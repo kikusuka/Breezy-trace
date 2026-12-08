@@ -256,13 +256,45 @@ def is_newer(latest: str, current: str) -> bool:
     return latest_rank > current_rank
 
 
+def _install_method_or_none() -> InstallMethod | None:
+    """Best-effort install-method detection; ``None`` when it cannot be determined."""
+    try:
+        return detect_install_method()
+    except Exception:  # noqa: BLE001 - advice must never break the caller
+        return None
+
+
+def _update_advice(method: InstallMethod | None) -> str:
+    """The right next step for a newer version on this install method."""
+    if method is InstallMethod.STANDALONE:
+        return "download the latest release from the Breezy Trace GitHub releases page"
+    if method is InstallMethod.EDITABLE:
+        return "update your checkout and reinstall it (git pull, then pip install -e .)"
+    return "breezy-trace update"
+
+
+def code_extra_hint() -> str:
+    """How to get multi-language indexing on this install method."""
+    method = _install_method_or_none()
+    if method is InstallMethod.STANDALONE:
+        return "standalone builds index Python files only"
+    if method is InstallMethod.EDITABLE:
+        return "run `pip install -e '.[code]'` in the checkout"
+    if method is InstallMethod.UV_TOOL:
+        return "run `uv tool install --force 'breezy-trace[code]'`"
+    if method is InstallMethod.PIPX:
+        return "run `pipx install --force 'breezy-trace[code]'`"
+    return "run `pip install 'breezy-trace[code]'`"
+
+
 def check_for_update() -> int:
     """Check PyPI once and report whether a newer version exists."""
 
     try:
         latest = fetch_latest_version()
+        method = _install_method_or_none()
         if is_newer(latest, __version__):
-            status = "A newer version is available. Update with: breezy-trace update"
+            status = f"A newer version is available. Update with: {_update_advice(method)}"
         elif is_newer(__version__, latest):
             status = "Your installed version is newer than the latest PyPI release."
         else:
@@ -273,6 +305,8 @@ def check_for_update() -> int:
 
     print(f"Installed: {__version__}")
     print(f"Latest on PyPI: {latest}")
+    if method is not None:
+        print(f"Install method: {describe_install_method(method)}")
     print(status)
     print("This check sent one request to pypi.org and no project data.")
     return 0

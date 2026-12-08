@@ -23,6 +23,12 @@ Standalone installs have the following characteristics:
   version instead
 - Self-update is not supported; you must download the latest release
   manually
+- Multi-language code indexing is not bundled: `code index` covers
+  Python files only. `code calls`, `code search`, `code impact` and
+  the other code tools work on the Python index; `breezy-trace doctor`
+  reports this as the `code-extra` warning. For tree-sitter indexing of
+  other languages, install Breezy Trace from PyPI with the [code] extra
+  instead (see the main README).
 
 ------------------------------------------------------------
 2. Running the binary

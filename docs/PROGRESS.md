@@ -33,7 +33,8 @@
 - [x] M29 — Impact analysis (merged via PR #73).
 - [x] M30 — Test-run memory (merged via PR #74).
 - [x] M31 — Remote-only projects (merged via PR #75).
-- [ ] M32 — Reach/doctor (in progress on `m32-doctor`).
+- [x] M32 — Reach/doctor (merged via PR #76).
+- [ ] M33 — Distribution (in progress on `m33-distribution`).
 
 ## M0 notes
 
@@ -134,6 +135,10 @@ M31 adds opt-in remote-only projects per ADR-010 (`docs/adr/010-remote-only-proj
 ## M32 notes
 
 M32 adds `breezy-trace doctor` — the "is this install healthy and can agents actually reach the data?" command. `services/doctor.py` runs nine checks and reports each as `ok`/`warn`/`fail` with a one-line detail: Python version (warn below 3.11), Breezy Trace version, data dir, database (exists / schema version / `quick_check` integrity — a missing db is an honest warn since it's created on first use), Git availability, FTS5 support, the optional `[code]` extra, registered projects (missing local folders warn, remote-only projects skipped), and `mcp-reach` — a real probe that spawns `breezy-trace mcp` over stdio and verifies `initialize` + `tools/list` answer, so a broken entry point or server crash surfaces here instead of inside an agent client. Any `fail` prints "N check(s) failed" and exits 1 for scripting; output supports `--plain`/`--json` like other read commands. No schema change, no network, no ports. CLI wiring: `doctor` parser + dispatch in `cli/__init__.py`; README command table and CHANGELOG updated. Tests: 5 in `test_doctor.py` (all-checks-present with live MCP probe, missing-folder/remote-skip project problems, render marks, CLI `--json`/`--plain` envelope, non-zero exit on injected failure). Fresh verification in a new venv (`pip install -e .[dev]`): 566 collected, exit 0 in both dev and fresh-venv suites, 13/13 text snapshots, ruff clean, build + twine PASSED, clean-wheel smoke verified `doctor` end-to-end including the stdio MCP probe against the installed wheel (8 tools reachable).
+
+## M33 notes
+
+M33 is the distribution milestone — no new feature surface, just closing the gaps where install method changed the right advice. `services/updater.py` gains `_install_method_or_none()` (best-effort `detect_install_method`, never raises), `_update_advice(method)` and `code_extra_hint()`. `check_for_update` now detects the install method, prints an "Install method:" line, and tailors the "Update with:" advice: standalone/frozen builds are pointed at the GitHub releases page (previously told to run `breezy-trace update`, which refuses them), editable checkouts are told to `git pull` + reinstall, pip/uv-tool/pipx keep `breezy-trace update`. `code_extra_hint()` returns the correct `[code]`-extra command per installer — `uv tool install --force 'breezy-trace[code]'`, `pipx install --force 'breezy-trace[code]'`, `pip install -e '.[code]'` for checkouts, plain `pip install` otherwise, and "standalone builds index Python files only" for frozen binaries. Consumers: `code index`'s missing-tree-sitter message, `code languages`' not-installed line, and `doctor`'s `code-extra` warning all use the hint; `doctor` also gained an `install` check reporting the detected method via `describe_install_method` (editable/standalone annotated as self-update-n/a). Docs: `packaging/README-STANDALONE.txt` now states the Python-only indexing limitation up front; `RELEASING.md` checklist covers the binaries workflow (`--version`/`--help`/`--self-test` on five targets), `SHA256SUMS.txt` generation/spot-check, and a `doctor` smoke step. No schema change, no new dependencies, no new network behavior (`update --check` still sends exactly one PyPI request). Tests: 8 new in `test_updater.py` (per-method check advice incl. standalone/editable/undetectable, parametrized `code_extra_hint` for all five methods + failure fallback) and the doctor check-name set extended with `install`. Fresh verification in a new venv (`pip install -e .[dev]`): 575 collected, exit 0 in both dev and fresh-venv suites, 13/13 text snapshots, ruff clean, build + twine PASSED, clean-wheel smoke verified `doctor` reports `plain pip` with the matching `[code]` hint.
 
 ## M30 notes
 

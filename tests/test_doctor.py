@@ -27,6 +27,7 @@ def test_run_doctor_reports_all_checks(tmp_path: Path, monkeypatch) -> None:
         "git",
         "fts5",
         "code-extra",
+        "install",
         "projects",
         "mcp-reach",
     }
