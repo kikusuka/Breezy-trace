@@ -174,3 +174,20 @@ def test_timeline_delete_and_restore(tmp_path: Path, monkeypatch, capsys) -> Non
     assert "restored" in capsys.readouterr().out
     _run_cli(monkeypatch, ["breezy-trace", "timeline"])
     assert "Doomed note" in capsys.readouterr().out
+
+
+def test_context_command_prints_and_writes(tmp_path: Path, monkeypatch, capsys) -> None:
+    _isolate_data(monkeypatch, tmp_path)
+    repo = _repo(tmp_path / "repo")
+    ProjectRegistry().register(repo)
+    monkeypatch.chdir(repo)
+
+    _run_cli(monkeypatch, ["breezy-trace", "context"])
+    out = capsys.readouterr().out
+    assert "# repo — agent context" in out
+    assert "## Commands" in out
+
+    target = tmp_path / "AGENTS.local.md"
+    _run_cli(monkeypatch, ["breezy-trace", "context", "--out", str(target)])
+    assert "Wrote" in capsys.readouterr().out
+    assert "agent context" in target.read_text(encoding="utf-8")

@@ -24,6 +24,7 @@ from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services import integrate
 from breezy_trace.services.actions import (
+    build_context,
     build_handoff,
     clone_project,
     create_project,
@@ -183,6 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
         "handoff", help="Print a Markdown summary to paste into any agent or hand to a teammate."
     )
     handoff.add_argument("--out", type=Path, help="Write the summary to this file instead.")
+    context = commands.add_parser(
+        "context",
+        help="Generate a safe agent context file (curated state, secrets redacted).",
+    )
+    context.add_argument("--out", type=Path, help="Write the file here instead of printing it.")
     todos = commands.add_parser(
         "todos", help="List TODO/FIXME comments in tracked files, or turn them into tasks."
     )
@@ -931,6 +937,7 @@ def main() -> None:
         "activity",
         "code",
         "handoff",
+        "context",
         "todos",
         "focus",
         "hooks",
@@ -1441,6 +1448,13 @@ def main() -> None:
                         print(f"{name}: {label}")
             elif args.command == "handoff":
                 text = build_handoff(registry.db_path, project)
+                if args.out:
+                    args.out.write_text(text, encoding="utf-8")
+                    print(f"Wrote {args.out}")
+                else:
+                    print(text, end="")
+            elif args.command == "context":
+                text = build_context(registry.db_path, project)
                 if args.out:
                     args.out.write_text(text, encoding="utf-8")
                     print(f"Wrote {args.out}")

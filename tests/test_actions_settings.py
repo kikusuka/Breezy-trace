@@ -160,3 +160,44 @@ def test_handoff_shows_open_focus_session(tmp_path: Path) -> None:
 
     end_focus(session_id, db_path=db)
     assert "## Focus" not in actions.build_handoff(db, project)
+
+
+def test_context_file_is_curated_and_redacted(tmp_path: Path) -> None:
+    db = tmp_path / "trace.sqlite3"
+    registry = ProjectRegistry(db)
+    project = registry.register(_repo(tmp_path / "proj"))
+    (tmp_path / "proj" / "pyproject.toml").write_text("[tool.pytest]\n", encoding="utf-8")
+    store = JournalStore(db)
+    store.add_task(project, "Context task", priority="high")
+    store.add_decision(project, "Context call", "keep it local")
+    note_id = store.add_note(project, "Pinned", "deploy key AKIAIOSFODNN7EXAMPLE")
+    store.set_note_pinned(project, note_id, True)
+    store.add_note(project, "leaky", "never included in the context file")
+
+    text = actions.build_context(db, project)
+    for expected in (
+        "# proj — agent context",
+        "## Project",
+        "## Commands",
+        "pytest",
+        "## Next up",
+        "**Context task**",
+        "## Open tasks",
+        "- [ ] Context task (high)",
+        "## Active decisions",
+        "**Context call**: keep it local",
+        "## Pinned notes",
+        "## Refresh",
+        "breezy-trace handoff",
+    ):
+        assert expected in text
+    # Curated: no timeline/activity dump, no superseded decision, no note list.
+    assert "## Recent activity" not in text
+    assert "## Latest notes" not in text
+    # Safe: the credential-looking span is redacted before export.
+    assert "AKIAIOSFODNN7EXAMPLE" not in text
+    assert "[redacted]" in text
+    assert "redacted before export" in text
+
+    exported = actions.export_context(db, project, tmp_path / "ctx")
+    assert exported.name == "proj-agent-context.md" and exported.exists()
