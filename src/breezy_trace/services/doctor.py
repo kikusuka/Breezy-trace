@@ -99,10 +99,12 @@ def _check_fts5() -> Check:
 def _check_code_extra() -> Check:
     if TreeSitterCodeIndex.available():
         return Check("code-extra", "ok", "tree-sitter language pack installed")
+    from breezy_trace.services.updater import code_extra_hint
+
     return Check(
         "code-extra",
         "warn",
-        "multi-language indexing not installed (pip install 'breezy-trace[code]')",
+        f"multi-language indexing not installed ({code_extra_hint()})",
     )
 
 
@@ -134,6 +136,25 @@ def _project_problems(projects: list[Project]) -> list[str]:
 def _is_git_worktree(path: Path) -> bool:
     """True when ``path`` sits inside a Git worktree (e.g. a subdirectory)."""
     return any((candidate / ".git").exists() for candidate in (path, *path.parents))
+
+
+def _check_install() -> Check:
+    from breezy_trace.services.updater import (
+        InstallMethod,
+        describe_install_method,
+        detect_install_method,
+    )
+
+    try:
+        method = detect_install_method()
+    except Exception as error:  # noqa: BLE001 - diagnostics report anything
+        return Check("install", "warn", f"could not detect install method: {error}")
+    detail = describe_install_method(method)
+    if method is InstallMethod.EDITABLE:
+        detail += " (self-update not applicable)"
+    elif method is InstallMethod.STANDALONE:
+        detail += " (self-update not supported; download new releases)"
+    return Check("install", "ok", detail)
 
 
 def _check_mcp_reach(registry: ProjectRegistry) -> Check:
@@ -195,6 +216,7 @@ def run_doctor(registry: ProjectRegistry | None = None) -> list[Check]:
         _check_git(),
         _check_fts5(),
         _check_code_extra(),
+        _check_install(),
         _check_projects(registry),
         _check_mcp_reach(registry),
     ]
