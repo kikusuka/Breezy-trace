@@ -15,7 +15,11 @@ from typing import Any
 
 from breezy_trace.core.database import connect
 from breezy_trace.core.models import Project
-from breezy_trace.services.code_index import git_source_paths, read_source_file
+from breezy_trace.services.code_index import (
+    git_source_paths,
+    read_source_file,
+    source_fingerprint,
+)
 
 LANGUAGE_EXTENSIONS = {
     "javascript": {".js", ".mjs", ".cjs", ".jsx"},
@@ -157,6 +161,22 @@ class TreeSitterCodeIndex:
                 language = next(
                     name for name, extensions in LANGUAGE_EXTENSIONS.items() if suffix in extensions
                 )
+                fingerprint = source_fingerprint(root, relative)
+                previous = connection.execute(
+                    "SELECT content_hash, mtime_ns, size_bytes FROM code_indexed_files "
+                    "WHERE project_id = ? AND path = ?",
+                    (project.id, relative),
+                ).fetchone()
+                if (
+                    previous
+                    and fingerprint is not None
+                    and previous["mtime_ns"] == fingerprint[0]
+                    and previous["size_bytes"] == fingerprint[1]
+                ):
+                    current_paths.add(relative)
+                    unchanged += 1
+                    continue
+
                 raw = read_source_file(root, relative)
                 if raw is None:
                     skipped += 1
@@ -164,12 +184,15 @@ class TreeSitterCodeIndex:
 
                 current_paths.add(relative)
                 digest = hashlib.sha256(raw).hexdigest()
-                previous = connection.execute(
-                    "SELECT content_hash FROM code_indexed_files WHERE project_id = ? AND path = ?",
-                    (project.id, relative),
-                ).fetchone()
                 if previous and previous["content_hash"] == digest:
                     unchanged += 1
+                    if fingerprint is not None:
+                        with connection:
+                            connection.execute(
+                                "UPDATE code_indexed_files SET mtime_ns = ?, size_bytes = ? "
+                                "WHERE project_id = ? AND path = ?",
+                                (*fingerprint, project.id, relative),
+                            )
                     continue
 
                 try:
@@ -197,15 +220,26 @@ class TreeSitterCodeIndex:
                     connection.execute(
                         """
                         INSERT INTO code_indexed_files
-                        (project_id, path, content_hash, indexed_at, parse_error, language)
-                        VALUES (?, ?, ?, datetime('now'), ?, ?)
+                        (project_id, path, content_hash, indexed_at, parse_error, language,
+                         mtime_ns, size_bytes)
+                        VALUES (?, ?, ?, datetime('now'), ?, ?, ?, ?)
                         ON CONFLICT(project_id, path) DO UPDATE SET
                             content_hash = excluded.content_hash,
                             indexed_at = excluded.indexed_at,
                             parse_error = excluded.parse_error,
-                            language = excluded.language
+                            language = excluded.language,
+                            mtime_ns = excluded.mtime_ns,
+                            size_bytes = excluded.size_bytes
                         """,
-                        (project.id, relative, digest, parse_error, language),
+                        (
+                            project.id,
+                            relative,
+                            digest,
+                            parse_error,
+                            language,
+                            fingerprint[0] if fingerprint else None,
+                            fingerprint[1] if fingerprint else None,
+                        ),
                     )
                     connection.executemany(
                         """

@@ -43,6 +43,9 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.close()
 
     with sqlite3.connect(path) as connection:
+        if version < 13:
+            for column in ("mtime_ns", "size_bytes"):
+                connection.execute(f"ALTER TABLE code_indexed_files DROP COLUMN {column}")
         if version < 12:
             connection.execute("DROP TABLE IF EXISTS search_fts")
         if version < 11:
@@ -74,7 +77,7 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.execute(f"PRAGMA user_version = {version}")
 
 
-@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_version: int) -> None:
     path = tmp_path / f"legacy-v{old_version}.sqlite3"
     _make_legacy_database(path, old_version)
@@ -121,11 +124,14 @@ def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_versio
         entry_columns = {row[1] for row in connection.execute("PRAGMA table_info(journal_entries)")}
         assert "pinned" in entry_columns
 
-        # The FTS5 index exists and was backfilled from the seeded note.
+        # The FTS5 index exists; upgrades through v12 re-backfilled it from the
+        # seeded note. A v12→v13 migration touches no journal data, so the
+        # fixture's post-connect seed is honestly absent there.
         fts_rows = connection.execute(
             "SELECT kind, ref FROM search_fts WHERE ref = 'note-1'"
         ).fetchall()
-        assert [(row["kind"], row["ref"]) for row in fts_rows] == [("note", "note-1")]
+        expected_fts = [("note", "note-1")] if old_version < 12 else []
+        assert [(row["kind"], row["ref"]) for row in fts_rows] == expected_fts
 
         assert (
             connection.execute("SELECT name FROM projects WHERE id = 'project-1'").fetchone()[0]

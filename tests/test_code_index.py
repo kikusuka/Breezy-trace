@@ -194,3 +194,39 @@ def test_source_reader_enforces_byte_limit_without_full_read(tmp_path: Path, mon
 
     assert code_index_module.read_source_file(root, "small.py") == b"1234"
     assert code_index_module.read_source_file(root, "large.py") is None
+
+
+def test_incremental_index_skips_reads_on_stat_hit(tmp_path: Path, monkeypatch) -> None:
+    import breezy_trace.services.code_index as code_index_module
+
+    root, project, db_path = make_project(tmp_path)
+    (root / "sample.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+    index = PythonCodeIndex(db_path)
+    assert index.index(project)["files_indexed"] == 1
+
+    calls = 0
+    real_read = code_index_module.read_source_file
+
+    def counting_read(root_arg, relative):
+        nonlocal calls
+        calls += 1
+        return real_read(root_arg, relative)
+
+    monkeypatch.setattr(code_index_module, "read_source_file", counting_read)
+
+    # Second run: stat fingerprint matches — no file is read at all.
+    summary = index.index(project)
+    assert calls == 0
+    assert summary["files_unchanged"] == 1
+
+    # Touch the file (mtime changes) → hash path re-reads, content same → unchanged.
+    (root / "sample.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
+    os.utime(root / "sample.py", ns=(os.stat(root / "sample.py").st_atime_ns, 1))
+    summary = index.index(project)
+    assert calls >= 1
+    assert summary["files_unchanged"] == 1
+
+    # Real edit → re-indexed.
+    (root / "sample.py").write_text("def hello():\n    return 2\n", encoding="utf-8")
+    summary = index.index(project)
+    assert summary["files_indexed"] == 1
