@@ -32,6 +32,10 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+## [1.0.0rc1] - 2026-12-08
+
+Release candidate for 1.0 — the first release candidate cut after the full Q1–Q4 roadmap. The stability promise lives in [docs/STABILITY.md](docs/STABILITY.md): local-first data ownership, safe forward-only migrations with automatic pre-migration backups, a versioned `--json` envelope (ADR-011), stable MCP read tools, honest degradation, and the dependency policy (ADR-012). Pre-releases are not installed by `pip install breezy-trace` by default; the stable 1.0.0 follows after release-candidate feedback.
+
 ### Added
 - MCP client guide (M34): new `docs/MCP.md` documents the stdio server end to end — the eight read tools and the four `--allow-writes` journal tools, the data boundary (local SQLite only, redacted handoff, metadata-only agent sessions, honest degradation for remote-only projects), ready-to-paste client configs for Claude Desktop, Claude Code, Cursor, Windsurf and generic stdio clients, how to verify wiring with `breezy-trace doctor`'s `mcp-reach` probe, and a troubleshooting table. The README command table and "Current scope" section now link it and describe the current feature set instead of the stale 0.1.0 list. CONTRIBUTING gained a testing/snapshots section (`pytest --snapshot-update`, the four-theme × three-width matrix), a `demo`/`doctor` manual-QA note, and pointers to the milestone workflow docs.
 - Install-aware update and indexing hints (M33): `breezy-trace update --check` now detects how Breezy Trace was installed and gives the right next step — standalone (frozen) builds are pointed at the GitHub releases page instead of `breezy-trace update` (which refuses them), editable checkouts are told to `git pull` and reinstall, and pip/uv-tool/pipx installs keep the `breezy-trace update` path. The check also prints the detected install method. `breezy-trace doctor` gained an `install` check reporting the method (uv tool, pipx, pip, standalone, editable), and the "install the `[code]` extra" hints — from `code index`, `code languages` and doctor's `code-extra` warning — now name the correct command per installer (`uv tool install --force 'breezy-trace[code]'`, `pipx install --force …`, `pip install -e '.[code]'` for checkouts) instead of always saying `pip install`; standalone builds honestly report Python-only indexing. `packaging/README-STANDALONE.txt` documents the Python-only indexing limitation, and `RELEASING.md` now covers the binaries workflow, `SHA256SUMS.txt` verification and a `doctor` smoke step.
@@ -72,6 +76,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ### Documentation
 - Added the M0 operating agreement, roadmap, design and UX guidance, accessibility/testing strategy, baseline SVG captures, and current-screen audit.
 - Added ADR-001 (layering and package split), ADR-002 (events and provenance), and ADR-003 (time handling).
+- 1.0 stability promise (M36): `docs/STABILITY.md` states what is guaranteed (data ownership, safe migrations, stable `--json`/MCP interfaces, honest degradation) versus what may change, plus upgrade/rollback guidance. New ADRs close out the decision record: ADR-004 (view models), ADR-005 (FTS5 search), ADR-008 (self-update), ADR-011 (`--json` output stability) and ADR-012 (dependency policy).
 
 ## [0.2.0] - 2026-11-18
 
@@ -123,5 +128,6 @@ The first public release of Breezy Trace.
 - File activity requires an explicit scan and does not run a background watcher.
 - Multi-language code indexing requires the optional `breezy-trace[code]` extra.
 
-[Unreleased]: https://github.com/kikusuka/Breezy-trace/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kikusuka/Breezy-trace/compare/v0.2.0...HEAD
 [0.1.0]: https://github.com/kikusuka/Breezy-trace/releases/tag/v0.1.0
+[0.2.0]: https://github.com/kikusuka/Breezy-trace/releases/tag/v0.2.0
