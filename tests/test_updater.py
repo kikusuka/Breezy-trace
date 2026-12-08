@@ -171,11 +171,68 @@ def test_fetch_latest_version_rejects_unexpected_payload(monkeypatch):
 def test_check_reports_newer_version(monkeypatch, capsys):
     monkeypatch.setattr(updater, "fetch_latest_version", lambda: "0.2.0")
     monkeypatch.setattr(updater, "__version__", "0.1.0")
+    monkeypatch.setattr(updater, "detect_install_method", lambda: updater.InstallMethod.PIP)
     assert updater.check_for_update() == 0
     output = capsys.readouterr().out
     assert "0.2.0" in output
     assert "newer version" in output
     assert "breezy-trace update" in output
+    assert "Install method: plain pip" in output
+
+
+def test_check_newer_version_advice_for_standalone(monkeypatch, capsys):
+    monkeypatch.setattr(updater, "fetch_latest_version", lambda: "0.2.0")
+    monkeypatch.setattr(updater, "__version__", "0.1.0")
+    monkeypatch.setattr(updater, "detect_install_method", lambda: updater.InstallMethod.STANDALONE)
+    assert updater.check_for_update() == 0
+    output = capsys.readouterr().out
+    assert "GitHub releases" in output
+    assert "breezy-trace update" not in output.split("Update with:")[1]
+
+
+def test_check_newer_version_advice_for_editable(monkeypatch, capsys):
+    monkeypatch.setattr(updater, "fetch_latest_version", lambda: "0.2.0")
+    monkeypatch.setattr(updater, "__version__", "0.1.0")
+    monkeypatch.setattr(updater, "detect_install_method", lambda: updater.InstallMethod.EDITABLE)
+    assert updater.check_for_update() == 0
+    assert "update your checkout" in capsys.readouterr().out
+
+
+def test_check_survives_undetectable_install_method(monkeypatch, capsys):
+    monkeypatch.setattr(updater, "fetch_latest_version", lambda: "0.2.0")
+    monkeypatch.setattr(updater, "__version__", "0.1.0")
+
+    def boom():
+        raise RuntimeError("no metadata")
+
+    monkeypatch.setattr(updater, "detect_install_method", boom)
+    assert updater.check_for_update() == 0
+    output = capsys.readouterr().out
+    assert "breezy-trace update" in output
+    assert "Install method:" not in output
+
+
+@pytest.mark.parametrize(
+    ("method", "expected"),
+    [
+        (updater.InstallMethod.PIP, "pip install 'breezy-trace[code]'"),
+        (updater.InstallMethod.UV_TOOL, "uv tool install --force 'breezy-trace[code]'"),
+        (updater.InstallMethod.PIPX, "pipx install --force 'breezy-trace[code]'"),
+        (updater.InstallMethod.EDITABLE, "pip install -e '.[code]'"),
+        (updater.InstallMethod.STANDALONE, "standalone builds index Python files only"),
+    ],
+)
+def test_code_extra_hint_per_method(monkeypatch, method, expected):
+    monkeypatch.setattr(updater, "detect_install_method", lambda: method)
+    assert expected in updater.code_extra_hint()
+
+
+def test_code_extra_hint_defaults_when_detection_fails(monkeypatch):
+    def boom():
+        raise RuntimeError("no metadata")
+
+    monkeypatch.setattr(updater, "detect_install_method", boom)
+    assert "pip install 'breezy-trace[code]'" in updater.code_extra_hint()
 
 
 def test_check_reports_up_to_date(monkeypatch, capsys):
