@@ -58,6 +58,7 @@ from breezy_trace.services.hooks import (
     install_hooks,
     uninstall_hooks,
 )
+from breezy_trace.services.impact import CodeImpact
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS, TreeSitterCodeIndex
@@ -380,6 +381,12 @@ def build_parser() -> argparse.ArgumentParser:
     code_imports.add_argument("query", nargs="?")
     code_imports.add_argument("--limit", type=int, default=100)
     _add_output_flags(code_imports)
+    impact = code_commands.add_parser(
+        "impact", help="Show what depends on an indexed file or symbol."
+    )
+    impact.add_argument("query", help="File path, module or symbol name.")
+    impact.add_argument("--limit", type=int, default=50)
+    _add_output_flags(impact)
 
     sessions = commands.add_parser(
         "sessions", help="List detected coding-agent sessions for this project."
@@ -1077,6 +1084,83 @@ def main() -> None:
                                 f"{item['path']}:{item['line']}  "
                                 f"{item['module']} [{item.get('language', 'python')}]"
                             )
+                elif args.code_command == "impact":
+                    report = CodeImpact(registry.db_path).impact(
+                        project, args.query, limit=args.limit
+                    )
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json("code-impact", report)
+                    elif mode == "plain":
+                        for item in report["files"]:
+                            emit_rows(
+                                [
+                                    ("file", item["path"], item["language"]),
+                                    *(
+                                        ("symbol", item["path"], symbol["qualified_name"])
+                                        for symbol in item["symbols"]
+                                    ),
+                                    *(
+                                        ("imports", item["path"], edge["module"])
+                                        for edge in item["imports"]
+                                    ),
+                                    *(
+                                        ("depended_on_by", edge["path"], item["path"])
+                                        for edge in item["depended_on_by"]
+                                    ),
+                                ]
+                            )
+                        for symbol in report["symbols"]:
+                            emit_rows(
+                                [
+                                    (
+                                        "symbol",
+                                        symbol["path"],
+                                        symbol["qualified_name"],
+                                        symbol["kind"],
+                                    ),
+                                    *(
+                                        ("call_site", site["path"], site["caller"], site["callee"])
+                                        for site in symbol["call_sites"]
+                                    ),
+                                ]
+                            )
+                    else:
+                        if not report["files"] and not report["symbols"]:
+                            print(f"No impact data for {args.query!r}.")
+                        for item in report["files"]:
+                            print(f"{item['path']} [{item['language']}]")
+                            if item["symbols"]:
+                                print("  defines:")
+                                for symbol in item["symbols"]:
+                                    print(
+                                        f"    {symbol['line']}  {symbol['kind']:<12} "
+                                        f"{symbol['qualified_name']}"
+                                    )
+                            if item["imports"]:
+                                print("  imports:")
+                                for edge in item["imports"]:
+                                    print(f"    {edge['module']}")
+                            if item["depended_on_by"]:
+                                print("  depended on by:")
+                                for edge in item["depended_on_by"]:
+                                    print(f"    {edge['path']}  ({edge['module']})")
+                        for symbol in report["symbols"]:
+                            print(
+                                f"{symbol['path']}:{symbol['line']}  "
+                                f"{symbol['kind']:<12} {symbol['qualified_name']} "
+                                f"[{symbol.get('language', 'python')}]"
+                            )
+                            for site in symbol["call_sites"]:
+                                print(
+                                    f"    called at {site['path']}:{site['line']}  "
+                                    f"{site['caller']} -> {site['callee']}"
+                                )
+                        for note in report["notes"]:
+                            print(note)
+                        print(
+                            "Note: call sites are syntactic observations; targets are not resolved."
+                        )
                 return
             if args.command == "activity":
                 activity_store = FileActivityStore(registry.db_path)
