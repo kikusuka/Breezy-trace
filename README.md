@@ -5,7 +5,7 @@
 [![CI](https://github.com/kikusuka/Breezy-trace/actions/workflows/ci.yml/badge.svg)](https://github.com/kikusuka/Breezy-trace/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/kikusuka/Breezy-trace/blob/main/LICENSE)
-[![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#current-scope-and-limitations)
+[![Status: release candidate](https://img.shields.io/badge/status-release%20candidate-blue)](#current-scope-and-limitations)
 
 Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps project registration, Git state, notes, tasks, decisions, and recent local commit history together, so you can return to a repository without reconstructing your context from scratch. It never phones home — the only network activity anywhere is the explicit `clone` command and the opt-in grammar download for multi-language indexing.
 
@@ -363,7 +363,7 @@ See [CONTRIBUTING.md](https://github.com/kikusuka/Breezy-trace/blob/main/CONTRIB
 
 ## Current scope and limitations
 
-Breezy Trace includes project registration (local folders and remote-only URLs), a terminal dashboard, notes/tasks/decisions with lifecycle (pin/edit, priority/due, supersede/reinstate), focus sessions linked to commits, Git working-tree status and branch intelligence, file activity, FTS5 journal search, test-run memory, code intelligence (Python built in, optional tree-sitter languages, impact analysis), opt-in Git hooks, standup/weekly-review reports, portable SQLite backup/restore, a read-only-by-default MCP server for agents, `doctor` install diagnostics, and `update` self-upgrade for package installs.
+Breezy Trace includes project registration (local folders and remote-only URLs), a terminal dashboard, notes/tasks/decisions with lifecycle (pin/edit, priority/due, supersede/reinstate), focus sessions linked to commits, Git working-tree status and branch intelligence, file activity, FTS5 journal search, test-run memory, code intelligence (Python built in, optional tree-sitter languages, impact analysis), opt-in Git hooks, standup/weekly-review reports, portable SQLite backup/restore, a read-only-by-default MCP server for agents, `doctor` install diagnostics, and `update` self-upgrade for package installs. The 1.0 stability promise — what is guaranteed versus what may change — is documented in [docs/STABILITY.md](docs/STABILITY.md).
 
 **Agent sessions.** Claude Code and OpenCode metadata-only session discovery is available through `breezy-trace sessions --sync`. Breezy Trace reads Claude Code `sessions-index.json` and OpenCode session metadata JSON only; it does not read transcript/message stores or persist prompt text, summaries, or session titles. The full contract — sources, stored fields, guards, and what is never touched — is documented in [docs/AGENT-DISCOVERY.md](docs/AGENT-DISCOVERY.md). Cursor, Windsurf, VS Code, Zed, file-activity-to-agent correlation, remote-provider APIs, resolved call graphs, and agent-to-file attribution are not implemented yet and are not claimed as available.
 
