@@ -149,6 +149,11 @@ def build_parser() -> argparse.ArgumentParser:
     _add_output_flags(projects)
     commands.add_parser("home", help="Open the global project dashboard.")
 
+    doctor = commands.add_parser(
+        "doctor", help="Check install health and whether agents can reach the data."
+    )
+    _add_output_flags(doctor)
+
     update = commands.add_parser(
         "update", help="Upgrade Breezy Trace using the method it was installed with."
     )
@@ -934,6 +939,29 @@ def main() -> None:
         from breezy_trace.services import updater
 
         raise SystemExit(updater.run_update(check=args.check, assume_yes=args.yes))
+
+    if args.command == "doctor":
+        if remainder:
+            parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
+        from breezy_trace.services.doctor import render, run_doctor
+
+        checks = run_doctor()
+        failures = sum(1 for c in checks if c.status == "fail")
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json(
+                "doctor",
+                [{"name": c.name, "status": c.status, "detail": c.detail} for c in checks],
+            )
+        elif mode == "plain":
+            emit_rows((c.name, c.status, c.detail) for c in checks)
+        else:
+            print(render(checks))
+            if failures:
+                print(f"\n{failures} check(s) failed.")
+        if failures:
+            raise SystemExit(1)
+        return
 
     registry = ProjectRegistry()
 
