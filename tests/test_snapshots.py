@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
@@ -109,6 +110,18 @@ def _init_repo(path: Path, commit: bool = True) -> Path:
     return path
 
 
+def _app_clock():
+    """Clock frozen at test start.
+
+    Seeded rows are stamped 'now', so freezing the app's clock guarantees the
+    relative-time text stays "just now" no matter how long the test takes —
+    without it a minute boundary mid-test changes the text length, wraps a
+    line, and flakes the scrollbar (seen 5x on loaded CI runners).
+    """
+    started = datetime.now(UTC)
+    return lambda: started
+
+
 async def settle(pilot) -> None:
     await pilot.pause()
     await pilot.app.workers.wait_for_complete()
@@ -152,7 +165,9 @@ def test_snapshot_lobby_empty(tmp_path: Path, monkeypatch, snapshot) -> None:
     work = _isolate(tmp_path, monkeypatch)
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await settle(pilot)
             _snap(pilot, work, snapshot)
 
@@ -165,7 +180,9 @@ def test_snapshot_lobby_with_projects(tmp_path: Path, monkeypatch, snapshot) -> 
     beta = _init_repo(work / "beta")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             pilot.app.registry.register(alpha)
             pilot.app.registry.register(beta)
             await settle(pilot)
@@ -179,7 +196,9 @@ def test_snapshot_lobby_narrow(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "narrow-demo")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(48, 18)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(48, 18)
+        ) as pilot:
             pilot.app.registry.register(repo)
             await settle(pilot)
             _snap(pilot, work, snapshot)
@@ -192,7 +211,9 @@ def test_snapshot_overview(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             _snap(pilot, work, snapshot)
 
@@ -204,7 +225,9 @@ def test_snapshot_metrics(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("2")
             await settle(pilot)
@@ -218,7 +241,9 @@ def test_snapshot_journal(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("3")
             await settle(pilot)
@@ -232,7 +257,9 @@ def test_snapshot_git(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("4")
             await settle(pilot)
@@ -246,7 +273,9 @@ def test_snapshot_activity(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("5")
             await settle(pilot)
@@ -260,7 +289,9 @@ def test_snapshot_code(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("6")
             await settle(pilot)
@@ -274,7 +305,9 @@ def test_snapshot_settings(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("7")
             await settle(pilot)
@@ -288,7 +321,9 @@ def test_snapshot_standup(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             await pilot.press("u")
             await settle(pilot)
@@ -302,7 +337,9 @@ def test_snapshot_search(tmp_path: Path, monkeypatch, snapshot) -> None:
     repo = _init_repo(work / "demo-project")
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await _open_project(pilot, repo)
             pilot.app._run_search({"query": "sqlite"})
             await settle(pilot)
@@ -315,7 +352,9 @@ def test_snapshot_help(tmp_path: Path, monkeypatch, snapshot) -> None:
     work = _isolate(tmp_path, monkeypatch)
 
     async def exercise() -> None:
-        async with TraceApp(intro=False, theme="sky").run_test(size=(120, 36)) as pilot:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await settle(pilot)
             await pilot.press("?")
             await settle(pilot)
