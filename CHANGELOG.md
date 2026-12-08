@@ -67,6 +67,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ### Fixed
 - Opening a plain folder inside an accidental Git repository rooted at a home folder now offers to initialise that folder as its own repository, while the home-folder safety wall remains in place.
+- Test-suite flake fixes (M35): snapshot tests now freeze the app clock at test start (`TraceApp(now=...)`), so relative-time text can never drift across a minute boundary mid-test — the root cause of the recurring `test_snapshot_search` scrollbar flake on loaded CI runners. The first-screen button test settles after each `escape` so screen transitions cannot race the next click. `docs/TESTING.md` documents the frozen-clock convention.
 
 ### Documentation
 - Added the M0 operating agreement, roadmap, design and UX guidance, accessibility/testing strategy, baseline SVG captures, and current-screen audit.
