@@ -37,7 +37,7 @@
 - [x] M33 — Distribution (merged via PR #77).
 - [x] M34 — Docs/community (merged via PR #78).
 - [x] M35 — Hardening (merged via PR #79).
-- [ ] M36 — 1.0 release candidate (in progress on `m36-rc`).
+- [x] M36 — 1.0 release candidate (merged via PR #80).
 
 ## M0 notes
 
