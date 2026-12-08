@@ -11,6 +11,7 @@ from breezy_trace.core.config import database_path
 from breezy_trace.core.database import connect
 from breezy_trace.core.models import Project
 from breezy_trace.core.time import iso_utc, utc_now
+from breezy_trace.services.remotes import parse_remote_url
 
 
 class ProjectError(ValueError):
@@ -109,11 +110,59 @@ class ProjectRegistry:
             raise ProjectError(f"This project is already registered: {root}") from error
         return project
 
+    def register_remote(self, url: str, name: str | None = None) -> Project:
+        """Register a remote-only project: identity metadata, no local clone (ADR-010).
+
+        ``url`` must parse as a remote (http(s) or scp-like SSH) via
+        ``services.remotes.parse_remote_url``; local paths are refused. Nothing
+        is fetched — the URL is stored, never contacted.
+        """
+        raw = url.strip()
+        remote = parse_remote_url("origin", raw)
+        if remote is None:
+            raise ProjectError(
+                f"Not a recognized remote URL: {url}. "
+                "Expected something like https://github.com/owner/repo.git "
+                "or git@github.com:owner/repo.git"
+            )
+        slug_name = remote.slug.rsplit("/", 1)[-1] or remote.host
+        project = Project(
+            id=str(uuid.uuid4()),
+            name=(name or slug_name).strip(),
+            path=raw,
+            registered_at=iso_utc(utc_now()),
+            remote_url=raw,
+        )
+        if not project.name:
+            raise ProjectError("Project name cannot be empty.")
+        try:
+            with closing(self._connect()) as connection, connection:
+                connection.execute(
+                    """
+                    INSERT INTO projects (id, name, path, registered_at, remote_url)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        project.id,
+                        project.name,
+                        project.path,
+                        project.registered_at,
+                        project.remote_url,
+                    ),
+                )
+        except sqlite3.IntegrityError as error:
+            raise ProjectError(f"This project is already registered: {raw}") from error
+        return project
+
     def unregister(self, name_or_path: str) -> bool:
         with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
-                "DELETE FROM projects WHERE name = ? OR path = ?",
-                (name_or_path, str(Path(name_or_path).expanduser().resolve())),
+                "DELETE FROM projects WHERE name = ? OR path = ? OR path = ?",
+                (
+                    name_or_path,
+                    name_or_path,
+                    str(Path(name_or_path).expanduser().resolve()),
+                ),
             )
             return cursor.rowcount > 0
 
@@ -121,7 +170,7 @@ class ProjectRegistry:
         with closing(self._connect()) as connection, connection:
             rows = connection.execute(
                 """
-                SELECT id, name, path, registered_at, last_opened_at
+                SELECT id, name, path, registered_at, last_opened_at, remote_url
                 FROM projects ORDER BY COALESCE(last_opened_at, registered_at) DESC
                 """
             ).fetchall()
@@ -137,7 +186,7 @@ class ProjectRegistry:
         with closing(self._connect()) as connection, connection:
             row = connection.execute(
                 """
-                SELECT id, name, path, registered_at, last_opened_at
+                SELECT id, name, path, registered_at, last_opened_at, remote_url
                 FROM projects WHERE path = ?
                 """,
                 (str(root),),
