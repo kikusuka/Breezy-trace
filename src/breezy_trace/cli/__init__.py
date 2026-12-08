@@ -20,7 +20,7 @@ from breezy_trace.core.events import (
     soft_delete_event,
 )
 from breezy_trace.core.models import Project
-from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
+from breezy_trace.core.resume import KIND_GLYPHS, OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services import integrate
 from breezy_trace.services.actions import (
@@ -279,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     timeline.add_argument(
         "--kind",
         action="append",
-        choices=("note", "task", "decision", "visit", "commit", "merge", "focus"),
+        choices=tuple(KIND_GLYPHS),
         help="Only this event kind; repeatable.",
     )
     timeline.add_argument("--source", help="Only events from this source (e.g. git, agent:cursor).")
