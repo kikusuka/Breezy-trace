@@ -32,7 +32,8 @@
 - [x] M28 — Incremental indexing (merged via PR #72).
 - [x] M29 — Impact analysis (merged via PR #73).
 - [x] M30 — Test-run memory (merged via PR #74).
-- [ ] M31 — Remote-only projects (in progress on `m31-remote-projects`).
+- [x] M31 — Remote-only projects (merged via PR #75).
+- [ ] M32 — Reach/doctor (in progress on `m32-doctor`).
 
 ## M0 notes
 
@@ -129,6 +130,10 @@ M21 adds the secret guard and export redaction — the last Q2 milestone. `servi
 ## M31 notes
 
 M31 adds opt-in remote-only projects per ADR-010 (`docs/adr/010-remote-only-projects.md`). Schema v15 adds `projects.remote_url`; `Project.is_remote` marks the kind and `path` stores the URL so display code stays meaningful. `ProjectRegistry.register_remote(url, name?)` validates through the existing `services.remotes.parse_remote_url` (http(s) and scp-like SSH; credentials-bearing URLs rejected by that module's rules; local paths refused) and defaults the name to the slug's last segment; duplicates hit the same IntegrityError path as local registration. `breezy-trace register <URL>` auto-detects remotes (parse succeeds AND the spec isn't an existing local path) and prints an explicit "remote-only, no local checkout" notice; `projects` text marks remote entries and `--json` carries `remote: true`; MCP `list_projects`/`project_status` expose `remote` too. Degradation is honest and centralized: `inspect_status` already returns "unavailable" for non-repos so status/branches/resume/handoff/context/MCP git sections behave exactly like non-git folders; the `code` command errors cleanly for remote projects (except `languages`, which is static); journal writes, focus, events, search, secrets guard and test-run records are pure DB features and work unchanged — reachable via the TUI (open by name), MCP (`project` arg by name) and `timeline --project`. Deliberate scope: NO fetch/clone-on-demand (needs a future ADR); CLI journal commands remain cwd-bound, so remote journaling goes through the TUI or MCP — documented in README/ADR. `unregister` now also matches the raw URL string. Tests: 11 in `test_remote_projects.py` (https/scp registration + naming, rejection table, duplicates, journal roundtrip, unregister-by-URL, CLI register/projects/timeline roundtrip); migration parametrized through v14, v5 fixture drops `remote_url`. Fresh verification in a new venv (`pip install -e .[dev]`): `556 passed, 3 skipped` (559 collected, 13 text snapshots included), exit 0 in both dev and fresh venvs; Ruff check and format clean, build + twine PASSED, clean-wheel smoke verified live — `register https://github.com/kikusuka/Breezy-trace.git` printed the remote-only notice, `projects` showed the marker, `timeline --project Breezy-trace --json` resolved the remote by name (one pre-existing `projects --json` exact-dict test updated for the new `remote` key).
+
+## M32 notes
+
+M32 adds `breezy-trace doctor` — the "is this install healthy and can agents actually reach the data?" command. `services/doctor.py` runs nine checks and reports each as `ok`/`warn`/`fail` with a one-line detail: Python version (warn below 3.11), Breezy Trace version, data dir, database (exists / schema version / `quick_check` integrity — a missing db is an honest warn since it's created on first use), Git availability, FTS5 support, the optional `[code]` extra, registered projects (missing local folders warn, remote-only projects skipped), and `mcp-reach` — a real probe that spawns `breezy-trace mcp` over stdio and verifies `initialize` + `tools/list` answer, so a broken entry point or server crash surfaces here instead of inside an agent client. Any `fail` prints "N check(s) failed" and exits 1 for scripting; output supports `--plain`/`--json` like other read commands. No schema change, no network, no ports. CLI wiring: `doctor` parser + dispatch in `cli/__init__.py`; README command table and CHANGELOG updated. Tests: 5 in `test_doctor.py` (all-checks-present with live MCP probe, missing-folder/remote-skip project problems, render marks, CLI `--json`/`--plain` envelope, non-zero exit on injected failure).
 
 ## M30 notes
 

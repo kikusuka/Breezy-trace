@@ -247,6 +247,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace reinstate <id>` | Move a superseded decision back to active. |
 | `breezy-trace update --check` | Ask PyPI once whether a newer version exists (one request, no upgrade). |
 | `breezy-trace update [--yes]` | Upgrade with the method used to install Breezy Trace (uv tool, pipx, or pip). |
+| `breezy-trace doctor [--plain\|--json]` | Check install health: Python, version, data dir, database integrity, Git, FTS5, optional extras, registered projects (missing folders flagged), and a live probe that `breezy-trace mcp` starts and lists its tools. Exits non-zero on any failure. |
 | `breezy-trace unregister <name-or-path>` | Remove a project from the selector. |
 
 Read commands accept `--json` (a versioned `{"version", "command", "data"}` envelope with raw ISO timestamps) or `--plain` (stable tab-separated records) for scripts; write commands and `todos --import` reject them.
