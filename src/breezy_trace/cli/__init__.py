@@ -20,7 +20,7 @@ from breezy_trace.core.events import (
     soft_delete_event,
 )
 from breezy_trace.core.models import Project
-from breezy_trace.core.resume import OpenTask, ResumeInput, next_up_items
+from breezy_trace.core.resume import KIND_GLYPHS, OpenTask, ResumeInput, next_up_items
 from breezy_trace.core.time import format_date, format_when
 from breezy_trace.services import integrate
 from breezy_trace.services.actions import (
@@ -66,6 +66,8 @@ from breezy_trace.services.registry import ProjectError, ProjectRegistry, projec
 from breezy_trace.services.review import collect_review, format_review
 from breezy_trace.services.secrets import find_secrets
 from breezy_trace.services.standup import collect_standup, format_standup
+from breezy_trace.services.testrunner import run_project_tests
+from breezy_trace.services.testruns import TestRunStore, summarize
 from breezy_trace.ui.visuals import basic_glyphs
 
 
@@ -277,7 +279,7 @@ def build_parser() -> argparse.ArgumentParser:
     timeline.add_argument(
         "--kind",
         action="append",
-        choices=("note", "task", "decision", "visit", "commit", "merge", "focus"),
+        choices=tuple(KIND_GLYPHS),
         help="Only this event kind; repeatable.",
     )
     timeline.add_argument("--source", help="Only events from this source (e.g. git, agent:cursor).")
@@ -387,6 +389,24 @@ def build_parser() -> argparse.ArgumentParser:
     impact.add_argument("query", help="File path, module or symbol name.")
     impact.add_argument("--limit", type=int, default=50)
     _add_output_flags(impact)
+
+    test_cmd = commands.add_parser(
+        "test", help="Run the project's test suite and review recorded runs."
+    )
+    test_sub = test_cmd.add_subparsers(dest="test_command", required=True)
+    test_run = test_sub.add_parser(
+        "run", help="Run pytest and record the outcome (extra args go to pytest)."
+    )
+    test_run.add_argument(
+        "pytest_args",
+        nargs=argparse.REMAINDER,
+        help="Arguments forwarded to pytest (put -- first to be safe).",
+    )
+    test_last = test_sub.add_parser("last", help="Show the most recent recorded run.")
+    _add_output_flags(test_last)
+    test_history = test_sub.add_parser("history", help="List recorded test runs.")
+    test_history.add_argument("--limit", type=int, default=20)
+    _add_output_flags(test_history)
 
     sessions = commands.add_parser(
         "sessions", help="List detected coding-agent sessions for this project."
@@ -943,6 +963,7 @@ def main() -> None:
         "sessions",
         "activity",
         "code",
+        "test",
         "handoff",
         "context",
         "todos",
@@ -1161,6 +1182,71 @@ def main() -> None:
                         print(
                             "Note: call sites are syntactic observations; targets are not resolved."
                         )
+                return
+            if args.command == "test":
+                test_store = TestRunStore(registry.db_path)
+                if args.test_command == "run":
+                    pytest_args = tuple(arg for arg in args.pytest_args if arg != "--")
+                    try:
+                        result = run_project_tests(registry.db_path, project, pytest_args)
+                    except ValueError as error:
+                        parser.error(str(error))
+                    counts = ", ".join(
+                        f"{result[key]} {label}"
+                        for key, label in (
+                            ("passed", "passed"),
+                            ("failed", "failed"),
+                            ("errors", "errors"),
+                            ("skipped", "skipped"),
+                        )
+                        if result.get(key) is not None
+                    )
+                    outcome = "passed" if result["exit_code"] == 0 else "failed"
+                    if result["timed_out"]:
+                        outcome = "timed out"
+                    print(
+                        f"{result['command']}: {outcome}"
+                        + (f" ({counts})" if counts else "")
+                        + f" in {result['duration_seconds']:.1f}s"
+                    )
+                    if result["timed_out"]:
+                        print("Run exceeded the timeout and was stopped.")
+                    if result["output_tail"]:
+                        print("--- pytest output (tail) ---")
+                        print(result["output_tail"])
+                    print(f"Recorded as {result['run_id']}.")
+                else:
+                    rows = (
+                        [test_store.latest(project)]
+                        if args.test_command == "last"
+                        else test_store.recent(project, limit=args.limit)
+                    )
+                    rows = [row for row in rows if row]
+                    mode = _output_mode(args)
+                    if mode == "json":
+                        emit_json(
+                            "test-runs",
+                            rows if args.test_command == "history" else (rows[0] if rows else None),
+                        )
+                    elif mode == "plain":
+                        emit_rows(
+                            (
+                                row["finished_at"],
+                                row["command"],
+                                row["exit_code"],
+                                row.get("passed"),
+                                row.get("failed"),
+                                row.get("skipped"),
+                                row.get("errors"),
+                                row.get("duration_seconds"),
+                            )
+                            for row in rows
+                        )
+                    else:
+                        if not rows:
+                            print("No test runs recorded yet. Run: breezy-trace test run")
+                        for row in rows:
+                            print(summarize(row))
                 return
             if args.command == "activity":
                 activity_store = FileActivityStore(registry.db_path)
@@ -1918,12 +2004,14 @@ def main() -> None:
         mode = _output_mode(args)
         if args.command == "status":
             status = inspect_status(Path(project.path))
+            last_run = TestRunStore(registry.db_path).latest(project)
             if mode == "json":
                 emit_json(
                     "status",
                     {
                         "name": project.name,
                         "path": project.path,
+                        "last_test_run": last_run,
                         **jsonable(status),
                     },
                 )
@@ -1940,12 +2028,15 @@ def main() -> None:
                         ("modified", status.modified),
                         ("untracked", status.untracked),
                         ("clean", status.clean),
+                        ("last_test_run", summarize(last_run) or "none recorded"),
                     ]
                 )
             else:
                 print(f"{project.name} — {status.branch}")
                 print(status.summary)
                 print(f"Ahead: {status.ahead}  Behind: {status.behind}")
+                if last_run:
+                    print(f"Tests: {summarize(last_run)}")
         elif args.command in {"branches", "git"}:
             details = branch_intelligence(Path(project.path))
             if mode == "json":

@@ -32,6 +32,7 @@ from breezy_trace.services.registry import ProjectError, ProjectRegistry
 from breezy_trace.services.remotes import parse_remote_url
 from breezy_trace.services.runners import detect_commands
 from breezy_trace.services.secrets import find_secrets, redact_secrets
+from breezy_trace.services.testruns import TestRunStore, summarize
 
 
 def index_code(db_path: Path, project: Project) -> str:
@@ -114,6 +115,9 @@ def build_handoff(db_path: Path, project: Project) -> str:
     ]
     if status.ahead or status.behind:
         out.append(f"- Upstream: {status.ahead} ahead, {status.behind} behind")
+    last_run = TestRunStore(db_path).latest(project)
+    if last_run:
+        out.append(f"- Last test run: {summarize(last_run)}")
 
     open_tasks = store.list_tasks(project, "open")
     details = inspect_details(path) if git_ok else {}
@@ -266,6 +270,9 @@ def build_context(db_path: Path, project: Project) -> str:
     ]
     if status.ahead or status.behind:
         out.append(f"- Upstream: {status.ahead} ahead, {status.behind} behind")
+    last_run = TestRunStore(db_path).latest(project)
+    if last_run:
+        out.append(f"- Last test run: {summarize(last_run)}")
 
     commands = detect_commands(path)
     out += ["", "## Commands"]
