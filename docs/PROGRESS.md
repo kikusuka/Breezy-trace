@@ -35,7 +35,8 @@
 - [x] M31 — Remote-only projects (merged via PR #75).
 - [x] M32 — Reach/doctor (merged via PR #76).
 - [x] M33 — Distribution (merged via PR #77).
-- [ ] M34 — Docs/community (in progress on `m34-docs`).
+- [x] M34 — Docs/community (merged via PR #78).
+- [ ] M35 — Hardening (in progress on `m35-hardening`).
 
 ## M0 notes
 
@@ -144,6 +145,10 @@ M33 is the distribution milestone — no new feature surface, just closing the g
 ## M34 notes
 
 M34 is the docs/community milestone — documentation only, no code changes. New `docs/MCP.md` is the missing client-facing guide for the Q3 agent story: it lists all eight read tools and the four `--allow-writes` journal tools (verified against `services/mcp.py`), states the data boundary honestly (local SQLite only, `get_handoff` redacted, agent-session metadata follows the AGENT-DISCOVERY allowlist, remote-only projects degrade honestly per ADR-010, secrets guard warnings ride on write-tool results), and gives copy-paste stdio configs for Claude Desktop (`claude_desktop_config.json`), Claude Code (`claude mcp add`), Cursor (`.cursor/mcp.json` project + `~/.cursor/mcp.json` global), Windsurf (`~/.codeium/windsurf/mcp_config.json`) and a generic template — plus verification via the M32 `doctor` `mcp-reach` probe and a troubleshooting table (PATH issues, protocol version `2025-03-26` verified against `PROTOCOL_VERSION`, missing write flag, remote-project empty fields). README: the `mcp` command-table row links the guide, and the stale "Breezy Trace 0.1.0 includes…" scope sentence now describes the actual current surface (journal lifecycle, focus, hooks, FTS5, test runs, code intelligence, MCP, doctor, update). CONTRIBUTING.md gained a Tests-and-snapshots section (`--snapshot-update` workflow, four themes × three widths per docs/TESTING.md), a manual-QA note (`demo`, `doctor`, temp `BREEZY_TRACE_DATA_DIR`), and pointers to AGENTS.md/ROADMAP/PROGRESS/RELEASING. CHANGELOG records the docs additions. Gates for a docs-only change: ruff clean (no code touched), link paths verified on disk. Docs-only change: both suites re-run anyway — 575 collected, exit 0 in dev and fresh venvs, 13/13 snapshots, ruff clean.
+
+## M35 notes
+
+M35 is the hardening milestone — fixing the test-suite flakes that kept costing CI re-runs, plus an honest accounting of what could not be root-caused. **`test_snapshot_search` scrollbar flake (5 occurrences across M16/M31 CI runs)**: root cause found — seeded journal rows render `format_when(created_at, app._now())` as "just now"; `TraceApp` defaulted `_now` to real time, so on a loaded runner a minute boundary between row creation and screenshot changed the relative-time text length ("just now" → "1 min ago"), wrapped a line, overflowed the results view and drew a scrollbar that was not in the snapshot. Fix: `tests/test_snapshots.py` gains `_app_clock()` — a clock frozen at test start — passed as `now=` to all 13 `TraceApp` constructions; seeded rows are stamped after the freeze so the delta stays negative-small and "just now" is now structurally permanent, not timing-dependent. All 13 snapshots pass with **zero regeneration** — identical output, flake removed. **`test_first_screen_buttons` NoMatches flake (1 occurrence, M21)**: after each `escape` pops a FormScreen/ProjectPicker, the next `pilot.click` could race the screen transition under parallel load; `_settle` (pause + workers + pause) now runs after every escape in that test. **`test_focus_link_backfills_commits_in_the_window` (1 occurrence, M27)**: single failure mid-suite, passed in isolation and on rerun; window matching is deterministic (pinned GIT_*_DATE env, `git log --since/--until`) and no race was identifiable — recorded honestly as not root-caused rather than papered over. `docs/TESTING.md` documents the frozen-clock convention so future screen snapshots inherit it; CHANGELOG Fixed entry records all three. No source changes outside tests/docs. Gates: ruff clean; targeted runs — 13/13 snapshots with zero regeneration, 4/4 welcome tests; both full suites re-run — 575 collected, exit 0 in dev and fresh venvs, 13/13 snapshots.
 
 ## M30 notes
 

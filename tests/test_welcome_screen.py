@@ -55,14 +55,17 @@ def test_first_screen_buttons_open_the_same_actions_as_the_keys(
             await pilot.click("#welcome-add")
             assert isinstance(app.screen, ProjectPicker)
             await pilot.press("escape")
+            await _settle(pilot)
 
             await pilot.click("#welcome-new")
             assert isinstance(app.screen, FormScreen)
             await pilot.press("escape")
+            await _settle(pilot)
 
             await pilot.click("#welcome-clone")
             assert isinstance(app.screen, FormScreen)
             await pilot.press("escape")
+            await _settle(pilot)
 
     asyncio.run(exercise())
 
