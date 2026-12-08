@@ -157,6 +157,21 @@ def _git_python_paths(root: Path) -> list[str]:
     return git_source_paths(root, {".py"})
 
 
+def source_fingerprint(root: Path, relative: str) -> tuple[int, int] | None:
+    """Cheap ``(mtime_ns, size)`` fingerprint for the incremental pre-filter.
+
+    A stat hit skips the read+hash entirely; the content hash remains the
+    source of truth whenever the fingerprint differs. Filesystems with
+    coarse timestamps could theoretically alias a same-size rewrite — the
+    index is advisory, and re-running ``code index`` repairs it.
+    """
+    try:
+        stat = (root / relative).stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
 def read_source_file(root: Path, relative: str) -> bytes | None:
     """Read one in-root source file without allowing growth past the size cap."""
     path = root / relative
@@ -194,6 +209,22 @@ class PythonCodeIndex:
             indexed = unchanged = syntax_errors = skipped = 0
 
             for relative in candidates:
+                fingerprint = source_fingerprint(root, relative)
+                previous = connection.execute(
+                    "SELECT content_hash, mtime_ns, size_bytes FROM code_indexed_files "
+                    "WHERE project_id = ? AND path = ?",
+                    (project.id, relative),
+                ).fetchone()
+                if (
+                    previous
+                    and fingerprint is not None
+                    and previous["mtime_ns"] == fingerprint[0]
+                    and previous["size_bytes"] == fingerprint[1]
+                ):
+                    current_paths.add(relative)
+                    unchanged += 1
+                    continue
+
                 raw = read_source_file(root, relative)
                 if raw is None:
                     skipped += 1
@@ -201,12 +232,15 @@ class PythonCodeIndex:
 
                 current_paths.add(relative)
                 digest = hashlib.sha256(raw).hexdigest()
-                previous = connection.execute(
-                    "SELECT content_hash FROM code_indexed_files WHERE project_id = ? AND path = ?",
-                    (project.id, relative),
-                ).fetchone()
                 if previous and previous["content_hash"] == digest:
                     unchanged += 1
+                    if fingerprint is not None:
+                        with connection:
+                            connection.execute(
+                                "UPDATE code_indexed_files SET mtime_ns = ?, size_bytes = ? "
+                                "WHERE project_id = ? AND path = ?",
+                                (*fingerprint, project.id, relative),
+                            )
                     continue
 
                 try:
@@ -237,14 +271,24 @@ class PythonCodeIndex:
                     connection.execute(
                         """
                         INSERT INTO code_indexed_files
-                        (project_id, path, content_hash, indexed_at, parse_error)
-                        VALUES (?, ?, ?, datetime('now'), ?)
+                        (project_id, path, content_hash, indexed_at, parse_error,
+                         mtime_ns, size_bytes)
+                        VALUES (?, ?, ?, datetime('now'), ?, ?, ?)
                         ON CONFLICT(project_id, path) DO UPDATE SET
                             content_hash = excluded.content_hash,
                             indexed_at = excluded.indexed_at,
-                            parse_error = excluded.parse_error
+                            parse_error = excluded.parse_error,
+                            mtime_ns = excluded.mtime_ns,
+                            size_bytes = excluded.size_bytes
                         """,
-                        (project.id, relative, digest, parse_error),
+                        (
+                            project.id,
+                            relative,
+                            digest,
+                            parse_error,
+                            fingerprint[0] if fingerprint else None,
+                            fingerprint[1] if fingerprint else None,
+                        ),
                     )
                     if parse_error is None:
                         connection.executemany(
