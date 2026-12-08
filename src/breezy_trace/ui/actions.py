@@ -7,6 +7,7 @@ reach every other part of the app through ``self``.
 import inspect
 import sqlite3
 import subprocess
+import tempfile
 import time
 import webbrowser
 from collections.abc import Callable, Iterable
@@ -45,6 +46,8 @@ from breezy_trace.services.remotes import list_remotes, primary_remote
 from breezy_trace.services.runners import detect_commands, resolve_executable
 from breezy_trace.services.secrets import find_secrets
 from breezy_trace.services.settings import load_settings, save_setting
+from breezy_trace.services.testrunner import junit_counts
+from breezy_trace.services.testruns import TestRunStore
 from breezy_trace.services.visits import begin_visit, end_visit
 from breezy_trace.ui import copy as ui_copy
 from breezy_trace.ui import keymap as ui_keymap
@@ -1228,22 +1231,51 @@ class TraceActions:
                 severity="error",
             )
             return
+        is_pytest = command.label == "pytest"
         started = time.monotonic()
         code = -1
+        counts: dict[str, int] = {}
+        junit_note = ""
         try:
             with self.suspend():
-                print(f"\n$ {command.display}\n  in {project.path}\n")
-                code = subprocess.run(argv, cwd=project.path, check=False).returncode
+                if is_pytest:
+                    with tempfile.TemporaryDirectory(prefix="breezy-trace-test-") as tmp:
+                        junit = Path(tmp) / "junit.xml"
+                        run_argv = [*argv, "-q", f"--junitxml={junit}"]
+                        print(f"\n$ {' '.join(run_argv)}\n  in {project.path}\n")
+                        code = subprocess.run(run_argv, cwd=project.path, check=False).returncode
+                        counts = junit_counts(junit) or {}
+                else:
+                    print(f"\n$ {command.display}\n  in {project.path}\n")
+                    code = subprocess.run(argv, cwd=project.path, check=False).returncode
                 seconds = time.monotonic() - started
-                print(
-                    f"\n{'Passed' if code == 0 else 'Failed'}: exit code {code} after {seconds:.1f}s"
+                count_text = (
+                    f" — {counts.get('passed', 0)} passed, "
+                    f"{counts.get('failed', 0)} failed, "
+                    f"{counts.get('skipped', 0)} skipped"
+                    if counts
+                    else ""
                 )
+                print(
+                    f"\n{'Passed' if code == 0 else 'Failed'}: exit code {code} "
+                    f"after {seconds:.1f}s{count_text}"
+                )
+                if is_pytest:
+                    TestRunStore(self.registry.db_path).record(
+                        project,
+                        command=command.display,
+                        exit_code=code,
+                        duration_seconds=round(seconds, 3),
+                        source="human:tui",
+                        **counts,
+                    )
+                    junit_note = " Recorded in test history (breezy-trace test last)."
                 input("Press Enter to return to Breezy Trace... ")
         except Exception as error:  # noqa: BLE001  suspending is not supported everywhere
             self.notify(str(error), title="Could not run the command", severity="error")
             return
         self.notify(
-            f"{command.label}: exit code {code}",
+            f"{command.label}: exit code {code}{junit_note}",
             title="Finished",
             severity="information" if code == 0 else "error",
         )
