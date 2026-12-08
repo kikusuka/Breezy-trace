@@ -7,7 +7,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/kikusuka/Breezy-trace/blob/main/LICENSE)
 [![Status: alpha](https://img.shields.io/badge/status-alpha-orange)](#current-scope-and-limitations)
 
-Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps project registration, Git state, notes, tasks, decisions, and recent local commit history together, so you can return to a repository without reconstructing your context from scratch.
+Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps project registration, Git state, notes, tasks, decisions, and recent local commit history together, so you can return to a repository without reconstructing your context from scratch. It never phones home — the only network activity anywhere is the explicit `clone` command and the opt-in grammar download for multi-language indexing.
+
+**Remote-only projects.** `breezy-trace register https://github.com/owner/repo.git` (or an scp-style `git@host:owner/repo.git`) registers a project with no local checkout — useful for journaling work that lives elsewhere. Everything database-backed works (notes, tasks, decisions, focus, search, handoff/context export, MCP, `timeline --project`); Git-derived features degrade honestly and code tools ask you to clone first. The URL is stored as identity metadata and is never contacted (ADR-010). Open it from the lobby or `breezy-trace <name>` like any project.
 
 ## Why Breezy Trace
 
@@ -182,6 +184,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace config KEY` | Show one setting's value, default and description. |
 | `breezy-trace config exit_note off` | Set a flag (`on`/`off`); `config theme NAME` picks a theme, `config KEY default` resets. |
 | `breezy-trace register <path>` | Register a Git repository. |
+| `breezy-trace register <URL>` | Register a remote-only project (journal features, no local checkout — ADR-010). |
 | `breezy-trace register . --name "Display name"` | Register with a display name. |
 | `breezy-trace projects` | List registered projects. |
 | `breezy-trace home` | Open the global project selector. |
