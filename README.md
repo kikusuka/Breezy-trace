@@ -216,6 +216,8 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace code imports [query]` | Search indexed imports across supported languages. |
 | `breezy-trace code calls [query]` | Inspect syntactic Python call sites (targets are not resolved). |
 | `breezy-trace code impact <query>` | Show what depends on an indexed file or symbol (importers + call sites). |
+| `breezy-trace test run [args]` | Run the project's pytest suite, record the outcome and show the tail. |
+| `breezy-trace test last` / `test history` | Show the latest or all recorded test runs. |
 | `breezy-trace backup` | Create a consistent portable SQLite backup. |
 | `breezy-trace backup --output ./trace-backup.sqlite3` | Choose a backup destination. |
 | `breezy-trace restore ./trace-backup.sqlite3 --yes` | Restore local data after explicit confirmation. |
@@ -362,6 +364,8 @@ Breezy Trace 0.1.0 includes project registration, a terminal dashboard, notes/ta
 **Agent sessions.** Claude Code and OpenCode metadata-only session discovery is available through `breezy-trace sessions --sync`. Breezy Trace reads Claude Code `sessions-index.json` and OpenCode session metadata JSON only; it does not read transcript/message stores or persist prompt text, summaries, or session titles. The full contract — sources, stored fields, guards, and what is never touched — is documented in [docs/AGENT-DISCOVERY.md](docs/AGENT-DISCOVERY.md). Cursor, Windsurf, VS Code, Zed, file-activity-to-agent correlation, remote-provider APIs, resolved call graphs, and agent-to-file attribution are not implemented yet and are not claimed as available.
 
 **Call sites.** The current Python call-site command reports syntactic call expressions only; it does not resolve runtime targets.
+
+**Test runs.** `breezy-trace test run` executes the project's pytest suite (detected the same way as the "Run" palette) with a JUnit report, records passed/failed/skipped/errors plus duration as a `test_runs` row and a `test` timeline event, and prints the output tail. `test last`/`test history` review recorded runs (`--plain`/`--json` supported), `status` shows the latest run, and handoffs/context files carry it — so agents see whether the suite was green. Running "pytest" from the TUI's Run menu records the same way. Only pytest is executed for now; other detected runners are listed but not run.
 
 **Impact.** `breezy-trace code impact <query>` answers "what breaks if I change this?" for an indexed file path or symbol name: it lists the file's own symbols and imports, the indexed files that import it (Python module resolution via the dependency graph; other languages report raw import strings without resolved targets), and — for Python symbols — syntactic call sites that name them. Like call sites, impact is advisory metadata, not a resolved call graph.
 
