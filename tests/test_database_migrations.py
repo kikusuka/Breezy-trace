@@ -43,6 +43,8 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.close()
 
     with sqlite3.connect(path) as connection:
+        if version < 15:
+            connection.execute("ALTER TABLE projects DROP COLUMN remote_url")
         if version < 14:
             connection.execute("DROP TABLE IF EXISTS test_runs")
         if version < 13:
@@ -79,7 +81,7 @@ def _make_legacy_database(path: Path, version: int) -> None:
         connection.execute(f"PRAGMA user_version = {version}")
 
 
-@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+@pytest.mark.parametrize("old_version", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
 def test_existing_database_migrates_to_current_schema(tmp_path: Path, old_version: int) -> None:
     path = tmp_path / f"legacy-v{old_version}.sqlite3"
     _make_legacy_database(path, old_version)

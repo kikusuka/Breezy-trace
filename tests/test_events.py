@@ -214,6 +214,7 @@ def test_v5_database_backfills_events_and_backs_up(tmp_path: Path) -> None:
     with sqlite3.connect(db) as connection:
         connection.execute("DROP TABLE events")
         connection.execute("DROP TABLE IF EXISTS test_runs")
+        connection.execute("ALTER TABLE projects DROP COLUMN remote_url")
         connection.execute("DROP TABLE focus_commits")
         connection.execute("DROP TABLE focus_sessions")
         for column in ("priority", "due", "origin"):

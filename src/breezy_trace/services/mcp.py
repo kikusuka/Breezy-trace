@@ -101,6 +101,7 @@ def _tool_list_projects(registry: ProjectRegistry, _args: dict[str, Any]) -> Any
             "id": p.id,
             "name": p.name,
             "path": p.path,
+            "remote": p.is_remote,
             "last_opened_at": p.last_opened_at,
         }
         for p in registry.list_projects()
@@ -116,7 +117,12 @@ def _tool_project_status(
     open_tasks = [t for t in tasks if t["status"] == "open"]
     decisions = store.list_decisions(project, status="active")
     return {
-        "project": {"id": project.id, "name": project.name, "path": project.path},
+        "project": {
+            "id": project.id,
+            "name": project.name,
+            "path": project.path,
+            "remote": project.is_remote,
+        },
         "git": {
             "branch": status.branch,
             "staged": status.staged,
