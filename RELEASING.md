@@ -17,6 +17,9 @@ Use this checklist for every tagged release. Do not publish from an unreviewed b
   - [ ] `breezy-trace --help`
   - [ ] `btrace --help`
   - [ ] `python -m breezy_trace --help`
+  - [ ] `breezy-trace doctor` reports no `fail` checks (warnings for a fresh data dir are expected)
+- [ ] Confirm the standalone binaries workflow (`binaries.yml`) builds and smoke-tests (`--version`, `--help`, `--self-test`) on all five platform/arch targets, and that `SHA256SUMS.txt` is generated for the release assets.
+- [ ] Verify `packaging/README-STANDALONE.txt` matches the shipped limitations (Python-only indexing, no self-update).
 - [ ] Test a fresh database and upgrades from every supported previous schema version.
 - [ ] Create a backup containing committed WAL data and restore it into a separate database.
 - [ ] Verify a failed restore leaves the existing destination untouched.
@@ -34,6 +37,7 @@ Use this checklist for every tagged release. Do not publish from an unreviewed b
 - [ ] Create a GitHub release with a matching version tag only after approval.
 - [ ] Confirm the publish workflow succeeds and the package is installable from PyPI.
 - [ ] Verify the published version and release notes.
+- [ ] Verify the GitHub release carries all five standalone archives plus `SHA256SUMS.txt`, and spot-check one archive's hash.
 
 ## Release boundaries
 
