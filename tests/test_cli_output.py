@@ -42,7 +42,14 @@ def test_json_envelope_is_versioned_and_names_the_command(
     payload = json.loads(capsys.readouterr().out)
     assert payload["version"] == 1
     assert payload["command"] == "projects"
-    assert payload["data"] == [{"name": repo.name, "path": str(repo.resolve()), "warning": None}]
+    assert payload["data"] == [
+        {
+            "name": repo.name,
+            "path": str(repo.resolve()),
+            "remote": False,
+            "warning": None,
+        }
+    ]
 
 
 def test_plain_projects_prints_tab_separated_rows(tmp_path: Path, monkeypatch, capsys) -> None:
