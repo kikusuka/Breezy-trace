@@ -26,6 +26,7 @@ KIND_GLYPHS = {
     "commit": "block",
     "merge": "changed",
     "focus": "changed",
+    "test": "changed",
 }
 
 # source -> badge text shown on every timeline entry (UX-SPEC 6.3).
