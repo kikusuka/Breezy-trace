@@ -32,6 +32,44 @@ python -m twine check dist/*
 
 Run `ruff format .` to apply formatting. The full test suite also runs on Windows, macOS, and Linux in CI.
 
+### Tests and snapshots
+
+TUI tests are Textual pilot tests plus SVG snapshots (`tests/snapshots/`).
+Every changed screen is captured in all four themes (`sky`, `midnight`,
+`contrast`, `mono`) at widths 60, 100, and 140 — see
+[docs/TESTING.md](docs/TESTING.md) for the full testing policy.
+
+When a change intentionally alters a screen, review the diff and regenerate:
+
+```bash
+pytest --snapshot-update
+```
+
+Never regenerate snapshots just to make CI pass — a snapshot diff is a UI
+change and should be explained in the pull request.
+
+### Trying the app
+
+```bash
+breezy-trace demo          # build the packaged demo workspace and open it
+breezy-trace doctor        # verify the install, including MCP reachability
+```
+
+Manual QA should use a temporary data directory so real project data is
+never touched:
+
+```bash
+BREEZY_TRACE_DATA_DIR=/tmp/bt-qa breezy-trace
+```
+
+## Milestone workflow
+
+This repository is developed in reviewed milestones. [AGENTS.md](AGENTS.md)
+is the working agreement (safety rules, evidence requirements, milestone
+workflow) and [docs/ROADMAP.md](docs/ROADMAP.md) /
+[docs/PROGRESS.md](docs/PROGRESS.md) track what is planned, in flight, and
+merged. [RELEASING.md](RELEASING.md) is the release checklist.
+
 ## Code expectations
 
 - Keep Git access read-only. Do not add commands that commit, pull, push, reset, stash, or discard changes.
