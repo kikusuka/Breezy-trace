@@ -63,6 +63,7 @@ from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.metrics import find_todos
 from breezy_trace.services.polyglot_index import LANGUAGE_EXTENSIONS, TreeSitterCodeIndex
 from breezy_trace.services.registry import ProjectError, ProjectRegistry, project_root_reason
+from breezy_trace.services.remotes import parse_remote_url
 from breezy_trace.services.review import collect_review, format_review
 from breezy_trace.services.secrets import find_secrets
 from breezy_trace.services.standup import collect_standup, format_standup
@@ -134,7 +135,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="New value ('on'/'off' for flags, a theme name for theme, 'default' to reset).",
     )
 
-    register = commands.add_parser("register", help="Register a local Git project.")
+    register = commands.add_parser(
+        "register",
+        help="Register a local Git project, or a remote URL for a remote-only project.",
+    )
     register.add_argument("path", nargs="?", default=".")
     register.add_argument("--name", help="Optional display name.")
 
@@ -974,6 +978,11 @@ def main() -> None:
         store = JournalStore(registry.db_path)
         try:
             if args.command == "code":
+                if project.is_remote and args.code_command != "languages":
+                    parser.error(
+                        "Remote-only projects have no local source to index "
+                        "(ADR-010). Clone the repository to use code tools."
+                    )
                 code_index = PythonCodeIndex(registry.db_path)
                 if args.code_command == "index":
                     summary = code_index.index(project)
@@ -1944,11 +1953,19 @@ def main() -> None:
         return
 
     if args.command == "register":
+        spec = args.path
+        candidate = Path(spec).expanduser()
+        remote = parse_remote_url("origin", spec)
         try:
-            project = registry.register(Path(args.path), args.name)
+            if remote is not None and not candidate.exists():
+                project = registry.register_remote(spec, args.name)
+                print(f"Registered remote-only project {project.name}: {project.remote_url}")
+                print("(No local checkout — journal features only. See docs/adr/010.)")
+            else:
+                project = registry.register(candidate, args.name)
+                print(f"Registered {project.name}: {project.path}")
         except ProjectError as error:
             parser.error(str(error))
-        print(f"Registered {project.name}: {project.path}")
         return
 
     if args.command == "unregister":
@@ -1969,6 +1986,7 @@ def main() -> None:
                     {
                         "name": project.name,
                         "path": project.path,
+                        "remote": project.is_remote,
                         "warning": project_root_reason(Path(project.path)),
                     }
                     for project in projects
@@ -1991,11 +2009,13 @@ def main() -> None:
                 print("No projects registered. Run: breezy-trace register <path>")
                 return
             for project in projects:
-                warning = (
-                    "  (home folder, not a real project)"
-                    if project_root_reason(Path(project.path)) is not None
-                    else ""
-                )
+                markers = []
+                if project.is_remote:
+                    markers.append("remote-only, no local checkout")
+                reason = project_root_reason(Path(project.path))
+                if reason is not None:
+                    markers.append("home folder, not a real project")
+                warning = f"  ({'; '.join(markers)})" if markers else ""
                 print(f"{project.name}{warning}\n  {project.path}")
         return
 

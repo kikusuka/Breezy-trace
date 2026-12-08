@@ -10,10 +10,16 @@ class Project:
     path: str
     registered_at: str
     last_opened_at: str | None = None
+    remote_url: str | None = None
 
     @property
     def display_path(self) -> str:
         return self.path
+
+    @property
+    def is_remote(self) -> bool:
+        """True for remote-only projects (ADR-010): identity, no local clone."""
+        return self.remote_url is not None
 
 
 @dataclass(frozen=True, slots=True)
