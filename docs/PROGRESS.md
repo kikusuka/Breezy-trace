@@ -25,7 +25,11 @@
 - [x] M20 — Standup/weekly review (merged via PR #64).
 - [x] M21 — Secret guard and export redaction (merged via PR #65).
 - [x] M22 — Handoff v2 (merged via PR #66).
-- [ ] M27 — Safe context-file generator (in progress on `m27-context-file`).
+- [x] M23 — Read-only MCP server (merged via PR #67).
+- [x] M24 — Provenance UI and soft-delete (merged via PR #68).
+- [x] M26 — Agent-discovery docs (merged via PR #70).
+- [x] M27 — Safe context-file generator (merged via PR #71).
+- [ ] M28 — Incremental indexing (in progress on `m28-incremental-indexing`).
 
 ## M0 notes
 
@@ -118,6 +122,10 @@ M20 adds the weekly review — the retrospective half of "standup/weekly review"
 ## M21 notes
 
 M21 adds the secret guard and export redaction — the last Q2 milestone. `services/secrets.py` is deliberately precision-first: private-key blocks and bare `-----BEGIN … PRIVATE KEY-----` headers, AWS `AKIA…` keys, GitHub (`ghp_/gho_/…`, `github_pat_`) and Slack (`xox…`) tokens, three-part JWTs, `scheme://user:password@host` URL credentials, and `api_key|secret|token|password|passwd|pwd = value` assignments whose values are ≥12 token-shaped characters — ordinary prose ("the token expired", "password: hunter2") matches nothing. `find_secrets` returns only sorted kind names so warnings never echo the secret; `redact_secrets` rewrites spans to `[redacted]` while keeping `api_key=` names and `https://user:…@host` shapes readable, and is idempotent. Guard: `note`, `edit`, `task` and `decision` writes still succeed but warn — CLI prints a stderr line naming the kinds, TUI `_journal_call` gained `*secret_parts` and shows a warning toast (covers note edits too). Redaction: `build_handoff` scans its assembled Markdown; on any hit it redacts and appends "_N possible secret(s) redacted before export._" — the handoff is the artifact built to leave the machine. No schema change, no dependencies. Tests: new `test_secrets.py` (7 tests — per-kind detection, prose/short-value negatives, redaction coverage incl. URL/assignment shape preservation, idempotence, handoff redaction end-to-end), 1 CLI roundtrip asserting the warning names kinds but never the key. One flake observed: `test_first_screen_buttons_open_the_same_actions_as_the_keys` failed once under parallel-suite load (`#welcome-new` NoMatches) and passed in isolation and on the clean rerun — timing flake, not M21-related. Fresh verification in the M16 venv re-pointed at this worktree: `509 passed, 3 skipped` (512 collected, 13 text snapshots included), exit 0 in both venvs; Ruff check and format clean, build + twine PASSED, clean-wheel smoke verified live — `note --body "aws AKIA…"` printed the credential warning (kind only, secret absent) and `handoff --out` wrote a file containing `[redacted]` plus the honest footer, with the key nowhere in the output.
+
+## M28 notes
+
+M28 makes `code index` genuinely incremental (Q4 opener). Schema v13 adds `mtime_ns`/`size_bytes` to `code_indexed_files`; symbols and imports need no columns because they are per-file derived rows already replaced wholesale when a file re-indexes. Both indexers — `PythonCodeIndex` and the optional `TreeSitterCodeIndex` — now take a cheap `source_fingerprint` stat before touching file contents: a stored fingerprint match skips the read *and* the SHA-256 hash entirely (`files_unchanged`), while any fingerprint difference falls through to the original hash check, which remains the source of truth — so a same-size rewrite with a preserved mtime can at worst leave a stale advisory row until the next real change, never corrupt data. Hash-equal files whose fingerprint drifted (e.g. touched without edits, or rows migrated from v12 with NULL fingerprints) get their fingerprint refreshed in place. Stale-file cleanup, summary counters and the `code index`/`code search` CLI surface are unchanged; `scripts/benchmark_index.py` now reports cold vs incremental side by side — 500 generated files: ~20.5s cold, ~0.55s unchanged re-index. Tests: 1 new test in `test_code_index.py` proving the stat-hit path reads zero files, an mtime-drifted file falls back to the hash path and stays `unchanged`, and a real edit re-indexes; migration parametrized through v12 with the new columns asserted and both legacy fixtures updated; the v12→v13 FTS assertion is now conditional (a v12 DB honestly has no post-connect seed in `search_fts`). Fresh verification: pending — see totals commit.
 
 ## M27 notes
 
