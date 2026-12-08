@@ -126,6 +126,19 @@ async def settle(pilot) -> None:
     await pilot.pause()
     await pilot.app.workers.wait_for_complete()
     await pilot.pause()
+    # Layout and scrollbars can still be settling after workers finish —
+    # on loaded CI runners one extra frame changes them (the recurring
+    # test_snapshot_search scrollbar flake). Wait until the rendered screen
+    # is byte-identical twice in a row, bounded so a genuinely unstable
+    # screen still fails honestly instead of hanging.
+    previous = _screen_text(pilot.app.export_screenshot())
+    for _ in range(20):
+        await pilot.pause()
+        current = _screen_text(pilot.app.export_screenshot())
+        if current == previous:
+            return
+        previous = current
+    await pilot.pause()
 
 
 def _snap(pilot, work: Path, snapshot) -> None:
