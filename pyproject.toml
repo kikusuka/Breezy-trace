@@ -50,7 +50,7 @@ dev = [
   "twine>=5.0",
   "tzdata>=2024.1; sys_platform == 'win32'",
 ]
-code = ["tree-sitter-language-pack>=1.24,<2"]
+code = ["tree-sitter-language-pack>=1.24,<3"]
 
 [project.scripts]
 breezy-trace = "breezy_trace.cli:main"
