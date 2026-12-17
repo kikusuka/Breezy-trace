@@ -88,6 +88,19 @@ def _run_tui(
     ).run()
 
 
+def _cli_tui_runner():
+    """Resolve the package-level TUI hook so tests can patch ``cli._run_tui``."""
+    cli = sys.modules.get("breezy_trace.cli")
+    return getattr(cli, "_run_tui", _run_tui) if cli is not None else _run_tui
+
+
+def _cli_project_registry() -> ProjectRegistry:
+    """Resolve the package-level registry hook used by CLI tests."""
+    cli = sys.modules.get("breezy_trace.cli")
+    factory = getattr(cli, "ProjectRegistry", None) if cli is not None else None
+    return factory() if factory is not None else ProjectRegistry()
+
+
 def _intro_enabled(args: argparse.Namespace) -> bool:
     return not (args.no_intro or os.environ.get("BREEZY_TRACE_NO_INTRO"))
 
@@ -575,7 +588,7 @@ def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path
             input("Press Enter to close. ")
         raise SystemExit(1) from error
     registry.mark_opened(project.id)
-    _run_tui(args, project, None)
+    _cli_tui_runner()(args, project, None)
 
 
 def _match_project(registry: ProjectRegistry, name: str):
@@ -663,7 +676,7 @@ def _open_shortcut(
         print("Use a longer name or the full path.")
         raise SystemExit(1)
     registry.mark_opened(match.id)
-    _run_tui(args, match, None)
+    _cli_tui_runner()(args, match, None)
 
 
 def _resume_data(project, registry: ProjectRegistry) -> dict[str, object]:
@@ -972,7 +985,7 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(1)
         return
 
-    registry = ProjectRegistry()
+    registry = _cli_project_registry()
 
     if shortcut is not None:
         if args.command is not None or remainder:
@@ -1721,7 +1734,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.no_open:
             return
         registry.mark_opened(project.id)
-        _run_tui(args, project, None)
+        _cli_tui_runner()(args, project, None)
         return
 
     if args.command in ("new", "clone"):
@@ -2227,7 +2240,7 @@ def main(argv: list[str] | None = None) -> None:
                 unregistered_root = root
             else:
                 registry.mark_opened(project.id)
-            _run_tui(args, project, unregistered_root)
+            _cli_tui_runner()(args, project, unregistered_root)
             return
         parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
 
@@ -2241,7 +2254,7 @@ def main(argv: list[str] | None = None) -> None:
         active, unregistered_root = _launch_state(registry)
         if active is not None:
             unregistered_root = None
-    _run_tui(args, project, unregistered_root)
+    _cli_tui_runner()(args, project, unregistered_root)
 
 
 if __name__ == "__main__":

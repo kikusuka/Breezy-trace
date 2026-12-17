@@ -5,6 +5,20 @@ from __future__ import annotations
 import sys
 
 
+def _run_tui(*args, **kwargs):
+    """Compatibility hook: tests patch this on the package entry point."""
+    from breezy_trace.cli._main import _run_tui as real_run_tui
+
+    return real_run_tui(*args, **kwargs)
+
+
+def ProjectRegistry(*args, **kwargs):
+    """Compatibility hook: tests patch this on the package entry point."""
+    from breezy_trace.services.registry import ProjectRegistry as RealProjectRegistry
+
+    return RealProjectRegistry(*args, **kwargs)
+
+
 def _prompt_main(argv: list[str]) -> int:
     """Fast path for `breezy-trace prompt` (no TUI/Rich/Textual imports)."""
     import argparse
