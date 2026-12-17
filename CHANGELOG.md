@@ -5,33 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [0.3.0rc1] - 2026-11-30
-
-Release candidate: a preview used to test the release process. The stable 0.3.0 follows. Normal installs (`pip install breezy-trace`) do not pick up pre-releases.
-
-### Added
-- Remote-only projects (M31, ADR-010, schema v15): `breezy-trace register <URL>` accepts http(s) and scp-style SSH remote URLs and stores the project as remote identity — no clone, no fetch, no network. Notes, tasks, decisions, focus, search, exports and MCP work unchanged; Git-derived features degrade honestly and `code` tools ask for a local checkout. `projects` marks remote entries and `--json` carries `remote`; MCP `list_projects`/`project_status` expose the flag.
-- Test-run memory (M30, schema v14): `breezy-trace test run [args]` executes the project's detected pytest suite with a JUnit report and records the outcome — passed/failed/skipped/errors, exit code, duration — as a `test_runs` row plus a `test` timeline event with provenance. `test last` and `test history` review runs (`--plain`/`--json`), `status` shows the latest run, handoffs and agent context files carry it, and running "pytest" from the TUI's Run menu records the same way (`human:tui` source). Only pytest is executed; other detected runners are listed but not run.
-- `breezy-trace code impact <query>` (M29): blast-radius queries over the code index — pass a file path or symbol name to see the file's own symbols and imports, the indexed files that import it (Python module resolution via the dependency graph; other languages list raw import strings), and syntactic Python call sites naming a matched symbol. Available in text, `--plain` and `--json` modes; results stay advisory, never a resolved call graph.
-- `breezy-trace context [--out FILE]` and the palette "Export an agent context file": a safe-to-commit Markdown briefing for coding agents — project identity, detected commands, next-up with reasons, open tasks, active decisions and pinned notes. Curated fields only (no timeline dump, no file contents) and the same secret redaction as the handoff (M27).
-- `docs/AGENT-DISCOVERY.md`: the documented metadata-only agent-session contract — exact source files, stored allowlist, size/symlink/path guards, and what is never read (M26).
-- `breezy-trace timeline`: the append-only event timeline with provenance (`you`/`cli`/`git`/`system`/`agent:*`), kind and source filters, and soft-delete (`--delete`/`--restore`) that hides entries without rewriting the table (ADR-002/M24). The Journal tab now shows a TIMELINE section, and the palette offers "Delete a timeline event" with a confirmation.
-- `breezy-trace mcp [--allow-writes]`: an MCP server over stdio (ADR-006) exposing registered projects, per-project git/journal status, FTS journal search, tasks, decisions, timeline activity, recent commits, and the secret-redacted handoff document. Read-only by default; the flag adds opt-in journal writes (`add_note`, `add_task`, `add_decision`, `complete_task`) recorded with `agent:<client>` provenance and the secret-guard warning (ADR-013).
-- Standalone programs for six platforms: Windows x64/ARM64, macOS x64/ARM64, and Linux x64/ARM64.
-- CLI shortcuts: `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project like `open`, with registration, home-folder protection, and plain-folder confirmation.
-- Command palette (Ctrl+P and `:`) offers a searchable list of actions valid for the current screen, with "Go to <project name>" entries for registered projects; built-in Theme and screenshot entries removed, Quit kept.
-- "Leave a note for next time": on quit or lobby return after ≥2 minutes in a project with no note this session, a dialog prompts for a note titled "Next time"; Enter on empty carries on; setting `exit_note` default on, toggleable via `breezy-trace config exit_note off`.
-- Empty lobby welcome: three clickable buttons ("Add this folder", "New project", "Clone from URL") with keys in grey text; on old Windows console (no `WT_SESSION`) a dismissible hint recommends Windows Terminal. The existing unregistered-repository lobby hint remains the single registration hint.
-- `config` CLI command: `config KEY on|off` and `config` alone lists values.
-
-### Changed
-- Incremental code indexing (schema v13, M28): `code index` now records each file's `mtime_ns`/`size_bytes` fingerprint and skips unchanged files on a stat match before reading or hashing their contents — the SHA-256 content hash remains the source of truth whenever the fingerprint differs, so edited files are still re-indexed and the index stays advisory. A 500-file benchmark repo indexes cold in ~20s and re-indexes unchanged in ~0.5s; applies to both the built-in Python indexer and optional Tree-sitter languages.
-
-### Fixed
-- Breezy Trace no longer treats your home folder, any folder above it, or a filesystem or drive root as a project. Launching inside an unregistered repository now opens the lobby with a hint instead of a blocking registration prompt, and already-registered home-folder entries are flagged for removal.
-
-## Unreleased
-
 ## [1.0.0rc1] - 2026-12-08
 
 Release candidate for 1.0 — the first release candidate cut after the full Q1–Q4 roadmap. The stability promise lives in [docs/STABILITY.md](docs/STABILITY.md): local-first data ownership, safe forward-only migrations with automatic pre-migration backups, a versioned `--json` envelope (ADR-011), stable MCP read tools, honest degradation, and the dependency policy (ADR-012). Pre-releases are not installed by `pip install breezy-trace` by default; the stable 1.0.0 follows after release-candidate feedback.
@@ -77,6 +50,31 @@ Release candidate for 1.0 — the first release candidate cut after the full Q1�
 - Added the M0 operating agreement, roadmap, design and UX guidance, accessibility/testing strategy, baseline SVG captures, and current-screen audit.
 - Added ADR-001 (layering and package split), ADR-002 (events and provenance), and ADR-003 (time handling).
 - 1.0 stability promise (M36): `docs/STABILITY.md` states what is guaranteed (data ownership, safe migrations, stable `--json`/MCP interfaces, honest degradation) versus what may change, plus upgrade/rollback guidance. New ADRs close out the decision record: ADR-004 (view models), ADR-005 (FTS5 search), ADR-008 (self-update), ADR-011 (`--json` output stability) and ADR-012 (dependency policy).
+
+## [0.3.0rc1] - 2026-11-30
+
+Release candidate: a preview used to test the release process. The stable 0.3.0 follows. Normal installs (`pip install breezy-trace`) do not pick up pre-releases.
+
+### Added
+- Remote-only projects (M31, ADR-010, schema v15): `breezy-trace register <URL>` accepts http(s) and scp-style SSH remote URLs and stores the project as remote identity — no clone, no fetch, no network. Notes, tasks, decisions, focus, search, exports and MCP work unchanged; Git-derived features degrade honestly and `code` tools ask for a local checkout. `projects` marks remote entries and `--json` carries `remote`; MCP `list_projects`/`project_status` expose the flag.
+- Test-run memory (M30, schema v14): `breezy-trace test run [args]` executes the project's detected pytest suite with a JUnit report and records the outcome — passed/failed/skipped/errors, exit code, duration — as a `test_runs` row plus a `test` timeline event with provenance. `test last` and `test history` review runs (`--plain`/`--json`), `status` shows the latest run, handoffs and agent context files carry it, and running "pytest" from the TUI's Run menu records the same way (`human:tui` source). Only pytest is executed; other detected runners are listed but not run.
+- `breezy-trace code impact <query>` (M29): blast-radius queries over the code index — pass a file path or symbol name to see the file's own symbols and imports, the indexed files that import it (Python module resolution via the dependency graph; other languages list raw import strings), and syntactic Python call sites naming a matched symbol. Available in text, `--plain` and `--json` modes; results stay advisory, never a resolved call graph.
+- `breezy-trace context [--out FILE]` and the palette "Export an agent context file": a safe-to-commit Markdown briefing for coding agents — project identity, detected commands, next-up with reasons, open tasks, active decisions and pinned notes. Curated fields only (no timeline dump, no file contents) and the same secret redaction as the handoff (M27).
+- `docs/AGENT-DISCOVERY.md`: the documented metadata-only agent-session contract — exact source files, stored allowlist, size/symlink/path guards, and what is never read (M26).
+- `breezy-trace timeline`: the append-only event timeline with provenance (`you`/`cli`/`git`/`system`/`agent:*`), kind and source filters, and soft-delete (`--delete`/`--restore`) that hides entries without rewriting the table (ADR-002/M24). The Journal tab now shows a TIMELINE section, and the palette offers "Delete a timeline event" with a confirmation.
+- `breezy-trace mcp [--allow-writes]`: an MCP server over stdio (ADR-006) exposing registered projects, per-project git/journal status, FTS journal search, tasks, decisions, timeline activity, recent commits, and the secret-redacted handoff document. Read-only by default; the flag adds opt-in journal writes (`add_note`, `add_task`, `add_decision`, `complete_task`) recorded with `agent:<client>` provenance and the secret-guard warning (ADR-013).
+- Standalone programs for six platforms: Windows x64/ARM64, macOS x64/ARM64, and Linux x64/ARM64.
+- CLI shortcuts: `breezy-trace .`, `breezy-trace PATH`, and `breezy-trace NAME` (case-insensitive, unique prefix allowed) open a project like `open`, with registration, home-folder protection, and plain-folder confirmation.
+- Command palette (Ctrl+P and `:`) offers a searchable list of actions valid for the current screen, with "Go to <project name>" entries for registered projects; built-in Theme and screenshot entries removed, Quit kept.
+- "Leave a note for next time": on quit or lobby return after ≥2 minutes in a project with no note this session, a dialog prompts for a note titled "Next time"; Enter on empty carries on; setting `exit_note` default on, toggleable via `breezy-trace config exit_note off`.
+- Empty lobby welcome: three clickable buttons ("Add this folder", "New project", "Clone from URL") with keys in grey text; on old Windows console (no `WT_SESSION`) a dismissible hint recommends Windows Terminal. The existing unregistered-repository lobby hint remains the single registration hint.
+- `config` CLI command: `config KEY on|off` and `config` alone lists values.
+
+### Changed
+- Incremental code indexing (schema v13, M28): `code index` now records each file's `mtime_ns`/`size_bytes` fingerprint and skips unchanged files on a stat match before reading or hashing their contents — the SHA-256 content hash remains the source of truth whenever the fingerprint differs, so edited files are still re-indexed and the index stays advisory. A 500-file benchmark repo indexes cold in ~20s and re-indexes unchanged in ~0.5s; applies to both the built-in Python indexer and optional Tree-sitter languages.
+
+### Fixed
+- Breezy Trace no longer treats your home folder, any folder above it, or a filesystem or drive root as a project. Launching inside an unregistered repository now opens the lobby with a hint instead of a blocking registration prompt, and already-registered home-folder entries are flagged for removal.
 
 ## [0.2.0] - 2026-11-18
 

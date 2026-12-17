@@ -27,6 +27,7 @@
 - [x] M22 — Handoff v2 (merged via PR #66).
 - [x] M23 — Read-only MCP server (merged via PR #67).
 - [x] M24 — Provenance UI and soft-delete (merged via PR #68).
+- [x] M25 — Claude/OpenCode session discovery (merged via PR #69).
 - [x] M26 — Agent-discovery docs (merged via PR #70).
 - [x] M27 — Safe context-file generator (merged via PR #71).
 - [x] M28 — Incremental indexing (merged via PR #72).

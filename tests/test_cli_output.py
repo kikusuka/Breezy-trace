@@ -588,3 +588,23 @@ def test_journal_writes_warn_on_credential_looking_text(
         cwd=repo,
     )
     assert "github-token" in capsys.readouterr().err
+
+
+def test_emit_json_writes_utf8_when_redirected(tmp_path: Path) -> None:
+    # Simulate a redirected Windows-style codepage stdout.
+    from breezy_trace.cli.output import emit_json
+
+    out = tmp_path / "out.txt"
+    with out.open("w", encoding="cp1252") as handle:
+        old = sys.stdout
+        try:
+            sys.stdout = handle
+            emit_json("note", {"title": "caf\u00e9 \u0394"})
+        finally:
+            sys.stdout = old
+    data = out.read_bytes()
+    # UTF-8 encoded bytes for caf? (c3 a9) and ? (ce 94) must be present.
+    assert b"caf\xc3\xa9" in data
+    assert b"\xce\x94" in data
+    text = data.decode("utf-8")
+    assert "caf\u00e9" in text

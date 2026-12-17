@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](https://github.com/kikusuka/Breezy-trace/blob/main/LICENSE)
 [![Status: release candidate](https://img.shields.io/badge/status-release%20candidate-blue)](#current-scope-and-limitations)
 
-Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps project registration, Git state, notes, tasks, decisions, and recent local commit history together, so you can return to a repository without reconstructing your context from scratch. It never phones home — the only network activity anywhere is the explicit `clone` command and the opt-in grammar download for multi-language indexing.
+Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps project registration, Git state, notes, tasks, decisions, and recent local commit history together, so you can return to a repository without reconstructing your context from scratch. It has no telemetry and makes no background network requests. The only network activity is explicit: `clone`, `breezy-trace update --check` (one PyPI request), the opt-in grammar download for multi-language indexing, and opening a project web page in your browser when you press `w`.
 
 **Remote-only projects.** `breezy-trace register https://github.com/owner/repo.git` (or an scp-style `git@host:owner/repo.git`) registers a project with no local checkout — useful for journaling work that lives elsewhere. Everything database-backed works (notes, tasks, decisions, focus, search, handoff/context export, MCP, `timeline --project`); Git-derived features degrade honestly and code tools ask you to clone first. The URL is stored as identity metadata and is never contacted (ADR-010). Open it from the lobby or `breezy-trace <name>` like any project.
 
@@ -17,7 +17,7 @@ Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps
 - **Git-native:** Git remains the source of truth for repository and commit state.
 - **No AI dependency:** core features are deterministic and require no model keys or network access.
 - **Honest evidence:** manually recorded context is not presented as automatically detected agent activity.
-- **Safe by default:** Breezy Trace reads Git state; it does not commit, pull, push, reset, stash, or discard changes. Git hooks that record commits to the timeline are strictly opt-in (`breezy-trace hooks install` or the palette's "Install Git hooks") and can never block a Git operation — they discard output and always exit 0.
+- **Safe by default:** Breezy Trace reads Git state and does not commit, pull, push, reset, stash, or discard repository changes. Journal writes go to Breezy Trace's local SQLite database (actions you take in the CLI/TUI, and MCP writes only when the server is started with --allow-writes) - never to your repository. Git hooks that record commits to the timeline are strictly opt-in (reezy-trace hooks install or the palette's "Install Git hooks") and can never block a Git operation - they discard output and always exit 0.
 - **No telemetry:** the application does not send project data to Breezy Labs.
 
 ## Requirements
@@ -250,7 +250,7 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace doctor [--plain\|--json]` | Check install health: Python, version, data dir, database integrity, Git, FTS5, optional extras, registered projects (missing folders flagged), and a live probe that `breezy-trace mcp` starts and lists its tools. Exits non-zero on any failure. |
 | `breezy-trace unregister <name-or-path>` | Remove a project from the selector. |
 
-Read commands accept `--json` (a versioned `{"version", "command", "data"}` envelope with raw ISO timestamps) or `--plain` (stable tab-separated records) for scripts; write commands and `todos --import` reject them.
+Read commands accept `--json` (a versioned `{"version", "command", "data"}` envelope with raw ISO timestamps) or `--plain` (stable tab-separated records) for scripts; write commands and `todos --import` reject them. `--json`/`--plain` show journal fields as stored in the local database; handoff/context exports and MCP tool results redact credential-like spans before they leave the export/server, so treat CLI machine output as local sensitive data.
 
 Journal commands operate on the registered project containing the current working directory. They do not silently create or register projects.
 
@@ -260,11 +260,11 @@ The application database is stored in the operating system's per-user applicatio
 
 Unregistering a project removes its registry record and associated journal data through SQLite foreign-key cascading. Back up the application data directory before manually changing or deleting it.
 
-Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts. `breezy-trace mcp` exposes the same local data to MCP clients as a child process over stdio — it is read-only, writes nothing, opens no ports, and only runs while a client keeps it alive.
+Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts. `breezy-trace mcp` exposes the same local data to MCP clients as a child process over stdio. It opens no ports and only runs while a client keeps it alive. By default it is read-only; with `--allow-writes` it can also add or complete journal entries, with `agent:*` provenance and the same secret warning used by the CLI/TUI. MCP read tools and handoff/context exports redact credential-looking text before it leaves the server process; secret warnings name the kind of credential, never the value.
 
 ## Shell prompt
 
-`breezy-trace prompt` prints something like `cyrrus main *2 ^1 t3` (project, branch, changed files, unpushed commits, open tasks) and nothing at all outside a registered repository, so it is safe in every prompt. It never loads the terminal UI, so it is quick. Add it to your prompt with the generated setup code, for example in PowerShell:
+`breezy-trace prompt` prints something like `cyrrus main *2 ^1 t3` (project, branch, changed files, unpushed commits, open tasks) and nothing at all outside a registered repository, so it is safe in every prompt. It has a fast path that avoids loading the full TUI. `--fast` prints only the project name and open tasks and avoids the Git status call used by the full prompt. Add it to your prompt with the generated setup code, for example in PowerShell:
 
 ```powershell
 breezy-trace prompt --init powershell >> $PROFILE

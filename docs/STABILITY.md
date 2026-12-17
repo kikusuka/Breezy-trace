@@ -28,8 +28,14 @@ install and data are healthy.
 - `breezy-trace doctor` verifies schema version and `quick_check`
   integrity; `breezy-trace backup`/`restore` produce and validate portable
   copies.
-- Secrets you journal are guarded at write time and redacted on export;
-  see `services/secrets.py` and the handoff/context/MCP export paths.
+- Secrets you journal are guarded at write time and redacted before they
+  leave Breezy Trace: the handoff and agent-context exports redact
+  credential-like spans, and MCP tool results (read and write) redact the
+  same spans before they are sent over stdio. The local SQLite database is
+  not rewritten by redaction. --json/--plain CLI output prints stored
+  journal fields as recorded (except redacted export documents such as
+  handoff/context content); treat machine output as local sensitive data.
+  See services/secrets.py, services/mcp.py, and the export builders.
 
 ### Stable interfaces for people and agents
 

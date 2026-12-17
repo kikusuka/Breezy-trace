@@ -4,23 +4,54 @@
 put in every prompt. It never starts the terminal UI (and so never imports it).
 """
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from breezy_trace.services.git import inspect_status
-from breezy_trace.services.journal import JournalStore
-from breezy_trace.services.registry import ProjectRegistry
-from breezy_trace.ui.theme import changed_count, is_unavailable
+
+if TYPE_CHECKING:
+    from breezy_trace.services.registry import ProjectRegistry
 
 SHELLS = ("powershell", "bash", "zsh", "starship")
+
+
+def _is_unavailable(branch: str) -> bool:
+    return branch == "unknown"
+
+
+def _changed_count(staged: int, modified: int, untracked: int) -> int:
+    return staged + modified + untracked
+
+
+def _find_project(registry: ProjectRegistry, cwd: Path):
+    """Resolve without spawning git when the cwd is already under a registered path."""
+    resolved = cwd.expanduser().resolve()
+    projects = registry.list_projects()
+    by_path = {}
+    for project in projects:
+        try:
+            key = str(Path(project.path).resolve()).lower()
+        except OSError:
+            key = str(Path(project.path)).lower()
+        by_path[key] = project
+    for candidate in (resolved, *resolved.parents):
+        found = by_path.get(str(candidate).lower())
+        if found is not None:
+            return found
+    return registry.find_by_path(cwd)
 
 
 def prompt_segment(
     registry: ProjectRegistry, cwd: Path, ascii_only: bool = True, fast: bool = False
 ) -> str:
     """e.g. ``cyrrus main *2 ^1 t3`` (ASCII) or ``cyrrus main ±2 ↑1 ○3`` (Unicode)."""
-    project = registry.find_by_path(cwd)
+    project = _find_project(registry, cwd)
     if project is None:
         return ""
+    from breezy_trace.services.journal import JournalStore
+
     open_tasks = len(JournalStore(registry.db_path).list_tasks(project, "open"))
     tasks = ""
     if open_tasks:
@@ -29,20 +60,21 @@ def prompt_segment(
         return " ".join(part for part in (project.name, tasks) if part)
 
     status = inspect_status(Path(project.path))
-    changes, up, down, ok = ("*", "^", "v", "ok") if ascii_only else ("±", "↑", "↓", "✓")
+    changes, up, down, ok = ("*", "^", "v", "ok") if ascii_only else ("?", "?", "?", "?")
     state: list[str] = []
-    if is_unavailable(status):
+    if _is_unavailable(status.branch):
         state.append("?")
     else:
-        if changed_count(status):
-            state.append(f"{changes}{changed_count(status)}")
+        changed = _changed_count(status.staged, status.modified, status.untracked)
+        if changed:
+            state.append(f"{changes}{changed}")
         if status.ahead:
             state.append(f"{up}{status.ahead}")
         if status.behind:
             state.append(f"{down}{status.behind}")
         if not state:
             state.append(ok)
-    branch = "" if is_unavailable(status) else status.branch
+    branch = "" if _is_unavailable(status.branch) else status.branch
     return " ".join(part for part in (project.name, branch, *state, tasks) if part)
 
 

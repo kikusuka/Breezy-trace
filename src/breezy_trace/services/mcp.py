@@ -23,7 +23,7 @@ from breezy_trace.services.actions import build_handoff
 from breezy_trace.services.git import inspect_status, recent_commits
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.registry import ProjectError, ProjectRegistry
-from breezy_trace.services.secrets import find_secrets
+from breezy_trace.services.secrets import find_secrets, redact_secrets
 
 PROTOCOL_VERSION = "2025-03-26"
 SERVER_INFO = {"name": "breezy-trace", "version": __version__}
@@ -90,6 +90,24 @@ def _optional_project(registry: ProjectRegistry, store: JournalStore, spec: Any)
 
 def _jsonable_row(row: Any) -> dict[str, Any]:
     return {key: row[key] for key in row.keys()}  # noqa: SIM118
+
+
+def _redact_payload(value: Any) -> Any:
+    """Redact secret-looking spans from tool results before they leave MCP.
+
+    Journal text can contain credentials by accident. Read tools return that
+    text to the calling agent, so we apply the same redaction used by handoff
+    and context exports. Only string values are rewritten; structure is kept.
+    """
+    if isinstance(value, str):
+        return redact_secrets(value)
+    if isinstance(value, list):
+        return [_redact_payload(item) for item in value]
+    if isinstance(value, tuple):
+        return [_redact_payload(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _redact_payload(item) for key, item in value.items()}
+    return value
 
 
 # -- Tool implementations -------------------------------------------------
@@ -609,7 +627,7 @@ def _handle_tools_call(
             return _result(request_id, _tool_error(str(exc)))
         except Exception as exc:  # noqa: BLE001 - one bad tool call must not kill the server
             return _result(request_id, _tool_error(f"{type(exc).__name__}: {exc}"))
-        return _result(request_id, _tool_text(payload))
+        return _result(request_id, _tool_text(_redact_payload(payload)))
     store = JournalStore(db_path)
     try:
         payload = _TOOL_HANDLERS[name](registry, store, args, db_path)
@@ -619,7 +637,7 @@ def _handle_tools_call(
         return _result(request_id, _tool_error(str(exc)))
     except Exception as exc:  # noqa: BLE001 - one bad tool call must not kill the server
         return _result(request_id, _tool_error(f"{type(exc).__name__}: {exc}"))
-    return _result(request_id, _tool_text(payload))
+    return _result(request_id, _tool_text(_redact_payload(payload)))
 
 
 def handle_message(

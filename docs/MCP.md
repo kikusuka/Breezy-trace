@@ -14,7 +14,7 @@ ADR-006 (read-only MCP) and ADR-013 (opt-in writes) in [adr/](adr/).
 
 ## Tools
 
-Read tools — always available:
+Read tools — always available (their text results are redacted for secret-like values before being returned):
 
 | Tool | Returns |
 | --- | --- |
@@ -40,12 +40,13 @@ Writes are local journal entries with honest provenance — they never touch
 Git, never leave the machine, and pass through the same secret detector as
 the CLI/TUI: a write containing credential-looking text is stored (it is
 your local journal) but the tool result carries a warning naming only the
-*kinds* of secrets found, and exports redact them automatically.
+*kinds* of secrets found. Returned tool text is redacted before it leaves the
+server process, and handoff/context exports are redacted too.
 
 ## Data boundary
 
 - Everything the tools return already exists locally; nothing is fetched.
-- `get_handoff` output is redacted before it leaves the server process.
+- All MCP tool results (read and write) are redacted for secret-like values before they leave the server process. The local database is not changed.
 - Agent session *metadata* (Claude Code / OpenCode) follows the
   AGENT-DISCOVERY allowlist — prompts and transcripts are never read.
 - Remote-only projects (ADR-010) work for every tool that is database-backed
