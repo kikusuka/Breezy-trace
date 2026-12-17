@@ -26,6 +26,7 @@ def _prompt_main(argv: list[str]) -> int:
     import sqlite3
     from pathlib import Path
 
+    from breezy_trace.cli.output import _stdout_text
     from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
     from breezy_trace.ui.theme.glyphs import glyph_mode
 
@@ -84,7 +85,7 @@ def _prompt_main(argv: list[str]) -> int:
     except Exception:  # noqa: BLE001 - a prompt must never print a traceback
         return 0
     if segment:
-        print(segment)
+        _stdout_text(segment)
     return 0
 
 
