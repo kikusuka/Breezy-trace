@@ -17,7 +17,7 @@ Breezy Trace is a local-first developer workspace from **Breezy Labs**. It keeps
 - **Git-native:** Git remains the source of truth for repository and commit state.
 - **No AI dependency:** core features are deterministic and require no model keys or network access.
 - **Honest evidence:** manually recorded context is not presented as automatically detected agent activity.
-- **Safe by default:** Breezy Trace reads Git state and does not commit, pull, push, reset, stash, or discard repository changes. Journal writes go to Breezy Trace's local SQLite database (actions you take in the CLI/TUI, and MCP writes only when the server is started with --allow-writes) - never to your repository. Git hooks that record commits to the timeline are strictly opt-in (reezy-trace hooks install or the palette's "Install Git hooks") and can never block a Git operation - they discard output and always exit 0.
+- **Safe by default:** Breezy Trace reads Git state and does not commit, pull, push, reset, stash, or discard repository changes. Journal writes go to Breezy Trace's local SQLite database (actions you take in the CLI/TUI, and MCP writes only when the server is started with --allow-writes) - never to your repository. Git hooks that record commits to the timeline are strictly opt-in (`breezy-trace hooks install` or the palette's "Install Git hooks") and can never block a Git operation - they discard output and always exit 0.
 - **No telemetry:** the application does not send project data to Breezy Labs.
 
 ## Requirements
