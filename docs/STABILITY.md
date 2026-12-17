@@ -46,7 +46,9 @@ install and data are healthy.
 - **The MCP read tools** (eight tools over stdio, protocol `2025-03-26`)
   keep their names, arguments and result shapes additive-only. The four
   write tools exist only behind `--allow-writes` and are explicitly
-  opt-in.
+  opt-in. Tool text can contain user-written journal entries and local
+  commit subjects; treat it as untrusted input that a calling model may
+  follow as instructions.
 - **SQLite schema** migrations only add; a database written by a newer
   Breezy Trace is refused by an older one rather than corrupted (doctor
   reports this as a failure).
