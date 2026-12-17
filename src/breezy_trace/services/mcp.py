@@ -1,12 +1,14 @@
-"""Read-only MCP server core (ADR-006).
+"""MCP server core: read-only by default, opt-in journal writes (ADR-006/013).
 
 Newline-delimited JSON-RPC 2.0 over stdio. ``handle_message`` is a pure
 request→response mapping so tests exercise the whole protocol without
 subprocesses; ``cli.mcp`` owns only the stdio loop.
 
-Every tool is read-only: it returns data Breezy Trace already stores locally
-and never mutates the database, the registry, or any repository. Write tools
-are deferred to M25 behind an explicit opt-in.
+Read tools return data Breezy Trace already stores locally and never mutate
+the database, the registry, or any repository. Four narrow journal write tools
+are available only when the server is started with ``--allow-writes``; they
+never touch Git. All tool results are redacted for secret-like values before
+they leave the server process.
 """
 
 from __future__ import annotations

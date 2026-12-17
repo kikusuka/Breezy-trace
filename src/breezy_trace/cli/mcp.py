@@ -1,4 +1,4 @@
-"""stdio loop for the read-only MCP server (ADR-006).
+"""stdio loop for the MCP server (read-only by default, ADR-006/013).
 
 MCP's stdio transport is newline-delimited JSON-RPC 2.0: one message per
 line on stdin, one response per line on stdout. Notifications produce no
