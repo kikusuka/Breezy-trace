@@ -60,7 +60,7 @@ def prompt_segment(
         return " ".join(part for part in (project.name, tasks) if part)
 
     status = inspect_status(Path(project.path))
-    changes, up, down, ok = ("*", "^", "v", "ok") if ascii_only else ("?", "?", "?", "?")
+    changes, up, down, ok = ("*", "^", "v", "ok") if ascii_only else ("±", "↑", "↓", "✓")
     state: list[str] = []
     if _is_unavailable(status.branch):
         state.append("?")
