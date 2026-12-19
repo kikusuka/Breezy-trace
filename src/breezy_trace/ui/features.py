@@ -110,7 +110,7 @@ FEATURES: tuple[FeatureGroup, ...] = (
             FeatureItem(
                 "Connect an AI tool",
                 "One command wires Claude, Cursor or Windsurf to your project memory.",
-                "breezy-trace connect",
+                ": → Connect an AI assistant · breezy-trace connect",
             ),
             FeatureItem(
                 "MCP server",

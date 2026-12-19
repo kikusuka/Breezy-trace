@@ -646,6 +646,18 @@ COMMANDS: tuple[KeyCommand, ...] = (
         palette_help="Every capability, grouped — keys, palette paths and CLI commands.",
     ),
     KeyCommand(
+        "connect_ai",
+        key=None,
+        label="Connect",
+        help="Let an AI assistant (Claude, Cursor, Windsurf) see this project",
+        help_key=":",
+        help_section=NAV,
+        footer=False,
+        palette="both",
+        palette_title="Connect an AI assistant",
+        palette_help="Wire Claude, Cursor or Windsurf to your project memory.",
+    ),
+    KeyCommand(
         "run_doctor",
         key=None,
         label="Doctor",

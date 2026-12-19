@@ -196,3 +196,61 @@ def test_checklist_dismiss_persists(tmp_path: Path, monkeypatch) -> None:
             assert "GET STARTED" not in _screen_text(pilot)
 
     asyncio.run(exercise())
+
+
+# ------------------------------------------------------------------ connect
+
+
+def test_connect_screen_lists_clients_and_wires(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    from breezy_trace.services import connect as connect_service
+    from breezy_trace.services.connect import ClientStatus, spec_for
+    from breezy_trace.ui.screens.connect import ConnectScreen
+
+    cursor = spec_for("cursor")
+    statuses = [
+        ClientStatus(spec=spec_for("claude-desktop"), installed=False, configured=False, detail=""),
+        ClientStatus(spec=spec_for("claude-code"), installed=False, configured=False, detail=""),
+        ClientStatus(spec=cursor, installed=True, configured=False, detail="mcp.json"),
+        ClientStatus(spec=spec_for("windsurf"), installed=False, configured=False, detail=""),
+    ]
+    calls: list[tuple] = []
+
+    def fake_connect(client_id, **kwargs):
+        calls.append((client_id, kwargs))
+        return ["wrote mcp.json"]
+
+    monkeypatch.setattr(connect_service, "list_clients", lambda: statuses)
+    monkeypatch.setattr(connect_service, "connect_client", fake_connect)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
+            await _settle(pilot)
+            pilot.app.action_connect_ai()
+            await _settle(pilot)
+            screen = pilot.app.screen
+            assert isinstance(screen, ConnectScreen)
+            option_list = screen.query_one("#connect-list")
+            assert option_list.option_count == 4
+
+            # First client is not installed -> honest refusal, no connect call.
+            await pilot.press("enter")
+            await _settle(pilot)
+            assert "does not look installed" in str(screen.query_one("#connect-result").render())
+            assert calls == []
+
+            # 'w' toggles write access; then connect Cursor.
+            await pilot.press("w")
+            await pilot.press("down")
+            await pilot.press("down")
+            await pilot.press("enter")
+            await _settle(pilot)
+            assert calls and calls[0][0] == "cursor"
+            assert calls[0][1]["allow_writes"] is True
+            body = str(screen.query_one("#connect-result").render())
+            assert "Connected Cursor" in body
+            await pilot.press("escape")
+            await _settle(pilot)
+            assert not isinstance(pilot.app.screen, ConnectScreen)
+
+    asyncio.run(exercise())

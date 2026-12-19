@@ -52,6 +52,7 @@ from breezy_trace.services.visits import begin_visit, end_visit
 from breezy_trace.ui import copy as ui_copy
 from breezy_trace.ui import keymap as ui_keymap
 from breezy_trace.ui.keymap import LOBBY_VIEWS, PROJECT_KEY_HINTS, PROJECT_VIEWS
+from breezy_trace.ui.screens.connect import ConnectScreen
 from breezy_trace.ui.screens.dialogs import (
     ChoiceScreen,
     ConfirmScreen,
@@ -109,6 +110,12 @@ class TraceActions:
         if self.screen is not self._main:
             return
         self.push_screen(FeaturesScreen())
+
+    def action_connect_ai(self) -> None:
+        """Open the AI-assistant connect screen."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(ConnectScreen())
 
     def action_run_doctor(self) -> None:
         """Open the health-check screen; checks run off the UI thread."""

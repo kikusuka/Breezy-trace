@@ -46,7 +46,11 @@ class LobbyView:
                 "t · x when done",
             ),
             (totals["decisions"] > 0, "Record a decision", "d"),
-            (any_connected(), "Let an AI assistant see your projects", "breezy-trace connect"),
+            (
+                any_connected(),
+                "Let an AI assistant see your projects",
+                ": → Connect an AI assistant",
+            ),
         ]
         if all(done for done, _label, _how in items):
             return None
