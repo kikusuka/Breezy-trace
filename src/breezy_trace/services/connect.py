@@ -34,8 +34,9 @@ class ClientSpec:
     id: str
     name: str
     blurb: str
-    kind: str  # "json" config file, or "claude-code" CLI
+    kind: str  # "json" config file, "opencode" config file, or "claude-code" CLI
     paths: Callable[[], tuple[Path, ...]]
+    command: str | None = None  # binary whose presence also means "installed"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +67,10 @@ def _windsurf_paths() -> tuple[Path, ...]:
     return (Path.home() / ".codeium" / "windsurf" / "mcp_config.json",)
 
 
+def _opencode_paths() -> tuple[Path, ...]:
+    return (Path.home() / ".config" / "opencode" / "opencode.json",)
+
+
 CLIENTS: tuple[ClientSpec, ...] = (
     ClientSpec(
         "claude-desktop",
@@ -80,6 +85,7 @@ CLIENTS: tuple[ClientSpec, ...] = (
         "The terminal agent — configured through its own `claude mcp` command.",
         "claude-code",
         lambda: (),
+        command="claude",
     ),
     ClientSpec(
         "cursor",
@@ -94,6 +100,14 @@ CLIENTS: tuple[ClientSpec, ...] = (
         "The editor — config in ~/.codeium/windsurf/mcp_config.json.",
         "json",
         _windsurf_paths,
+    ),
+    ClientSpec(
+        "opencode",
+        "OpenCode",
+        "The terminal agent — config in ~/.config/opencode/opencode.json.",
+        "opencode",
+        _opencode_paths,
+        command="opencode",
     ),
 )
 
@@ -127,27 +141,25 @@ def _read_config(path: Path) -> dict:
     return data
 
 
-def _configured(path: Path) -> bool:
+def _section(spec: ClientSpec) -> str:
+    return "mcp" if spec.kind == "opencode" else "mcpServers"
+
+
+def _configured(path: Path, spec: ClientSpec) -> bool:
     if not path.exists():
         return False
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    servers = data.get("mcpServers")
+    servers = data.get(_section(spec))
     return isinstance(servers, dict) and SERVER_NAME in servers
-
-
-def _client_installed(spec: ClientSpec) -> bool:
-    if spec.kind == "claude-code":
-        return shutil.which("claude") is not None
-    return any(path.exists() or path.parent.exists() for path in spec.paths())
 
 
 def client_status(spec: ClientSpec) -> ClientStatus:
     """Inspect one client: installed? already wired? which file would change?"""
     if spec.kind == "claude-code":
-        found = shutil.which("claude")
+        found = shutil.which(spec.command or "claude")
         return ClientStatus(
             spec=spec,
             installed=found is not None,
@@ -158,8 +170,12 @@ def client_status(spec: ClientSpec) -> ClientStatus:
     target = next((p for p in paths if p.exists()), paths[0] if paths else None)
     if target is None:
         return ClientStatus(spec=spec, installed=False, configured=False, detail="no config path")
-    installed = target.exists() or target.parent.exists()
-    configured = _configured(target)
+    installed = (
+        target.exists()
+        or target.parent.exists()
+        or bool(spec.command and shutil.which(spec.command))
+    )
+    configured = _configured(target, spec)
     return ClientStatus(
         spec=spec,
         installed=installed,
@@ -202,13 +218,21 @@ def connect_json(
     """Merge the breezy-trace entry into a JSON client's MCP config."""
     target = _json_target(spec, project=project)
     data = _read_config(target)
-    servers = data.get("mcpServers")
+    section = _section(spec)
+    servers = data.get(section)
     if servers is not None and not isinstance(servers, dict):
-        raise ConnectError(f"{target} has a non-object 'mcpServers'; fix it first.")
+        raise ConnectError(f"{target} has a non-object '{section}'; fix it first.")
     servers = dict(servers or {})
     argv = _server_argv(allow_writes)
-    servers[SERVER_NAME] = {"command": argv[0], "args": argv[1:]}
-    data["mcpServers"] = servers
+    if spec.kind == "opencode":
+        servers[SERVER_NAME] = {
+            "type": "local",
+            "command": argv,
+            "enabled": True,
+        }
+    else:
+        servers[SERVER_NAME] = {"command": argv[0], "args": argv[1:]}
+    data[section] = servers
     action = "would write" if dry_run else "wrote"
     lines = [f"{action} {target}"]
     lines.append(f"  {SERVER_NAME}: {' '.join(argv)}")

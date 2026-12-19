@@ -172,3 +172,18 @@ def test_setup_yes_runs_all_steps(tmp_path: Path, monkeypatch, capsys) -> None:
     assert seen.get("doctor") is True
     out = capsys.readouterr().out
     assert "Breezy Trace setup" in out
+
+
+def test_opencode_uses_its_own_config_shape(tmp_path: Path, monkeypatch) -> None:
+    home = _home(tmp_path, monkeypatch)
+    config_dir = home / ".config" / "opencode"
+    config_dir.mkdir(parents=True)
+    connect_client("opencode")
+    data = json.loads((config_dir / "opencode.json").read_text(encoding="utf-8"))
+    entry = data["mcp"]["breezy-trace"]
+    assert entry["type"] == "local"
+    assert entry["enabled"] is True
+    assert "mcp" in entry["command"]
+    # Detection sees it as configured afterwards.
+    status = next(s for s in connect_service.list_clients() if s.spec.id == "opencode")
+    assert status.configured

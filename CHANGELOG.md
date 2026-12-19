@@ -33,7 +33,7 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 ## Unreleased
 
 ### Added
-- `breezy-trace connect`: one-command AI-client setup. Detects Claude Desktop, Claude Code, Cursor and Windsurf, merges a `breezy-trace` entry into the right MCP config (or runs `claude mcp add` for Claude Code), supports `--writes` for journal write tools, `--scope` for project/user placement, `--dry-run` and `--check`. Non-interactive runs print the client list instead of prompting.
+- `breezy-trace connect`: one-command AI-client setup. Detects Claude Desktop, Claude Code, Cursor, Windsurf and OpenCode, merges a `breezy-trace` entry into the right MCP config (OpenCode's `mcp` map shape included; Claude Code goes through its own `claude mcp add`), supports `--writes` for journal write tools, `--scope` for project/user placement, `--dry-run` and `--check`. Non-interactive runs print the client list instead of prompting.
 - `breezy-trace setup`: guided first run — registers the current folder when it is an unregistered Git repo, offers to connect an AI client and install Git hooks, then finishes with the doctor health check. `--yes` accepts defaults, `--connect CLIENT`/`--skip-connect`/`--writes` for scripts.
 - Lobby checklist gains "Let an AI assistant see your projects", completed automatically once any detected client config contains a `breezy-trace` entry (`services/connect.any_connected`).
 - In-app connect screen (`:` → "Connect an AI assistant"): pick a detected AI client, see installed/connected state, press Enter to wire it — `w` toggles journal write access. Same engine as `breezy-trace connect`.

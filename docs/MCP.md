@@ -62,7 +62,7 @@ client's own `mcp add` command), and tells you to restart:
 
 ```bash
 breezy-trace connect            # pick interactively
-breezy-trace connect cursor     # or name one: claude-desktop, claude-code, windsurf, all
+breezy-trace connect cursor     # or name one: claude-desktop, claude-code, cursor, windsurf, opencode, all
 breezy-trace connect --check    # see what is installed / already connected
 breezy-trace connect --writes   # also allow the assistant to add notes/tasks/decisions
 ```
@@ -129,6 +129,22 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
     "breezy-trace": {
       "command": "breezy-trace",
       "args": ["mcp"]
+    }
+  }
+}
+```
+
+### OpenCode
+
+Add to `~/.config/opencode/opencode.json` (or the project's `opencode.json`):
+
+```json
+{
+  "mcp": {
+    "breezy-trace": {
+      "type": "local",
+      "command": ["breezy-trace", "mcp"],
+      "enabled": true
     }
   }
 }

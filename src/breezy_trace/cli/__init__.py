@@ -273,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument("--init", choices=SHELLS, help="Print setup code for a shell and exit.")
     mcp = commands.add_parser(
         "mcp",
-        help="Let AI assistants (Claude, Cursor, Windsurf) read your project memory.",
+        help="Let AI assistants (Claude, Cursor, Windsurf, OpenCode) read your project memory.",
     )
     mcp.add_argument(
         "--allow-writes",
@@ -282,12 +282,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     connect = commands.add_parser(
         "connect",
-        help="Let an AI assistant (Claude, Cursor, Windsurf) see your project memory.",
+        help="Let an AI assistant (Claude, Cursor, Windsurf, OpenCode) see your project memory.",
     )
     connect.add_argument(
         "client",
         nargs="?",
-        help="Client to configure: claude-desktop, claude-code, cursor, windsurf, "
+        help="Client to configure: claude-desktop, claude-code, cursor, windsurf, opencode, "
         "or 'all' for every detected one. Omit to pick interactively.",
     )
     connect.add_argument(
