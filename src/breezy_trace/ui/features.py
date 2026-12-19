@@ -108,8 +108,13 @@ FEATURES: tuple[FeatureGroup, ...] = (
                 ": → Export an agent context file",
             ),
             FeatureItem(
+                "Connect an AI tool",
+                "One command wires Claude, Cursor or Windsurf to your project memory.",
+                "breezy-trace connect",
+            ),
+            FeatureItem(
                 "MCP server",
-                "Let Claude, Cursor or Windsurf read (or write) project memory.",
+                "The local server AI tools talk to (started by `connect` or by hand).",
                 "breezy-trace mcp · docs/MCP.md",
             ),
             FeatureItem(
@@ -171,6 +176,11 @@ FEATURES: tuple[FeatureGroup, ...] = (
                 "Demo",
                 "A packaged example project with a week of realistic data.",
                 "breezy-trace demo",
+            ),
+            FeatureItem(
+                "Setup wizard",
+                "Guided first run: project, AI tool, Git hooks and a health check.",
+                "breezy-trace setup",
             ),
             FeatureItem(
                 "Explorer menu",

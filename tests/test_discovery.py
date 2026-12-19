@@ -161,6 +161,13 @@ def test_checklist_shows_until_journal_has_content(tmp_path: Path, monkeypatch) 
             store.add_note(project, "hello")
             store.add_task(project, "task")
             store.add_decision(project, "topic", "we decided")
+            # The AI-tool row counts as done once a client config exists.
+            cursor = Path.home() / ".cursor" / "mcp.json"
+            cursor.parent.mkdir(parents=True, exist_ok=True)
+            cursor.write_text(
+                '{"mcpServers": {"breezy-trace": {"command": "breezy-trace"}}}',
+                encoding="utf-8",
+            )
             pilot.app.action_refresh_view()
             await _settle(pilot)
             text = _screen_text(pilot)

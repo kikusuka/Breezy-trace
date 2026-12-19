@@ -56,9 +56,24 @@ your local journal) but the tool result carries a warning naming only the
 
 ## Client setup
 
-The command is always `breezy-trace mcp` (add `--allow-writes` to enable the
-write tools). On Windows, use the full path to `breezy-trace.exe` if it is not
-on the client's `PATH`.
+The fast way is the connect wizard — it finds the clients installed on this
+machine, merges the `breezy-trace` entry into their config (or runs the
+client's own `mcp add` command), and tells you to restart:
+
+```bash
+breezy-trace connect            # pick interactively
+breezy-trace connect cursor     # or name one: claude-desktop, claude-code, windsurf, all
+breezy-trace connect --check    # see what is installed / already connected
+breezy-trace connect --writes   # also allow the assistant to add notes/tasks/decisions
+```
+
+`breezy-trace setup` runs the whole first-run flow — project, AI client, Git
+hooks and a health check — in one guided pass.
+
+The command the wizard writes is always `breezy-trace mcp` (add `--writes`
+above to enable the write tools). On Windows it uses the absolute path to
+`breezy-trace.exe` when the launcher is on `PATH`. The manual per-client
+recipes below remain the reference for anything the wizard cannot do.
 
 ### Claude Desktop
 

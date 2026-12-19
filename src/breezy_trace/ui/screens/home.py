@@ -7,6 +7,7 @@ from rich.text import Text
 
 from breezy_trace.core.lobby import build_lobby, left_off_label, state_age_label
 from breezy_trace.core.series import rebucket
+from breezy_trace.services.connect import any_connected
 from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.lobby import left_off_summaries
 from breezy_trace.services.metrics import WEEKDAY_NAMES, lobby_metrics
@@ -45,6 +46,7 @@ class LobbyView:
                 "t · x when done",
             ),
             (totals["decisions"] > 0, "Record a decision", "d"),
+            (any_connected(), "Let an AI assistant see your projects", "breezy-trace connect"),
         ]
         if all(done for done, _label, _how in items):
             return None

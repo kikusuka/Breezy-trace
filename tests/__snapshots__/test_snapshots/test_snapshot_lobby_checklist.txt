@@ -8,6 +8,7 @@ Breezy Trace
 │││○ Write your first note         n inside a project│
 │││○ Add a task                    t · x when done│
 │││○ Record a decision             d│
+│││○ Let an AI assistant see your projectsbreezy-trace connect│
 │││Try next: : palette · u standup · e AI brief · breezy-trace doctor│
 │││Hide this list: : → Hide the get-started list│
 ││││
@@ -29,7 +30,6 @@ Breezy Trace
 │││clean│
 │││Enter open · S sort · F filter · o add repo · n new · c clone · Delete│
 │││remove · ? help│
-││││
 ││││
 ││││
 ││││

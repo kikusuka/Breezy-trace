@@ -14,8 +14,8 @@ Breezy Trace
 │Focus sessions    Mark a stretch of heads-down work on the timeline.││
 │                  f││
 │Search            Full-text search across notes, tasks and decisions.││
-│                  / · breezy-trace search QUERY│▔▔▔▔│
-│Standup & review  Daily standup and a weekly retrospective per project.▅│mo │
+│                  / · breezy-trace search QUERY▃│▔▔▔▔│
+│Standup & review  Daily standup and a weekly retrospective per project.│mo │
 │                  : → Standup / Weekly review│▁▁▁▁│
 │││
 │SEE YOUR PROJECT││

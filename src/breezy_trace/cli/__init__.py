@@ -280,6 +280,65 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Enable journal write tools (notes, tasks, decisions) for this session.",
     )
+    connect = commands.add_parser(
+        "connect",
+        help="Let an AI assistant (Claude, Cursor, Windsurf) see your project memory.",
+    )
+    connect.add_argument(
+        "client",
+        nargs="?",
+        help="Client to configure: claude-desktop, claude-code, cursor, windsurf, "
+        "or 'all' for every detected one. Omit to pick interactively.",
+    )
+    connect.add_argument(
+        "--writes",
+        action="store_true",
+        help="Also allow the assistant to add notes, tasks and decisions.",
+    )
+    connect.add_argument(
+        "--scope",
+        choices=("global", "project", "user", "local"),
+        default="global",
+        help="Where to write: global config (default), this project's .cursor/mcp.json, "
+        "or a Claude Code scope (user/local/project).",
+    )
+    connect.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be written without changing any files.",
+    )
+    connect.add_argument(
+        "--check",
+        action="store_true",
+        help="Only report which clients are installed and already connected.",
+    )
+
+    setup_cmd = commands.add_parser(
+        "setup",
+        help="Guided first run: project, AI assistant, Git hooks and a health check.",
+    )
+    setup_cmd.add_argument(
+        "--yes",
+        action="store_true",
+        help="Accept the defaults without prompting (registers the current folder).",
+    )
+    setup_cmd.add_argument(
+        "--connect",
+        dest="connect_clients",
+        action="append",
+        metavar="CLIENT",
+        help="Connect this AI client without prompting; repeatable or 'all'.",
+    )
+    setup_cmd.add_argument(
+        "--skip-connect",
+        action="store_true",
+        help="Do not configure any AI client.",
+    )
+    setup_cmd.add_argument(
+        "--writes",
+        action="store_true",
+        help="Allow connected assistants to write journal entries.",
+    )
     timeline = commands.add_parser(
         "timeline",
         help="Show the append-only event timeline with provenance (M24).",
@@ -1866,6 +1925,98 @@ def main() -> None:
         else:
             print(format_review(report, days), end="")
         return
+
+    if args.command == "connect":
+        if remainder:
+            parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
+        from breezy_trace.services import connect as connect_service
+
+        statuses = connect_service.list_clients()
+        if args.check:
+            for status in statuses:
+                state = (
+                    "connected"
+                    if status.configured
+                    else ("installed" if status.installed else "not found")
+                )
+                print(f"{status.spec.name:<16} {state:<10} {status.detail}")
+            return
+        wanted = [args.client] if args.client else []
+        if args.client and args.client.lower() == "all":
+            wanted = [s.spec.id for s in statuses if s.spec.kind == "claude-code" or s.installed]
+        if not wanted:
+            if not sys.stdin.isatty():
+                print(
+                    "Which client? Pass one of: "
+                    + ", ".join(s.spec.id for s in statuses)
+                    + " (or 'all'). `breezy-trace connect --check` shows what is installed.",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
+            print("AI clients Breezy Trace can connect to:\n")
+            usable = [s for s in statuses if s.spec.kind == "claude-code" or s.installed]
+            for index, status in enumerate(usable or statuses, start=1):
+                mark = " (already connected)" if status.configured else ""
+                print(f"  {index}. {status.spec.name} — {status.spec.blurb}{mark}")
+            if not usable:
+                print("\nNone detected — install one first, or see docs/MCP.md.")
+                return
+            answer = input("Connect which? [1]: ").strip() or "1"
+            if not answer.isdigit() or not 1 <= int(answer) <= len(usable):
+                parser.error("Invalid selection.")
+            wanted = [usable[int(answer) - 1].spec.id]
+        project_root = None
+        if args.scope == "project":
+            try:
+                project_root = registry.resolve_git_root(Path.cwd())
+            except ProjectError:
+                parser.error("Not inside a Git repository; use --scope global.")
+        exit_code = 0
+        for client_id in wanted:
+            try:
+                for line in connect_service.connect_client(
+                    client_id,
+                    allow_writes=args.writes,
+                    project=project_root,
+                    scope={"global": "user"}.get(args.scope, args.scope),
+                    dry_run=args.dry_run,
+                ):
+                    print(line)
+            except connect_service.ConnectError as error:
+                print(f"error: {error}", file=sys.stderr)
+                exit_code = 1
+        if exit_code == 0 and not args.dry_run:
+            print("Restart the AI app to pick up Breezy Trace.")
+        raise SystemExit(exit_code)
+
+    if args.command == "setup":
+        if remainder:
+            parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
+        from breezy_trace.services import connect as connect_service
+        from breezy_trace.services.setup import run_setup
+
+        clients = None
+        if args.skip_connect:
+            clients = []
+        elif args.connect_clients:
+            expanded: list[str] = []
+            for item in args.connect_clients:
+                if item.lower() == "all":
+                    expanded.extend(
+                        s.spec.id
+                        for s in connect_service.list_clients()
+                        if s.spec.kind == "claude-code" or s.installed
+                    )
+                else:
+                    expanded.append(item)
+            clients = expanded
+        raise SystemExit(
+            run_setup(
+                assume_yes=args.yes,
+                clients=clients,
+                allow_writes=args.writes,
+            )
+        )
 
     if args.command == "mcp":
         from breezy_trace.cli.mcp import serve
