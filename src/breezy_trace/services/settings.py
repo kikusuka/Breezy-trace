@@ -64,6 +64,14 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Set once the first-run tour has been shown or replayed.",
         hidden=True,
     ),
+    SettingSpec(
+        "checklist_dismissed",
+        FLAG_OFF,
+        "flag",
+        "Internal",
+        "Set when the lobby get-started checklist has been dismissed.",
+        hidden=True,
+    ),
 )
 
 _SPECS: dict[str, SettingSpec] = {spec.key: spec for spec in SETTING_SPECS}

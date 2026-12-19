@@ -255,3 +255,15 @@ SECRET_WARNING = (
     "This looks like it contains a credential ({kinds}). Stored locally only; "
     "exports redact secrets automatically."
 )
+
+FEATURES_TITLE = "EVERYTHING BREEZY TRACE CAN DO"
+DOCTOR_TITLE = "HEALTH CHECK"
+DOCTOR_RUNNING = "Running health checks…"
+DOCTOR_FOOT_OK = "All checks passed. Nothing needs attention."
+DOCTOR_FOOT_WARN = "{warnings} warning(s) — review the list above; nothing is broken."
+DOCTOR_FOOT_FAIL = "{failures} check(s) failed — see 'breezy-trace doctor' for details."
+
+CHECKLIST_TITLE = "GET STARTED"
+CHECKLIST_DONE = "✓"
+CHECKLIST_TIP = "Try next: : palette · u standup · e handoff · breezy-trace doctor"
+CHECKLIST_HIDE = "Hide this list: : → Hide the get-started list"

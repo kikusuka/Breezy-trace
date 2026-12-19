@@ -11,6 +11,8 @@ from breezy_trace.services.journal import JournalStore
 from breezy_trace.services.lobby import left_off_summaries
 from breezy_trace.services.metrics import WEEKDAY_NAMES, lobby_metrics
 from breezy_trace.services.registry import project_root_reason
+from breezy_trace.services.settings import load_settings
+from breezy_trace.ui import copy as ui_copy
 from breezy_trace.ui.text import _clean, _heading, _kv
 from breezy_trace.ui.theme import (
     HEAT,
@@ -29,6 +31,24 @@ from breezy_trace.ui.visuals import CHECK, heat_level, sparkline
 
 class LobbyView:
     """The home screen body (``_home``)."""
+
+    def _checklist(self, totals: dict[str, int]) -> list[tuple[bool, str, str]] | None:
+        """The get-started rows, or None when dismissed or already complete."""
+        if load_settings().get("checklist_dismissed") == "on":
+            return None
+        items = [
+            (True, "Add a project", "o · n · c"),
+            (totals["notes"] > 0, "Write your first note", "n inside a project"),
+            (
+                totals["open_tasks"] + totals["done_tasks"] > 0,
+                "Add a task",
+                "t · x when done",
+            ),
+            (totals["decisions"] > 0, "Record a decision", "d"),
+        ]
+        if all(done for done, _label, _how in items):
+            return None
+        return items
 
     def _home(self) -> Text:
         projects = self.registry.list_projects()
@@ -98,6 +118,24 @@ class LobbyView:
                 style=f"bold {PALETTE['dirty']}",
             )
 
+        store = JournalStore(self.registry.db_path)
+        totals = store.totals()
+        checklist = self._checklist(totals)
+        if checklist is not None:
+            _heading(out, ui_copy.CHECKLIST_TITLE)
+            for done, label, how in checklist:
+                out.append(
+                    f"{ui_copy.CHECKLIST_DONE if done else '○'} ",
+                    style=PALETTE["clean"] if done else PALETTE["faint"],
+                )
+                out.append(
+                    f"{label:<30}",
+                    style=PALETTE["muted"] if done else PALETTE["text"],
+                )
+                out.append(f"{how}\n", style=PALETTE["faint"])
+            out.append(f"{ui_copy.CHECKLIST_TIP}\n", style=PALETTE["muted"])
+            out.append(f"{ui_copy.CHECKLIST_HIDE}\n", style=PALETTE["faint"])
+
         left_off = left_off_summaries(self.registry.db_path)
         picked: list[tuple] = []
         for item in build_lobby(self._lobby_items(), "recent", self._lobby_filter):
@@ -127,7 +165,6 @@ class LobbyView:
             names,
             date.today(),
         )
-        store = JournalStore(self.registry.db_path)
         if overall is not None:
             _heading(out, "Metrics", "all projects")
             out.append(f"{'Commits 7d':<14}", style=PALETTE["muted"])
@@ -171,7 +208,6 @@ class LobbyView:
                     "Git state",
                     f"{dirty} dirty · {unpushed} unpushed · {behind} behind · {clean} clean",
                 )
-            totals = store.totals()
             _kv(
                 out,
                 "Journal",

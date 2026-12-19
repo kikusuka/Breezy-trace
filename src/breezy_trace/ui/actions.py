@@ -58,6 +58,8 @@ from breezy_trace.ui.screens.dialogs import (
     FormScreen,
     HelpScreen,
 )
+from breezy_trace.ui.screens.doctor import DoctorScreen
+from breezy_trace.ui.screens.features import FeaturesScreen
 from breezy_trace.ui.screens.intro import IntroScreen
 from breezy_trace.ui.screens.tour import TourScreen
 from breezy_trace.ui.text import _clean
@@ -101,6 +103,26 @@ class TraceActions:
         if self.active_project is not None or self.registry.list_projects():
             return
         self.action_take_tour()
+
+    def action_show_features(self) -> None:
+        """Open the feature browser: every capability, keyed or not."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(FeaturesScreen())
+
+    def action_run_doctor(self) -> None:
+        """Open the health-check screen; checks run off the UI thread."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(DoctorScreen())
+
+    def action_dismiss_checklist(self) -> None:
+        """Hide the lobby get-started checklist (palette: lobby scope only)."""
+        if self.screen is not self._main or self.current_view != "home":
+            return
+        save_setting("checklist_dismissed", "on")
+        self._render_view("home")
+        self.notify("Get-started list hidden.", title="Lobby")
 
     def action_cycle_theme(self) -> None:
         if self.screen is not self._main:

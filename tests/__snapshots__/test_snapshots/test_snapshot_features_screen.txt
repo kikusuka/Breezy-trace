@@ -1,0 +1,37 @@
+Breezy Trace  ·  by Breezy Labs   ? help
+Breezy Trace
+╭─ EVERYTHING BREEZY TRACE CAN DO ───────────────────────────────────────────────────────────────────────────╮────────╮
+│││
+│EVERY DAY│ state,│
+│Resume            Where you left off, what is next and why, in ten seconds.││
+│                  open a project · 1││
+│Notes             Write down what happened or what comes next.││
+│                  n││
+│Tasks             Track work with priority and due dates; complete or reopen.││
+│                  t · x done · X reopen││
+│Decisions         Record what was decided and why; supersede when it changes.│nding│
+│                  d · D supersede││
+│Focus sessions    Mark a stretch of heads-down work on the timeline.││
+│                  f││
+│Search            Full-text search across notes, tasks and decisions.││
+│                  / · breezy-trace search QUERY│▔▔▔▔│
+│Standup & review  Daily standup and a weekly retrospective per project.▅│mo │
+│                  : → Standup / Weekly review│▁▁▁▁│
+│││
+│SEE YOUR PROJECT││
+│Metrics            Commits, streaks, rhythm, churn and hot files.││
+│                   2││
+│Git tab            Branch graph, remotes and working-tree state.││
+│                   4││
+│Activity           File-activity snapshots and agent session metadata.││
+│                   5 · a scan · s sync sessions││
+│Code intelligence  Index symbols and imports; search, callers and impact.││
+│                   6 · i index · breezy-trace code …││
+│TODO import        Turn TODO/FIXME comments into tasks without duplicates.││
+│                   m (Metrics tab)││
+│Run commands       Run the project's own detected test/build commands.││
+│                   R (Resume tab)││
+│││
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────╯│
+Esc, ? or F1 to close · ↑ ↓ to scroll
+ o Add repo  n New  c Clone  S Sort  F Filter  u Standup  / Search  : Commands  T Theme  ? Help  q Quit

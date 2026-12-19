@@ -17,6 +17,7 @@ from pathlib import Path
 from syrupy.extensions.single_file import SingleFileSnapshotExtension, WriteMode
 
 from breezy_trace.services.journal import JournalStore
+from breezy_trace.services.registry import ProjectRegistry
 from breezy_trace.ui.app import TraceApp
 
 
@@ -65,8 +66,11 @@ def _isolate(tmp_path: Path, monkeypatch) -> Path:
     monkeypatch.setattr(registry_module, "database_path", lambda: work / "trace.sqlite3")
     monkeypatch.setattr(settings_module, "settings_path", lambda: work / "settings.json")
     monkeypatch.setattr(actions_module, "data_dir", lambda: work / "data")
-    # Snapshots pin app screens; the first-run tour has its own pilot tests.
-    (work / "settings.json").write_text('{"tour_done": "on"}', encoding="utf-8")
+    # Snapshots pin app screens; the first-run tour and the get-started
+    # checklist have their own dedicated tests.
+    (work / "settings.json").write_text(
+        '{"tour_done": "on", "checklist_dismissed": "on"}', encoding="utf-8"
+    )
     return work
 
 
@@ -370,6 +374,38 @@ def test_snapshot_help(tmp_path: Path, monkeypatch, snapshot) -> None:
         ) as pilot:
             await settle(pilot)
             await pilot.press("?")
+            await settle(pilot)
+            _snap(pilot, work, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_features_screen(tmp_path: Path, monkeypatch, snapshot) -> None:
+    work = _isolate(tmp_path, monkeypatch)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
+            await settle(pilot)
+            pilot.app.action_show_features()
+            await settle(pilot)
+            _snap(pilot, work, snapshot)
+
+    asyncio.run(exercise())
+
+
+def test_snapshot_lobby_checklist(tmp_path: Path, monkeypatch, snapshot) -> None:
+    work = _isolate(tmp_path, monkeypatch)
+    # Re-enable the get-started checklist for this shot: the isolate pins it off.
+    (work / "settings.json").write_text('{"tour_done": "on"}', encoding="utf-8")
+    repo = _init_repo(work / "demo-project")
+    ProjectRegistry().register(repo)
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False, theme="sky", now=_app_clock()).run_test(
+            size=(120, 36)
+        ) as pilot:
             await settle(pilot)
             _snap(pilot, work, snapshot)
 

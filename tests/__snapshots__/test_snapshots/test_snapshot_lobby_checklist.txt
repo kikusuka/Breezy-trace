@@ -1,0 +1,37 @@
+Breezy Trace  ·  by Breezy Labs   1 project   ? help
+Breezy Trace
+╭─ PROJECTS · recent · all ──────────────╮╭─ LOBBY ─────────────────────────────────────────────────────────────────╮
+│ PROJECT         STATE    30 DAYS    ││1 project  ·  all clean│
+│ ●  demo-project    ✓        ▁▁▁▁▁▁▁▁▁▁ │││
+│││GET STARTED│
+│││✓ Add a project                 o · n · c│
+│││○ Write your first note         n inside a project│
+│││○ Add a task                    t · x when done│
+│││○ Record a decision             d│
+│││Try next: : palette · u standup · e handoff · breezy-trace doctor│
+│││Hide this list: : → Hide the get-started list│
+││││
+│││METRICS  all projects│
+│││Commits 7d    0│
+│││Commits 30d   0│
+│││30 days       ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁│
+│││Active        0 of 1 projects this week│
+│││Streak        0 days (any project)│
+│││Quietest      demo-project · 84+ days│
+│││Git state     0 dirty · 0 unpushed · 0 behind · 1 clean│
+│││Journal       0 notes · 0 open tasks · 0 done · 0 decisions│
+││││
+│││ACTIVITY  12 weeks · commits per week│
+│││demo-project   ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■  0│
+│││less ■ ■ ■ ■ ■ more│
+││││
+│││State: ± changed files · ↑ unpushed commits · ↓ behind upstream · ✓│
+│││clean│
+│││Enter open · S sort · F filter · o add repo · n new · c clone · Delete│
+│││remove · ? help│
+││││
+││││
+││││
+││││
+╰────────────────────────────────────────╯╰─────────────────────────────────────────────────────────────────────────╯
+ o Add repo  n New  c Clone  S Sort  F Filter  u Standup  / Search  : Commands  T Theme  ? Help  q Quit
