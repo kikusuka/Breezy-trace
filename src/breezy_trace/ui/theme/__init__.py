@@ -233,17 +233,18 @@ def needs_attention(status: GitStatus) -> bool:
     return changed_count(status) > 0 or status.ahead > 0 or status.behind > 0
 
 
-def state_color(status: GitStatus) -> str:
+def state_color(status: GitStatus, palette: dict[str, str] | None = None) -> str:
     """Single colour summarising a repository, most urgent state first."""
+    pal = PALETTE if palette is None else palette
     if is_unavailable(status):
-        return PALETTE["faint"]
+        return pal["faint"]
     if status.behind > 0:
-        return PALETTE["danger"]
+        return pal["danger"]
     if changed_count(status) > 0:
-        return PALETTE["dirty"]
+        return pal["dirty"]
     if status.ahead > 0:
-        return PALETTE["ahead"]
-    return PALETTE["clean"]
+        return pal["ahead"]
+    return pal["clean"]
 
 
 def state_segments(status: GitStatus) -> list[tuple[str, str]]:
