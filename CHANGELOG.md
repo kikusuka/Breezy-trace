@@ -32,6 +32,14 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+### Added
+- Feature browser (`:` → "Browse all features", also in Help): every capability grouped for humans — daily journal work, project views, AI-assistant handoffs (MCP, context files, session metadata), data protection (backup, hooks, doctor) and shell commands — each with its key, palette path or CLI command. Covers the features that previously had no in-app discoverability path.
+- In-app health check (`:` → "Run a health check"): the `doctor` checks rendered as a screen, run off the UI thread — install, database, Git, FTS5, code extra, projects and a live MCP stdio probe.
+- Get-started checklist on the lobby: shows while setup is incomplete — add a project, write a note, add a task, record a decision — with per-item status from real journal data, pointers to palette/standup/handoff/doctor, and a palette command ("Hide the get-started list") to dismiss it permanently. Hidden automatically once every measurable item is done; state lives in the hidden `checklist_dismissed` setting.
+
+### Fixed
+- Intro splash legibility: the settled TRACE logo rows, the trace line's leading ramp and project node colours now use the splash palette on the dark-blue backdrop — on the light `sky` theme the node colours previously resolved to dark values meant for a pale background, and the bottom logo rows/ramp start dissolved into the backdrop.
+
 ## [1.0.0rc1] - 2026-12-08
 
 Release candidate for 1.0 — the first release candidate cut after the full Q1–Q4 roadmap. The stability promise lives in [docs/STABILITY.md](docs/STABILITY.md): local-first data ownership, safe forward-only migrations with automatic pre-migration backups, a versioned `--json` envelope (ADR-011), stable MCP read tools, honest degradation, and the dependency policy (ADR-012). Pre-releases are not installed by `pip install breezy-trace` by default; the stable 1.0.0 follows after release-candidate feedback.

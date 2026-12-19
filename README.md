@@ -164,6 +164,8 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `v` | Open the project in your editor, file manager, or terminal. |
 | `R` | Run one of the project's own commands (pytest, npm scripts, cargo, go, gradle, make, dotnet). |
 
+Not sure what Trace can do? `:` → **Browse all features** lists every capability — including the ones without a key — grouped into everyday work, project views, AI-assistant handoffs, data protection and shell commands. `:` → **Run a health check** runs the same diagnostics as `breezy-trace doctor` inside the app. While setup is incomplete the lobby shows a **Get started** checklist (add a project, write a note, add a task, record a decision); it hides itself once everything is done, or sooner via `:` → **Hide the get-started list**.
+
 On the classic Windows console, thin block characters are replaced with widely available ones automatically. Set `BREEZY_TRACE_GLYPHS=full` or `basic` to override, or use Windows Terminal for the full look. Nested repositories resolve to their own Git root.
 
 ## First screen
