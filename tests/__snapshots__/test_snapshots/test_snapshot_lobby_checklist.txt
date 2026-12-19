@@ -8,7 +8,7 @@ Breezy Trace
 │││○ Write your first note         n inside a project│
 │││○ Add a task                    t · x when done│
 │││○ Record a decision             d│
-│││Try next: : palette · u standup · e handoff · breezy-trace doctor│
+│││Try next: : palette · u standup · e AI brief · breezy-trace doctor│
 │││Hide this list: : → Hide the get-started list│
 ││││
 │││METRICS  all projects│

@@ -152,7 +152,7 @@ def format_review(report: list[ProjectReview], days: int) -> str:
         if entry.decisions or entry.superseded:
             out += ["", "**Decisions**"]
             out += [f"- {title}: {decision}" for title, decision in entry.decisions]
-            out += [f"- {title} (superseded)" for title in entry.superseded]
+            out += [f"- {title} (replaced)" for title in entry.superseded]
         if entry.notes:
             out += ["", "**Notes**"]
             out += [f"- {title}" for title in entry.notes]

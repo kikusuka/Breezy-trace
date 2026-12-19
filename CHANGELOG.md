@@ -37,6 +37,9 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 - In-app health check (`:` → "Run a health check"): the `doctor` checks rendered as a screen, run off the UI thread — install, database, Git, FTS5, code extra, projects and a live MCP stdio probe.
 - Get-started checklist on the lobby: shows while setup is incomplete — add a project, write a note, add a task, record a decision — with per-item status from real journal data, pointers to palette/standup/handoff/doctor, and a palette command ("Hide the get-started list") to dismiss it permanently. Hidden automatically once every measurable item is done; state lives in the hidden `checklist_dismissed` setting.
 
+### Changed
+- Plain-language pass for newcomers (devs lose nothing — feature names stay recognizable): palette, help, feature-browser and view copy now leads with what things *do*. "Supersede"/"reinstate" read as "replace"/"restore" in the UI, "index" reads as "map", "agent sessions" as "AI sessions", "handoff" as an "AI handoff brief", and the MCP CLI help no longer mentions stdio or ADR numbers. Internal names, CLI commands and stored values are unchanged.
+
 ### Fixed
 - Intro splash legibility: the settled TRACE logo rows, the trace line's leading ramp and project node colours now use the splash palette on the dark-blue backdrop — on the light `sky` theme the node colours previously resolved to dark values meant for a pale background, and the bottom logo rows/ramp start dissolved into the backdrop.
 

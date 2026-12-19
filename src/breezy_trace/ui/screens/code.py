@@ -33,21 +33,21 @@ class CodeView:
             ).fetchall()
         lines = [
             "CODE INTELLIGENCE",
-            "Local symbol/import index. Source text is not persisted.",
+            "Maps symbols and imports locally. Source text is never stored.",
             "",
-            "INDEXED FILES",
+            "MAPPED FILES",
         ]
         lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in files)
         if not files:
-            lines.append("No files indexed yet. Run: breezy-trace code index")
+            lines.append("No code mapped yet. Press i or run: breezy-trace code index")
         lines.extend(["", "SYMBOLS"])
         lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in symbols)
         if not symbols:
-            lines.append("No symbols indexed.")
-        lines.extend(["", "IMPORT RECORDS"])
+            lines.append("No symbols found.")
+        lines.extend(["", "IMPORTS"])
         lines.extend(f"{glyph('bullet')} {row['language']}: {row['count']}" for row in imports)
         if not imports:
-            lines.append("No imports indexed.")
+            lines.append("No imports found.")
         lines.extend(["", "PARSER SUPPORT"])
         lines.extend(
             f"{glyph('bullet')} {language}" for language in ["python", *sorted(LANGUAGE_EXTENSIONS)]
@@ -55,7 +55,7 @@ class CodeView:
         lines.extend(
             [
                 "",
-                "Key: i  index symbols and imports now",
+                "Key: i  map symbols and imports now",
                 "",
                 "COMMANDS",
                 "breezy-trace code index",

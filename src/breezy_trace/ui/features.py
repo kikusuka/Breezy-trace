@@ -74,12 +74,12 @@ FEATURES: tuple[FeatureGroup, ...] = (
             FeatureItem("Git tab", "Branch graph, remotes and working-tree state.", "4"),
             FeatureItem(
                 "Activity",
-                "File-activity snapshots and agent session metadata.",
+                "File-activity snapshots and AI coding-session discovery.",
                 "5 · a scan · s sync sessions",
             ),
             FeatureItem(
                 "Code intelligence",
-                "Index symbols and imports; search, callers and impact.",
+                "Map symbols and imports; search code, find callers and impact.",
                 "6 · i index · breezy-trace code …",
             ),
             FeatureItem(
@@ -98,8 +98,8 @@ FEATURES: tuple[FeatureGroup, ...] = (
         "Hand off to an AI assistant",
         (
             FeatureItem(
-                "Handoff",
-                "A Markdown brief of where you left off, for any agent.",
+                "Handoff brief",
+                "A Markdown 'where you left off' brief for any agent or teammate.",
                 "e · breezy-trace handoff",
             ),
             FeatureItem(
@@ -113,8 +113,8 @@ FEATURES: tuple[FeatureGroup, ...] = (
                 "breezy-trace mcp · docs/MCP.md",
             ),
             FeatureItem(
-                "Agent sessions",
-                "Discover local Claude Code / OpenCode session metadata only.",
+                "AI session discovery",
+                "See which Claude Code / OpenCode sessions happened here — metadata only.",
                 "s (Activity tab)",
             ),
         ),
@@ -129,7 +129,7 @@ FEATURES: tuple[FeatureGroup, ...] = (
             ),
             FeatureItem(
                 "Git hooks",
-                "Opt-in hooks record commits and merges on the timeline.",
+                "Auto-log commits and merges on the timeline (opt-in, never blocks Git).",
                 ": → Install Git hooks",
             ),
             FeatureItem(

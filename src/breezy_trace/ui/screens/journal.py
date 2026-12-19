@@ -101,14 +101,14 @@ class JournalView:
         if not active_decisions:
             lines.append("No decisions recorded.")
         if superseded_decisions:
-            lines.extend(["", f"SUPERSEDED DECISIONS ({len(superseded_decisions)})"])
+            lines.extend(["", f"REPLACED DECISIONS ({len(superseded_decisions)})"])
             lines.extend(
                 bullet
                 + " "
                 + row["title"]
                 + ": "
                 + row["decision"]
-                + "  [superseded "
+                + "  [replaced "
                 + format_when(row["superseded_at"], self._now())
                 + "]"
                 for row in superseded_decisions[:SECTION_ROWS_SHOWN]

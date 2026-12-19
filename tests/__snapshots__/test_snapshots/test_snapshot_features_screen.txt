@@ -23,9 +23,9 @@ Breezy Trace
 │                   2││
 │Git tab            Branch graph, remotes and working-tree state.││
 │                   4││
-│Activity           File-activity snapshots and agent session metadata.││
+│Activity           File-activity snapshots and AI coding-session discovery.││
 │                   5 · a scan · s sync sessions││
-│Code intelligence  Index symbols and imports; search, callers and impact.││
+│Code intelligence  Map symbols and imports; search code, find callers and impact.││
 │                   6 · i index · breezy-trace code …││
 │TODO import        Turn TODO/FIXME comments into tasks without duplicates.││
 │                   m (Metrics tab)││

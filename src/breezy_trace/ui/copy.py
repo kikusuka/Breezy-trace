@@ -80,7 +80,7 @@ HELP_KEYS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("■ grid", "Commits per week for 12 weeks; darker blue means busier"),
             ("Since you…", "Resume: changes since you last opened the project"),
             ("Branch graph", "Git tab: commit lanes with branch, remote, and tag labels"),
-            ("Dependency map", "Code tab: Python imports, hubs, and cycles after indexing"),
+            ("Dependency map", "Code tab: Python imports, hubs, and cycles after mapping (i)"),
             ("TODO / FIXME", "Metrics tab: markers found in tracked files"),
             ("Streak", "Consecutive days with a commit; a quiet today does not break it"),
             ("Churn", "Lines added and removed over 30 days from Git history"),
@@ -224,11 +224,11 @@ COMPLETE_TASK_TITLE = "COMPLETE A TASK"
 REOPEN_TASK_TITLE = "REOPEN A TASK"
 SUPERSEDE_PICK_TITLE = "WHICH DECISION IS REPLACED?"
 SUPERSEDE_BY_TITLE = "REPLACED BY WHICH DECISION?"
-REINSTATE_PICK_TITLE = "REINSTATE WHICH DECISION?"
-DECISION_SUPERSEDED = "Decision marked as superseded."
-DECISION_REINSTATED = "Decision reinstated."
-NO_ACTIVE_DECISIONS = "This project has no active decisions to supersede."
-NO_SUPERSEDED_DECISIONS = "This project has no superseded decisions to reinstate."
+REINSTATE_PICK_TITLE = "RESTORE WHICH DECISION?"
+DECISION_SUPERSEDED = "Decision marked as replaced."
+DECISION_REINSTATED = "Decision restored to active."
+NO_ACTIVE_DECISIONS = "This project has no active decisions to replace."
+NO_SUPERSEDED_DECISIONS = "This project has no replaced decisions to restore."
 NEED_TWO_ACTIVE_DECISIONS = "Superseding needs two active decisions — record the replacement first."
 PIN_PICK_TITLE = "PIN OR UNPIN A NOTE"
 EDIT_PICK_TITLE = "EDIT WHICH NOTE?"
@@ -265,5 +265,5 @@ DOCTOR_FOOT_FAIL = "{failures} check(s) failed — see 'breezy-trace doctor' for
 
 CHECKLIST_TITLE = "GET STARTED"
 CHECKLIST_DONE = "✓"
-CHECKLIST_TIP = "Try next: : palette · u standup · e handoff · breezy-trace doctor"
+CHECKLIST_TIP = "Try next: : palette · u standup · e AI brief · breezy-trace doctor"
 CHECKLIST_HIDE = "Hide this list: : → Hide the get-started list"

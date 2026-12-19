@@ -273,7 +273,7 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument("--init", choices=SHELLS, help="Print setup code for a shell and exit.")
     mcp = commands.add_parser(
         "mcp",
-        help="Serve project memory to MCP clients over stdio (ADR-006/013).",
+        help="Let AI assistants (Claude, Cursor, Windsurf) read your project memory.",
     )
     mcp.add_argument(
         "--allow-writes",
