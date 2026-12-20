@@ -32,6 +32,9 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ## Unreleased
 
+### Added
+- Project map data layer and `breezy-trace map` (M37, ADR-014): `core/map.py` holds the pure model — `MapNode`/`MapEdge`/`MapCluster`/`MapModel` plus deterministic clustering (≤12 directory clusters, smallest merged into "other"), SCC-condensed longest-path layering (dependencies left, importers right, cycles share a layer) — and `services/codemap.py` assembles it from the existing code index with no schema change. Import edges are facts with `(path, line)` evidence; Python resolves via the same `depgraph` semantics as `code impact`, TypeScript/JavaScript resolve relative specifiers (`./`, `../`, `/index`, known extensions) for the first time, and every other language's raw module strings are listed as "outside this map" — never drawn, never dropped. Freshness flags come from the index: `stale` (mtime/size fingerprint mismatch or deleted file), `failed` (parse errors), `changed` (git history since the index snapshot plus uncommitted working-tree changes), `in_cycle` (SCC membership), and `~N tokens` estimates (`ceil(size/4)`, labelled estimates). `breezy-trace map` prints a cluster summary in text mode and stable `--plain`/`--json` output; remote-only projects degrade honestly. A synthetic 5,000-file/5,000-edge repo builds the map in ~2.9s. The interactive map screen lands in M38.
+
 ## [1.0.0rc1] - 2026-12-08
 
 Release candidate for 1.0 — the first release candidate cut after the full Q1–Q4 roadmap. The stability promise lives in [docs/STABILITY.md](docs/STABILITY.md): local-first data ownership, safe forward-only migrations with automatic pre-migration backups, a versioned `--json` envelope (ADR-011), stable MCP read tools, honest degradation, and the dependency policy (ADR-012). Pre-releases are not installed by `pip install breezy-trace` by default; the stable 1.0.0 follows after release-candidate feedback.
