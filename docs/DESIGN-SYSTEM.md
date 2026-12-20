@@ -37,6 +37,11 @@ attention, blue identity/unpushed, violet decisions, teal agents.
 |------------|----------------------------------------------------------|
 | `midnight` | Dark navy, default — quiet canvas, colour as signal      |
 | `sky`      | Pale ice light theme; brand blue lives in borders/accents |
+| `abyss`    | Deep abyss: near-black navy, dark-first                  |
+| `cobalt`   | Cobalt: vivid saturated blue canvas                      |
+| `marina`   | Marina: steel-blue, between midnight and abyss           |
+| `glacier`  | Glacier: ice-blue light theme                            |
+| `powder`   | Powder: soft periwinkle light theme                      |
 | `contrast` | High contrast: black/white, yellow focus ring            |
 | `mono`     | Achromatic grey; auto-selected by `NO_COLOR`/`TERM=dumb` |
 
