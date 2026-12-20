@@ -136,16 +136,19 @@ measured on the exact serialized payload the caller receives (MCP:
   and by client; permanent method note; empty state explains how to enable.
 - TUI: "Insights > Savings" section — same numbers, same labels.
 
-## Open questions for the maintainer
+## Resolved questions (maintainer, M37–M39 kickoff)
 
-1. **Channel enum**: the spec fixes `channel ∈ {mcp, cli}` but also lists
-   `source = human:tui`. Proposal: allow `channel = 'tui'` for the two TUI
-   export actions (honest channel, tiny schema cost). Alternative: fold TUI
-   exports into `cli`. Which do you prefer?
-2. **CLI instrumentation breadth**: the named read-command set above is a
-   judgement call — widen or narrow?
-3. **Baseline extraction**: path-shaped-string extraction is heuristic;
-   `baseline_method` keeps it honest. Acceptable for v1?
+1. **Channel enum**: `channel ∈ {mcp, cli, tui}` — `human:tui` export
+   actions get their own honest channel value rather than folding into
+   `cli`. CHECK constraint allows all three.
+2. **CLI breadth**: the named read-command set stands, **plus
+   `code-search`, `code-calls`, `code-imports`, `code-impact`,
+   `code-languages`** and the `test`/`focus` read commands already listed;
+   mutations, `index`, `run`, `hooks`, `config`, `connect`, `setup`,
+   `update`, `doctor`, `backup`/`restore` stay excluded.
+3. **Baseline extraction**: heuristic path extraction accepted for v1,
+   always labelled via `baseline_method`; explicit cited-file lists are
+   preferred where a producer already computes them (e.g. `get_handoff`).
 
 ## Consequences
 
