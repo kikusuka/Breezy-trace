@@ -13,6 +13,7 @@ and finally closes. ``/`` filters node labels, ``i`` toggles the inspector,
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
@@ -24,6 +25,7 @@ from textual.widgets import Input, Static
 
 from breezy_trace.core.map import MapModel, MapNode, SymbolModel
 from breezy_trace.core.models import Project
+from breezy_trace.services import launchers
 from breezy_trace.services.codemap import build_map, build_symbol_view
 from breezy_trace.ui.mapview import (
     MapVM,
@@ -34,7 +36,10 @@ from breezy_trace.ui.mapview import (
 )
 from breezy_trace.ui.theme import PALETTE
 
-_FOOTER = "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · r rebuild"
+_FOOTER = (
+    "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · "
+    "m matrix · e editor · r rebuild"
+)
 
 
 class MapScreen(Screen[None]):
@@ -63,6 +68,13 @@ class MapScreen(Screen[None]):
         display: none;
     }
     #map-filter.on { display: block; }
+    #map-matrix {
+        dock: bottom; height: 14; padding: 0 1;
+        color: $tr-muted; background: $tr-surface;
+        border-top: solid $tr-border;
+        display: none;
+    }
+    #map-matrix.on { display: block; }
     #map-footer {
         height: 1; padding: 0 1; color: $tr-faint;
         background: $tr-surface;
@@ -83,6 +95,8 @@ class MapScreen(Screen[None]):
         Binding("backspace", "back", "Back", show=False),
         Binding("slash", "filter", "Filter", show=False),
         Binding("i", "inspector", "Inspector", show=False),
+        Binding("m", "matrix", "Matrix", show=False),
+        Binding("e", "editor", "Editor", show=False),
         Binding("r", "rebuild", "Rebuild", show=False),
         Binding("q", "close", "Close", show=False),
     ]
@@ -101,6 +115,7 @@ class MapScreen(Screen[None]):
         self._error: str | None = None
         self._symbol_model: SymbolModel | None = None
         self._symbol_request = 0
+        self._matrix = False
 
     def compose(self):
         yield Static("", id="map-header")
@@ -108,6 +123,7 @@ class MapScreen(Screen[None]):
             with VerticalScroll():
                 yield Static("", id="map-canvas")
             yield Static("", id="map-inspector")
+        yield Static("", id="map-matrix")
         yield Input(placeholder="filter nodes…", id="map-filter")
         yield Static(_FOOTER, id="map-footer")
 
@@ -205,6 +221,7 @@ class MapScreen(Screen[None]):
             canvas.update(Text(message, style=PALETTE["muted"]))
             header.update("")
             inspector.update("")
+            self.query_one("#map-matrix", Static).set_class(False, "on")
             return
         lines = render_map(vm)
         where = (
@@ -218,6 +235,9 @@ class MapScreen(Screen[None]):
         canvas.update("\n".join(lines))
         inspector.set_class(self._inspector, "on")
         inspector.update(self._inspector_text(vm))
+        matrix = self.query_one("#map-matrix", Static)
+        matrix.set_class(self._matrix, "on")
+        matrix.update(self._matrix_text() if self._matrix else "")
 
     def _inspector_text(self, vm: MapVM) -> Text:
         out = Text()
@@ -372,6 +392,80 @@ class MapScreen(Screen[None]):
     def action_inspector(self) -> None:
         self._inspector = not self._inspector
         self._repaint()
+
+    def action_matrix(self) -> None:
+        self._matrix = not self._matrix
+        self._repaint()
+
+    def _matrix_text(self) -> Text:
+        """Per-language rollup: files, symbols, imports, ~tokens, edges."""
+        out = Text()
+        if self._model is None or not self._model.nodes:
+            out.append("No map data yet.", style=PALETTE["faint"])
+            return out
+        stats: dict[str, dict[str, int]] = {}
+        for node in self._model.nodes:
+            row = stats.setdefault(
+                node.language, {"files": 0, "symbols": 0, "imports": 0, "tokens": 0}
+            )
+            row["files"] += 1
+            row["symbols"] += node.symbol_count
+            row["imports"] += node.import_count
+            row["tokens"] += node.estimated_tokens
+        edge_counts: dict[str, int] = {}
+        for edge in self._model.edges:
+            edge_counts[edge.language] = edge_counts.get(edge.language, 0) + 1
+        out.append(
+            f"{'language':<14}{'files':>6}{'symbols':>8}{'imports':>8}"
+            f"{'~tokens':>10}{'edges':>7}\n",
+            style=f"bold {PALETTE['primary']}",
+        )
+        totals = {"files": 0, "symbols": 0, "imports": 0, "tokens": 0}
+        for language in sorted(stats, key=lambda lang: -stats[lang]["files"]):
+            row = stats[language]
+            for key in totals:
+                totals[key] += row[key]
+            out.append(
+                f"{language:<14}{row['files']:>6}{row['symbols']:>8}{row['imports']:>8}"
+                f"{row['tokens']:>10,}{edge_counts.get(language, 0):>7}\n",
+                style=PALETTE["muted"],
+            )
+        out.append(
+            f"{'total':<14}{totals['files']:>6}{totals['symbols']:>8}{totals['imports']:>8}"
+            f"{totals['tokens']:>10,}{len(self._model.edges):>7}\n",
+            style=f"bold {PALETTE['text']}",
+        )
+        if self._model.unresolved_imports:
+            out.append(
+                f"\n{len(self._model.unresolved_imports)} unresolved import string(s) "
+                "(outside this map)\n",
+                style=PALETTE["faint"],
+            )
+        out.append("~tokens are estimates (size ÷ 4); edges are resolved imports only.\n")
+        return out
+
+    def action_editor(self) -> None:
+        """Open the selected file (or symbol's file) in the configured editor."""
+        vm = self._vm()
+        if vm is None or not vm.nodes:
+            return
+        node = vm.nodes[vm.selected]
+        relative: str | None = None
+        if vm.mode == "symbols" and self._symbol_model is not None:
+            symbol = self._symbol_model.node(node.key)
+            relative = symbol.path if symbol is not None else None
+        elif node.kind == "file":
+            relative = node.key
+        if relative is None:
+            self.notify("Select a file first.", title="Map")
+            return
+        target = Path(self.project.path) / relative
+        try:
+            message = launchers.open_target("editor", target)
+        except launchers.LaunchError as error:
+            self.notify(str(error), title="Could not open", severity="error", timeout=10)
+            return
+        self.notify(message)
 
     def action_rebuild(self) -> None:
         self._model = None

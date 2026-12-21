@@ -184,5 +184,24 @@ def test_map_screen_pilot(tmp_path: Path, monkeypatch) -> None:
             await pilot.press("escape")
             await pilot.pause()
             assert screen._mode == "files"
+            # m toggles the language matrix; e hands the file to the editor.
+            await pilot.press("m")
+            await pilot.pause()
+            matrix = app.screen.query_one("#map-matrix")
+            assert matrix.has_class("on")
+            assert "language" in screen._matrix_text().plain
+            opened: list[Path] = []
+
+            def fake_open(kind: str, path: Path) -> str:
+                opened.append(path)
+                return "ok"
+
+            monkeypatch.setattr("breezy_trace.services.launchers.open_target", fake_open)
+            await pilot.press("e")
+            await pilot.pause()
+            assert opened and opened[0].name == "lib.py"
+            await pilot.press("m")
+            await pilot.pause()
+            assert not matrix.has_class("on")
 
     asyncio.run(exercise())
