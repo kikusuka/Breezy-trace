@@ -466,12 +466,16 @@ def changed_files(path: Path, limit: int = 12) -> tuple[int, list[tuple[str, str
     return len(changes), changes[:limit]
 
 
-def changed_paths_since(path: Path, since_iso: str, limit: int = 5000) -> list[str]:
-    """Paths touched by commits since ``since_iso`` (read-only, name-only)."""
+def changed_paths_since(path: Path, since_epoch: int, limit: int = 5000) -> list[str]:
+    """Paths touched by commits since ``since_epoch`` (read-only, name-only).
+
+    ``--since`` is passed as ``@<unix>``: git's approxidate does not parse
+    ISO-8601 ``T``/``Z``/``+00:00`` timestamps correctly.
+    """
     command = _run(
         path,
         "log",
-        f"--since={since_iso}",
+        f"--since=@{int(since_epoch)}",
         "--name-only",
         "--format=",
         "-z",

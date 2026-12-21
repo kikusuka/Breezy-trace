@@ -67,11 +67,12 @@ def _changed_paths(project: Project, since_iso: str | None) -> set[str]:
         except ValueError:
             since = None
         if since is not None:
+            if since.tzinfo is None:
+                since = since.replace(tzinfo=UTC)
             floor = datetime.now(UTC) - timedelta(days=_MAX_CHANGED_LOOKBACK_DAYS)
             if since < floor:
                 since = floor
-            for path in git.changed_paths_since(root, since.isoformat()):
-                changed.add(path)
+            changed.update(git.changed_paths_since(root, int(since.timestamp())))
     _, working = git.changed_files(root, limit=5000)
     for _, path in working:
         changed.add(path)
@@ -240,8 +241,10 @@ def _stale_paths(root: Path, file_rows: Iterable[sqlite3.Row]) -> set[str]:
         if fingerprint is None:
             stale.add(row["path"])  # deleted or unreadable since indexing
             continue
-        if row["mtime_ns"] is not None and (
-            fingerprint[0] != row["mtime_ns"] or fingerprint[1] != (row["size_bytes"] or -1)
+        if row["mtime_ns"] is None:
+            continue  # pre-fingerprint rows can't be checked cheaply
+        if fingerprint[0] != row["mtime_ns"] or (
+            row["size_bytes"] is not None and fingerprint[1] != row["size_bytes"]
         ):
             stale.add(row["path"])
     return stale
