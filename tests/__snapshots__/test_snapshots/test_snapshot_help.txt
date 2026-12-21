@@ -7,7 +7,7 @@ Breezy Trace
 │NAVIGATE││
 │Enter       Open the selected project (lobby)││
 │↑ ↓         Move through projects; scroll a page││
-│1 … 7       Resume · Metrics · Journal · Git · Activity · Code · Settings││
+│1 … 8       Resume · Metrics · Journal · Git · Activity · Code · Map · Settings││
 │Esc         Back to the lobby; close any dialog││
 │o           Add an existing repository · CLI: breezy-trace register PATH│nding│
 │n (lobby)   Create a new project · CLI: breezy-trace new NAME││

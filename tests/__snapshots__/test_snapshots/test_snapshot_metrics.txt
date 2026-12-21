@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ METRICS ──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │demo-project  metrics from local Git history · r to recompute│
 ││

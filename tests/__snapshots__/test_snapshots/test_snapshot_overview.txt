@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ RESUME ───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │demo-project   main  ✓│
 │<VOLATILE>/demo-project  ·  Local only│

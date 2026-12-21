@@ -11,6 +11,7 @@ from breezy_trace.ui import theme
 from breezy_trace.ui.app import TraceApp
 from breezy_trace.ui.screens.dialogs import ChoiceScreen, FormScreen, HelpScreen
 from breezy_trace.ui.screens.intro import IntroScreen
+from breezy_trace.ui.screens.map import MapScreen
 from breezy_trace.ui.widgets import ProjectPicker
 
 
@@ -141,12 +142,18 @@ def test_number_keys_and_tabs_switch_project_views(tmp_path: Path, monkeypatch) 
                 ("4", "git"),
                 ("5", "activity"),
                 ("6", "code"),
-                ("7", "settings"),
+                ("8", "settings"),
                 ("2", "metrics"),
                 ("1", "overview"),
             ):
                 await pilot.press(key)
                 assert pilot.app.current_view == view
+            # The Map tab launches the full-screen map rather than switching panels.
+            await pilot.press("7")
+            await settle(pilot)
+            assert isinstance(pilot.app.screen, MapScreen)
+            await pilot.press("escape")
+            await settle(pilot)
             await pilot.click("#tab-home")
             assert pilot.app.current_view == "home"
 

@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ GIT ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │GIT INTELLIGENCE · READ ONLY│
 │Current branch: main│

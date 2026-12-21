@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ CODE ─────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │CODE INTELLIGENCE│
 │Maps symbols and imports locally. Source text is never stored.│
@@ -28,10 +28,10 @@ Breezy Trace
 │• tsx│
 │• typescript│
 ││
-│Key: i  map symbols and imports now│
-│▄│
+│Key: i  index symbols and imports now▂│
+│Key: M  open the project map (Map tab works too)│
+││
 │COMMANDS│
 │breezy-trace code index│
-│breezy-trace code languages│
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  esc Lobby  n Note  / Search  t Task  d Decision  D Replace  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Q

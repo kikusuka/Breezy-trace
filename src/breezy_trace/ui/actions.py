@@ -373,6 +373,11 @@ class TraceActions:
                 title="No project open",
             )
             return
+        if view == "map":
+            # The map is a full-screen destination, not a panel view: the tab
+            # and its number key launch it like the M shortcut does.
+            self.action_project_map()
+            return
         if (
             view == "home"
             and self.current_view != "home"

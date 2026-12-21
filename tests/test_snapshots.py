@@ -326,7 +326,7 @@ def test_snapshot_settings(tmp_path: Path, monkeypatch, snapshot) -> None:
             size=(120, 36)
         ) as pilot:
             await _open_project(pilot, repo)
-            await pilot.press("7")
+            await pilot.press("8")
             await settle(pilot)
             _snap(pilot, work, snapshot)
 

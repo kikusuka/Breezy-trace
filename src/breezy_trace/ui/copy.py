@@ -31,6 +31,7 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
     ("git", "Git", "Git", "GIT"),
     ("activity", "Activity", "Act", "ACTIVITY"),
     ("code", "Code", "Code", "CODE"),
+    ("map", "Map", "Map", "MAP"),
     ("settings", "Settings", "Set", "SETTINGS"),
 )
 EXTRA_VIEW_TITLES = {"search": "SEARCH", "standup": "STANDUP"}
@@ -39,7 +40,7 @@ EXTRA_VIEW_TITLES = {"search": "SEARCH", "standup": "STANDUP"}
 _MANUAL_NAV_ROWS: tuple[tuple[str, str], ...] = (
     ("Enter", "Open the selected project (lobby)"),
     ("↑ ↓", "Move through projects; scroll a page"),
-    ("1 … 7", "Resume · Metrics · Journal · Git · Activity · Code · Settings"),
+    ("1 … 8", "Resume · Metrics · Journal · Git · Activity · Code · Map · Settings"),
 )
 
 _HELP_KEY_ROWS = _keymap.help_rows()

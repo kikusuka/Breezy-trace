@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ SETTINGS ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │THIS PROJECT│
 ││
@@ -29,9 +29,9 @@ Breezy Trace
 │Create a portable backup: breezy-trace backup│
 │Restore explicitly: breezy-trace restore FILE --yes│
 │Inspect this project: breezy-trace status · inspect · branches · resume│
-││
-│INTEGRATIONS▅│
-│Claude Code and OpenCode metadata discovery are available.│
-│Other editor integrations are not yet implemented.│
+│▄│
+│INTEGRATIONS│
+│AI assistants — press : then 'Connect an AI assistant':│
+│Claude Code, Claude Desktop, Cursor, Windsurf or OpenCode.│
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  esc Lobby  n Note  / Search  t Task  d Decision  D Replace  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Q

@@ -59,7 +59,8 @@ _GOTO_TABS = (
     (4, "git", "Git"),
     (5, "activity", "Activity"),
     (6, "code", "Code"),
-    (7, "settings", "Settings"),
+    (7, "map", "Map"),
+    (8, "settings", "Settings"),
 )
 
 COMMANDS: tuple[KeyCommand, ...] = (

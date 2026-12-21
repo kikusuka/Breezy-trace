@@ -55,7 +55,8 @@ class CodeView:
         lines.extend(
             [
                 "",
-                "Key: i  map symbols and imports now",
+                "Key: i  index symbols and imports now",
+                "Key: M  open the project map (Map tab works too)",
                 "",
                 "COMMANDS",
                 "breezy-trace code index",

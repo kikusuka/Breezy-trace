@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ ACTIVITY ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │FILE ACTIVITY│
 │Recorded Git path/status transitions only. File contents are never stored.│
