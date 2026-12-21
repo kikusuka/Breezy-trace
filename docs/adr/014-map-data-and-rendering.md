@@ -1,6 +1,6 @@
 # ADR-014: Project map — data assembly and rendering
 
-Status: proposed (M37/M38 spec)
+Status: accepted (implemented M37–M39)
 
 ## Context
 

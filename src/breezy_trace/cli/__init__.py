@@ -1,6 +1,7 @@
 """Command-line entry point."""
 
 import argparse
+import io
 import os
 import sqlite3
 import sys
@@ -479,6 +480,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     hook = commands.add_parser("hook", help="Record a Git hook event (used by installed hooks).")
     hook.add_argument("name", choices=("post-commit", "post-merge"))
+
+    stats = commands.add_parser(
+        "stats",
+        help="Show estimated token savings recorded by the opt-in usage log.",
+    )
+    stats.add_argument("--days", type=int, default=None, help="Only count the last N days.")
+    stats.add_argument("--project", default=None, help="Limit to one project (name or path).")
+    _add_output_flags(stats)
+
+    usage_cmd = commands.add_parser(
+        "usage", help="Inspect the local usage log (savings estimates)."
+    )
+    usage_sub = usage_cmd.add_subparsers(dest="usage_command", required=True)
+    usage_status_cmd = usage_sub.add_parser("status", help="Show usage-log state and counts.")
+    _add_output_flags(usage_status_cmd)
+    usage_sub.add_parser("purge", help="Delete rows past the retention window.")
+    usage_export = usage_sub.add_parser("export", help="Dump raw usage-log rows.")
+    usage_export.add_argument("--days", type=int, default=None)
+    usage_export.add_argument("--project", default=None)
+    usage_export.add_argument("--json", action="store_true")
     return parser
 
 
@@ -890,6 +911,106 @@ def _run_self_test() -> int:
     return 0
 
 
+# Read-only commands whose printed answer is a "returned payload" worth
+# measuring (ADR-015). Mutations, index/run, config, hooks, connect/setup,
+# update, doctor and backup/restore are work, not answers — never logged.
+_USAGE_COMMANDS = frozenset(
+    {
+        "resume",
+        "status",
+        "inspect",
+        "branches",
+        "git",
+        "journal",
+        "tasks",
+        "decisions",
+        "timeline",
+        "search",
+        "sessions",
+        "activity",
+        "code",
+        "map",
+        "test",
+        "standup",
+        "review",
+        "handoff",
+        "context",
+        "todos",
+        "projects",
+        "focus",
+    }
+)
+
+_USAGE_SESSION: dict = {}
+
+
+class _CountingWriter:
+    """Proxy for ``sys.stdout`` that tees output and measures its size."""
+
+    def __init__(self, wrapped) -> None:
+        self._wrapped = wrapped
+        self._buffer = io.StringIO()
+
+    def write(self, text: str) -> int:
+        self._buffer.write(text)
+        return self._wrapped.write(text)
+
+    def flush(self) -> None:
+        self._wrapped.flush()
+
+    def __getattr__(self, name: str):
+        return getattr(self._wrapped, name)
+
+
+def _usage_excluded(args: argparse.Namespace) -> bool:
+    """Subcommands that mutate state are work, not answers (ADR-015)."""
+    if args.command == "code" and getattr(args, "code_command", None) == "index":
+        return True
+    if args.command == "test" and getattr(args, "test_command", None) == "run":
+        return True
+    if args.command == "focus" and getattr(args, "focus_command", None) != "list":
+        return True
+    return bool(args.command == "sessions" and getattr(args, "sync", False))
+
+
+def _usage_detail(args: argparse.Namespace) -> str | None:
+    """The queried symbol/path for ``usage_log_detail`` rows, if any."""
+    for attr in ("query", "symbol", "path", "task", "name"):
+        value = getattr(args, attr, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:200]
+    return None
+
+
+def _run_usage_command(
+    parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+    shortcut,
+    remainder: list[str],
+) -> None:
+    """Dispatch a read command while measuring what it prints (ADR-015)."""
+    from breezy_trace.services import usage as usage_svc
+
+    registry = ProjectRegistry()
+    project = registry.find_by_path(Path.cwd())
+    writer = _CountingWriter(sys.stdout)
+    sys.stdout = writer
+    try:
+        _main_dispatch(parser, args, shortcut, remainder)
+    finally:
+        sys.stdout = writer._wrapped
+    usage_svc.record_usage(
+        registry.db_path,
+        project=project,
+        session=_USAGE_SESSION,
+        source="human:cli",
+        channel="cli",
+        name=str(args.command),
+        payload_text=writer._buffer.getvalue(),
+        detail=_usage_detail(args),
+    )
+
+
 def main() -> None:
     parser = build_parser()
     shortcut, argv = _extract_shortcut(parser, sys.argv[1:])
@@ -898,6 +1019,19 @@ def main() -> None:
     if args.self_test:
         raise SystemExit(_run_self_test())
 
+    if args.command in _USAGE_COMMANDS and not _usage_excluded(args):
+        _run_usage_command(parser, args, shortcut, remainder)
+        return
+
+    _main_dispatch(parser, args, shortcut, remainder)
+
+
+def _main_dispatch(
+    parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+    shortcut,
+    remainder: list[str],
+) -> None:
     # --- config command ---
     if args.command == "config":
         from breezy_trace.services.settings import (
@@ -2160,6 +2294,118 @@ def main() -> None:
                     markers.append("home folder, not a real project")
                 warning = f"  ({'; '.join(markers)})" if markers else ""
                 print(f"{project.name}{warning}\n  {project.path}")
+        return
+
+    if args.command == "usage":
+        from breezy_trace.services import usage as usage_svc
+
+        action = args.usage_command
+        if action == "status":
+            info = usage_svc.usage_status(registry.db_path)
+            mode = _output_mode(args)
+            if mode == "json":
+                emit_json("usage-status", info)
+            elif mode == "plain":
+                emit_rows((key, str(value)) for key, value in info.items())
+            else:
+                state = "on" if info["enabled"] else "off"
+                print(f"usage log: {state} (detail {'on' if info['detail'] else 'off'})")
+                print(f"retention: {info['retention_days']} days")
+                print(f"rows: {info['row_count']}")
+                if info["first_ts"]:
+                    print(f"oldest: {info['first_ts']}  newest: {info['last_ts']}")
+                if not info["enabled"]:
+                    print("Enable with: breezy-trace config usage_log on")
+        elif action == "purge":
+            removed = usage_svc.purge(registry.db_path)
+            print(
+                f"Purged {removed} usage-log row(s) older than {usage_svc.retention_days()} days."
+            )
+        elif action == "export":
+            project_id = None
+            if args.project:
+                match = _match_project(registry, args.project)
+                if isinstance(match, list):
+                    parser.error("Ambiguous project: " + ", ".join(p.name for p in match))
+                if match is None:
+                    parser.error(f"No registered project matches '{args.project}'.")
+                project_id = match.id
+            rows = usage_svc.usage_rows(registry.db_path, days=args.days, project_id=project_id)
+            if args.json:
+                emit_json("usage-export", rows)
+            else:
+                emit_rows(
+                    (
+                        row["ts_utc"],
+                        row["source"],
+                        row["channel"],
+                        row["tool_or_command"],
+                        row["returned_tokens"],
+                        row["baseline_tokens"],
+                        row["files_count"],
+                    )
+                    for row in rows
+                )
+        return
+
+    if args.command == "stats":
+        from breezy_trace.services import usage as usage_svc
+
+        project_id = None
+        if args.project:
+            match = _match_project(registry, args.project)
+            if isinstance(match, list):
+                parser.error("Ambiguous project: " + ", ".join(p.name for p in match))
+            if match is None:
+                parser.error(f"No registered project matches '{args.project}'.")
+            project_id = match.id
+        data = usage_svc.stats(registry.db_path, days=args.days, project_id=project_id)
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json("stats", data)
+        elif mode == "plain":
+            emit_rows(
+                (
+                    "agents",
+                    data["agents"]["calls"],
+                    data["agents"]["returned_tokens"],
+                    data["agents"]["avoided_tokens_est"],
+                ),
+                (
+                    "humans",
+                    data["humans"]["calls"],
+                    data["humans"]["returned_tokens"],
+                    data["humans"]["avoided_tokens_est"],
+                ),
+                ("row_count", data["row_count"]),
+            )
+        else:
+            window = f"last {args.days} days" if args.days else "all time"
+            print(f"USAGE — {window} (all token figures estimated)\n")
+            for label, key in (("Agents (MCP)", "agents"), ("Humans (CLI/TUI)", "humans")):
+                agg = data[key]
+                print(
+                    f"{label}: {agg['calls']} calls · "
+                    f"~{agg['returned_tokens']:,} tokens returned · "
+                    f"~{agg['avoided_tokens_est']:,} est. avoided · "
+                    f"ratio {agg['ratio_est']}x (est) · {agg['sessions']} session(s)"
+                )
+                if agg["baseline_exceeded"]:
+                    print(f"  ({agg['baseline_exceeded']} call(s) returned more than baseline)")
+            if data["by_tool"]:
+                print("\nBy tool/command:")
+                for item in data["by_tool"][:10]:
+                    print(
+                        f"  {item['tool_or_command']:<24} {item['calls']:>4} calls · "
+                        f"~{item['avoided_tokens_est']:,} est. avoided"
+                    )
+            if data["daily_avoided_est"]:
+                print("\nEst. avoided per day:")
+                for day in data["daily_avoided_est"][-14:]:
+                    print(f"  {day['day']}  ~{day['avoided_est']:,}")
+            print(f"\n{data['method_note']}")
+            if not data["row_count"]:
+                print("No usage recorded yet — enable with: breezy-trace config usage_log on")
         return
 
     if args.command in {"status", "resume", "inspect", "branches", "git"}:

@@ -883,35 +883,48 @@ class TraceActions:
             lambda: f"Backup created: {actions.backup_now(self.registry.db_path, data_dir())}",
         )
 
+    def _log_export(self, project: Project, path: Path, name: str) -> None:
+        """ADR-015: measure the exported payload for the savings dashboard."""
+        try:
+            from breezy_trace.services import usage as usage_svc
+
+            usage_svc.record_usage(
+                self.registry.db_path,
+                project=project,
+                session=self._usage_session,
+                source="human:tui",
+                channel="tui",
+                name=name,
+                payload_text=path.read_text(encoding="utf-8", errors="replace"),
+            )
+        except Exception:  # noqa: BLE001 - logging must never break the export
+            return
+
     def action_export_handoff(self) -> None:
         project = self._project_for_action()
         if project is not None:
-            self._start_job(
-                "Writing handoff",
-                lambda: (
-                    "Handoff written: "
-                    + str(
-                        actions.export_handoff(
-                            self.registry.db_path, project, data_dir() / "handoffs"
-                        )
-                    )
-                ),
-            )
+
+            def work() -> str:
+                target = actions.export_handoff(
+                    self.registry.db_path, project, data_dir() / "handoffs"
+                )
+                self._log_export(project, target, "handoff")
+                return f"Handoff written: {target}"
+
+            self._start_job("Writing handoff", work)
 
     def action_export_context(self) -> None:
         project = self._project_for_action()
         if project is not None:
-            self._start_job(
-                "Writing context file",
-                lambda: (
-                    "Context file written: "
-                    + str(
-                        actions.export_context(
-                            self.registry.db_path, project, data_dir() / "context"
-                        )
-                    )
-                ),
-            )
+
+            def work() -> str:
+                target = actions.export_context(
+                    self.registry.db_path, project, data_dir() / "context"
+                )
+                self._log_export(project, target, "context")
+                return f"Context file written: {target}"
+
+            self._start_job("Writing context file", work)
 
     def _set_hooks(self, install: bool) -> None:
         project = self._project_for_action()

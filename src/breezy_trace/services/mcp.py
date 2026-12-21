@@ -619,7 +619,51 @@ def _handle_tools_call(
         return _result(request_id, _tool_error(str(exc)))
     except Exception as exc:  # noqa: BLE001 - one bad tool call must not kill the server
         return _result(request_id, _tool_error(f"{type(exc).__name__}: {exc}"))
-    return _result(request_id, _tool_text(payload))
+    content = _tool_text(payload)
+    _record_tool_usage(name, args, content, registry, db_path, session)
+    return _result(request_id, content)
+
+
+_FALLBACK_SESSION: dict[str, Any] = {}
+
+
+def _record_tool_usage(
+    name: str,
+    args: Any,
+    content: dict[str, Any],
+    registry: ProjectRegistry,
+    db_path: Path,
+    session: dict[str, Any] | None,
+) -> None:
+    """ADR-015: log what the tool returned. Never affects the response."""
+    try:
+        from breezy_trace.services import usage as usage_svc
+
+        session_state = session if session is not None else _FALLBACK_SESSION
+        project = None
+        spec = args.get("project") if isinstance(args, dict) else None
+        if isinstance(spec, str) and spec.strip():
+            try:
+                project = _project_arg(registry, spec)
+            except ProjectError:
+                project = None
+        try:
+            payload_text = str(content["content"][0]["text"])
+        except Exception:  # noqa: BLE001
+            payload_text = json.dumps(content)
+        detail = json.dumps(args, sort_keys=True)[:500] if isinstance(args, dict) else None
+        usage_svc.record_usage(
+            db_path,
+            project=project,
+            session=session_state,
+            source=_agent_source(session_state),
+            channel="mcp",
+            name=name,
+            payload_text=payload_text,
+            detail=detail,
+        )
+    except Exception:  # noqa: BLE001 - logging must never break the call
+        return
 
 
 def handle_message(
