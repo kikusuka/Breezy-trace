@@ -2365,19 +2365,21 @@ def _main_dispatch(
             emit_json("stats", data)
         elif mode == "plain":
             emit_rows(
-                (
-                    "agents",
-                    data["agents"]["calls"],
-                    data["agents"]["returned_tokens"],
-                    data["agents"]["avoided_tokens_est"],
-                ),
-                (
-                    "humans",
-                    data["humans"]["calls"],
-                    data["humans"]["returned_tokens"],
-                    data["humans"]["avoided_tokens_est"],
-                ),
-                ("row_count", data["row_count"]),
+                [
+                    (
+                        "agents",
+                        data["agents"]["calls"],
+                        data["agents"]["returned_tokens"],
+                        data["agents"]["avoided_tokens_est"],
+                    ),
+                    (
+                        "humans",
+                        data["humans"]["calls"],
+                        data["humans"]["returned_tokens"],
+                        data["humans"]["avoided_tokens_est"],
+                    ),
+                    ("row_count", data["row_count"]),
+                ]
             )
         else:
             window = f"last {args.days} days" if args.days else "all time"

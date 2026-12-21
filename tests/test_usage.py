@@ -364,9 +364,22 @@ def test_stats_and_usage_cli(tmp_path: Path, monkeypatch, capsys) -> None:
     assert payload["command"] == "stats"
     assert payload["data"]["agents"]["calls"] == 1
 
+    monkeypatch.setattr(sys, "argv", ["breezy-trace", "stats", "--plain"])
+    cli.main()
+    assert "agents\t1" in capsys.readouterr().out
+
     monkeypatch.setattr(sys, "argv", ["breezy-trace", "usage", "status"])
     cli.main()
     assert "usage log: on" in capsys.readouterr().out
+
+    monkeypatch.setattr(sys, "argv", ["breezy-trace", "usage", "status", "--plain"])
+    cli.main()
+    assert "enabled\tTrue" in capsys.readouterr().out
+
+    monkeypatch.setattr(sys, "argv", ["breezy-trace", "usage", "export"])
+    cli.main()
+    exported_plain = capsys.readouterr().out
+    assert "agent:x" in exported_plain and "get_handoff" in exported_plain
 
     monkeypatch.setattr(sys, "argv", ["breezy-trace", "usage", "export", "--json"])
     cli.main()
