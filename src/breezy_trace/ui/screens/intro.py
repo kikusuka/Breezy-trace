@@ -66,6 +66,8 @@ SPLASH_PALETTE = {
 }
 SPLASH_LOGO = ("#F0F9FF", "#E0F2FE", "#BAE6FD", "#7DD3FC", "#38BDF8")
 SPLASH_RAMP = ("#60A5FA", "#7DD3FC", "#93C5FD", "#BAE6FD", "#E0F2FE")
+# Wave field: deep cyan body rising to ice and a cream foam crest.
+SPLASH_WAVES = ("#0369A1", "#0EA5E9", "#22D3EE", "#67E8F9", "#A5F3FC", "#E0F7FF", "#FFFBEB")
 
 
 def _centered(text: str, width: int) -> str:
@@ -317,7 +319,7 @@ class IntroScreen(Screen[None]):
                     rows.append(Text())
             return Text("\n").join(rows)
 
-        cells = wave_frame(screen_w, screen_h, tick, SPLASH_RAMP)
+        cells = wave_frame(screen_w, screen_h, tick, SPLASH_WAVES, speed=0.55)
         for index, line in enumerate(lines):
             y = top + index
             if y >= screen_h:

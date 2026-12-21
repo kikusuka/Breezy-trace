@@ -135,14 +135,18 @@ def reveal_text(text: str, tick: int, start: int) -> str:
 
 
 def wave_frame(
-    width: int, height: int, tick: int, ramp: Sequence[str]
+    width: int,
+    height: int,
+    tick: int,
+    ramp: Sequence[str],
+    speed: float = 1.0,
 ) -> list[list[tuple[str, str]]]:
     """One frame of top-down pixel waves for the splash backdrop.
 
     Each row is a depth slice — top rows are deep water, bottom rows the
     shallows — and drifting sine bands place ``~``/``≈`` crests coloured from
-    ``ramp`` (index 0 = deepest, last = lightest). Returns ``height`` rows of
-    ``(char, color)`` cells for the caller to style.
+    ``ramp`` (index 0 = deepest, last = lightest). ``speed`` scales the drift.
+    Returns ``height`` rows of ``(char, color)`` cells for the caller to style.
     """
     if width <= 0 or height <= 0 or not ramp:
         return []
@@ -150,13 +154,13 @@ def wave_frame(
     rows: list[list[tuple[str, str]]] = []
     for y in range(height):
         depth = y / max(1, height - 1)
-        phase = tick * 0.11 + y * 0.45
+        phase = tick * 0.11 * speed + y * 0.45
         cells: list[tuple[str, str]] = []
         for x in range(width):
             v = (
                 math.sin(x * 0.21 + phase)
                 + 0.55 * math.sin(x * 0.47 - phase * 1.31 + y * 0.7)
-                + 0.3 * math.sin(x * 0.09 - tick * 0.05)
+                + 0.3 * math.sin(x * 0.09 - tick * 0.05 * speed)
             ) / 1.85
             if v > 0.8:
                 char = "≈"
