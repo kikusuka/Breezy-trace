@@ -72,6 +72,12 @@ def _centered(text: str, width: int) -> str:
     return " " * max(0, (width - len(text)) // 2) + text
 
 
+def _reveal_centered(text: str, tick: int, start: int, width: int) -> str:
+    """Centre ``text`` by its final width, then reveal — letters form in place."""
+    pad = " " * max(0, (width - len(text)) // 2)
+    return pad + reveal_text(text, tick, start)
+
+
 def _cells_to_text(rows: list[list[tuple[str, str]]]) -> Text:
     """Flatten ``(char, color)`` cells into styled lines, run-length encoded."""
     out: list[Text] = []
@@ -149,7 +155,7 @@ class IntroScreen(Screen[None]):
         if width < LOGO_WIDTH:
             return [
                 Text(
-                    _centered(reveal_text(SMALL_TITLE, tick, LOGO_START), width),
+                    _reveal_centered(SMALL_TITLE, tick, LOGO_START, width),
                     style=f"bold {pal['ice']}",
                 )
             ]
@@ -275,7 +281,7 @@ class IntroScreen(Screen[None]):
         art = self.query_one("#intro-art", Static)
         lines: list[Text] = [
             Text(
-                _centered(reveal_text(KICKER, tick, 0), width),
+                _reveal_centered(KICKER, tick, 0, width),
                 style=f"bold {pal['muted']}",
             )
         ]
@@ -286,15 +292,18 @@ class IntroScreen(Screen[None]):
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
         lines.append(Text())
         lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
-        art.update(self._frame(tick, splash, lines))
+        art.update(self._frame(tick, splash, lines, width))
         return ready
 
-    def _frame(self, tick: int, splash: bool, lines: list[Text]) -> Text:
-        """Compose the full-screen frame: art centred, waves behind on splash."""
+    def _frame(self, tick: int, splash: bool, lines: list[Text], art_width: int) -> Text:
+        """Compose the full-screen frame: art centred, waves behind on splash.
+
+        ``art_width`` is the fixed design width so the block never shifts as
+        lines reveal — letters form in place instead of sliding.
+        """
         screen_w = max(1, self.size.width)
         screen_h = max(1, self.size.height)
-        art_w = max((len(line.plain) for line in lines), default=0)
-        x0 = max(0, (screen_w - art_w) // 2)
+        x0 = max(0, (screen_w - art_width) // 2)
         top = max(0, (screen_h - len(lines)) // 2)
 
         if not splash or screen_h < 4:
