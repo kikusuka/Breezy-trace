@@ -205,3 +205,39 @@ def test_map_screen_pilot(tmp_path: Path, monkeypatch) -> None:
             assert not matrix.has_class("on")
 
     asyncio.run(exercise())
+
+
+def test_map_screen_adapts_to_size(tmp_path: Path, monkeypatch) -> None:
+    """Below 100 columns the inspector docks as a bottom sheet; below
+    60x20 the canvas explains the minimum size instead of drawing."""
+    monkeypatch.setenv("BREEZY_TRACE_DATA_DIR", str(tmp_path / "data"))
+    root = tmp_path / "project"
+    root.mkdir()
+    subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+    registry = ProjectRegistry()
+    project = registry.register(root)
+    _index_rows(registry.db_path, project.id)
+
+    from breezy_trace.ui.app import TraceApp
+    from breezy_trace.ui.screens.map import MapScreen
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(80, 30)) as pilot:
+            app = pilot.app
+            screen = MapScreen(project, registry.db_path)
+            app.push_screen(screen)
+            await pilot.pause()
+            await asyncio.sleep(0.2)
+            assert screen.has_class("narrow")
+        async with TraceApp(intro=False).run_test(size=(50, 15)) as pilot:
+            app = pilot.app
+            screen = MapScreen(project, registry.db_path)
+            app.push_screen(screen)
+            await pilot.pause()
+            await asyncio.sleep(0.2)
+            canvas = app.screen.query_one("#map-canvas")
+            content = canvas.content
+            plain = content.plain if hasattr(content, "plain") else str(content)
+            assert "larger window" in plain
+
+    asyncio.run(exercise())

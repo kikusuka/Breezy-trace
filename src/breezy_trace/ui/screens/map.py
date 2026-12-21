@@ -63,6 +63,12 @@ class MapScreen(Screen[None]):
         display: none;
     }
     #map-inspector.on { display: block; }
+    /* Below 100 columns the side inspector becomes a bottom sheet. */
+    MapScreen.narrow #map-body { layout: vertical; }
+    MapScreen.narrow #map-inspector {
+        width: 1fr; height: 10; border-left: none;
+        border-top: solid $tr-border;
+    }
     #map-filter {
         dock: bottom; height: 1; margin: 0 1;
         display: none;
@@ -127,8 +133,20 @@ class MapScreen(Screen[None]):
         yield Input(placeholder="filter nodes…", id="map-filter")
         yield Static(_FOOTER, id="map-footer")
 
+    MIN_WIDTH = 60
+    MIN_HEIGHT = 20
+    NARROW_WIDTH = 100
+
     def on_mount(self) -> None:
+        self._apply_size_class()
         self._load()
+
+    def on_resize(self) -> None:
+        self._apply_size_class()
+        self._repaint()
+
+    def _apply_size_class(self) -> None:
+        self.set_class(self.size.width < self.NARROW_WIDTH, "narrow")
 
     # ------------------------------------------------------------- data
 
@@ -208,6 +226,18 @@ class MapScreen(Screen[None]):
         header = self.query_one("#map-header", Static)
         canvas = self.query_one("#map-canvas", Static)
         inspector = self.query_one("#map-inspector", Static)
+        if self.size.width < self.MIN_WIDTH or self.size.height < self.MIN_HEIGHT:
+            canvas.update(
+                Text(
+                    "The map needs a larger window — about 60×20 or more.\n\n"
+                    "It scrolls when the canvas is smaller than the graph.",
+                    style=PALETTE["muted"],
+                )
+            )
+            header.update("")
+            inspector.update("")
+            self.query_one("#map-matrix", Static).set_class(False, "on")
+            return
         vm = self._vm()
         if vm is None:
             if self._error is not None:
