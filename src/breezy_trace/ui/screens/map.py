@@ -1,0 +1,294 @@
+"""Project map screen: clustered, layered view of the code index (M38).
+
+A thin shell around ``ui.mapview``: the screen owns state (zoom, focus,
+selection, filter, inspector) and repaints the pure renderer. Data assembly
+(``services.codemap.build_map``) runs in a worker with latest-request-wins
+semantics so a rebuild never blocks the UI thread.
+
+Zoom model: ``clusters`` shows directory clusters; ``Enter`` on a cluster
+drills into ``files`` for that cluster; ``Esc``/``Backspace`` zooms back out
+and finally closes. ``/`` filters node labels, ``i`` toggles the inspector,
+``r`` rebuilds from the index.
+"""
+
+from __future__ import annotations
+
+from typing import ClassVar
+
+from rich.text import Text
+from textual import on
+from textual.binding import Binding
+from textual.containers import Horizontal, VerticalScroll
+from textual.screen import Screen
+from textual.widgets import Input, Static
+
+from breezy_trace.core.map import MapModel, MapNode
+from breezy_trace.core.models import Project
+from breezy_trace.services.codemap import build_map
+from breezy_trace.ui.mapview import MapVM, build_map_vm, render_map, spatial_move
+from breezy_trace.ui.theme import PALETTE
+
+_FOOTER = "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · r rebuild"
+
+
+class MapScreen(Screen[None]):
+    """Full-screen project map; needs ~60x20, scrolls when smaller."""
+
+    CSS = """
+    MapScreen { background: $tr-bg; }
+    #map-header {
+        height: 1; padding: 0 1; color: $tr-faint;
+        background: $tr-surface;
+    }
+    #map-body { height: 1fr; }
+    #map-canvas {
+        width: 1fr; height: 1fr; padding: 0 1;
+        color: $tr-text; background: $tr-bg;
+    }
+    #map-inspector {
+        width: 34; height: 1fr; padding: 0 1;
+        color: $tr-muted; background: $tr-surface;
+        border-left: solid $tr-border;
+        display: none;
+    }
+    #map-inspector.on { display: block; }
+    #map-filter {
+        dock: bottom; height: 1; margin: 0 1;
+        display: none;
+    }
+    #map-filter.on { display: block; }
+    #map-footer {
+        height: 1; padding: 0 1; color: $tr-faint;
+        background: $tr-surface;
+    }
+    """
+
+    BINDINGS: ClassVar[list[Binding]] = [
+        Binding("h", "move('l')", "Left", show=False),
+        Binding("left", "move('l')", "Left", show=False),
+        Binding("l", "move('r')", "Right", show=False),
+        Binding("right", "move('r')", "Right", show=False),
+        Binding("j", "move('j')", "Down", show=False),
+        Binding("down", "move('j')", "Down", show=False),
+        Binding("k", "move('k')", "Up", show=False),
+        Binding("up", "move('k')", "Up", show=False),
+        Binding("enter", "zoom", "Zoom", show=False),
+        Binding("escape", "back", "Back", show=False),
+        Binding("backspace", "back", "Back", show=False),
+        Binding("slash", "filter", "Filter", show=False),
+        Binding("i", "inspector", "Inspector", show=False),
+        Binding("r", "rebuild", "Rebuild", show=False),
+        Binding("q", "close", "Close", show=False),
+    ]
+
+    def __init__(self, project: Project, db_path) -> None:
+        super().__init__()
+        self.project = project
+        self.db_path = db_path
+        self._model: MapModel | None = None
+        self._mode = "clusters"
+        self._focus: str | None = None
+        self._selected = 0
+        self._inspector = True
+        self._request = 0
+        self._filter = ""
+        self._error: str | None = None
+
+    def compose(self):
+        yield Static("", id="map-header")
+        with Horizontal(id="map-body"):
+            with VerticalScroll():
+                yield Static("", id="map-canvas")
+            yield Static("", id="map-inspector")
+        yield Input(placeholder="filter nodes…", id="map-filter")
+        yield Static(_FOOTER, id="map-footer")
+
+    def on_mount(self) -> None:
+        self._load()
+
+    # ------------------------------------------------------------- data
+
+    def _load(self) -> None:
+        self._request += 1
+        token = self._request
+        project, db_path = self.project, self.db_path
+
+        def work() -> None:
+            try:
+                result: MapModel | Exception = build_map(db_path, project)
+            except Exception as error:  # noqa: BLE001 - surface, never crash
+                result = error
+            try:
+                self.app.call_from_thread(self._apply_model, token, result)
+            except Exception:  # noqa: BLE001 - screen may be gone
+                return
+
+        self.run_worker(work, thread=True, group="map", exit_on_error=False)
+
+    def _apply_model(self, token: int, result: MapModel | Exception) -> None:
+        if token != self._request:
+            return  # a newer request superseded this one
+        if isinstance(result, Exception):
+            self._model = None
+            self._error = str(result)
+        else:
+            self._model = result
+            self._error = None
+        self._repaint()
+
+    # ------------------------------------------------------------- paint
+
+    def _vm(self) -> MapVM | None:
+        if self._model is None:
+            return None
+        return build_map_vm(
+            self._model,
+            mode=self._mode,
+            focus=self._focus,
+            selected=self._selected,
+        )
+
+    def _repaint(self) -> None:
+        header = self.query_one("#map-header", Static)
+        canvas = self.query_one("#map-canvas", Static)
+        inspector = self.query_one("#map-inspector", Static)
+        vm = self._vm()
+        if vm is None:
+            if self._error is not None:
+                message = f"Map unavailable: {self._error}"
+            elif self._model is None:
+                message = "Building the map…"
+            else:
+                message = "No indexed files.\n\nRun: breezy-trace code index"
+            canvas.update(Text(message, style=PALETTE["muted"]))
+            header.update("")
+            inspector.update("")
+            return
+        lines = render_map(vm)
+        header.update(
+            f"{self.project.name} · {vm.title} · "
+            f"{'files in ' + vm.focus if vm.mode == 'files' and vm.focus else 'clusters'}"
+        )
+        canvas.update("\n".join(lines))
+        inspector.set_class(self._inspector, "on")
+        inspector.update(self._inspector_text(vm))
+
+    def _inspector_text(self, vm: MapVM) -> Text:
+        out = Text()
+        if not vm.nodes:
+            out.append("Nothing selected.", style=PALETTE["faint"])
+            return out
+        node = vm.nodes[vm.selected]
+        out.append(node.label, style=f"bold {PALETTE['primary']}")
+        out.append("\n")
+        out.append(node.detail, style=PALETTE["muted"])
+        out.append("\n")
+        if node.flags:
+            legend = {
+                "*": "changed since index",
+                "C": "inside an import cycle",
+                "~": "stale — re-run code index",
+                "!": "failed to parse",
+            }
+            out.append("flags: ", style=PALETTE["faint"])
+            out.append(
+                "  ".join(legend.get(ch, ch) for ch in node.flags),
+                style=PALETTE["dirty"],
+            )
+            out.append("\n")
+        if self._model is not None:
+            if node.kind == "cluster":
+                members = [n for n in self._model.nodes if n.cluster == node.key]
+                out.append(f"{len(members)} files in this cluster\n", style=PALETTE["faint"])
+                for member in members[:12]:
+                    out.append(f"  {member.path}\n", style=PALETTE["muted"])
+                if len(members) > 12:
+                    out.append(f"  +{len(members) - 12} more\n", style=PALETTE["faint"])
+            else:
+                model_node = self._model.node(node.key)
+                if isinstance(model_node, MapNode):
+                    out.append(
+                        f"language {model_node.language} · layer {model_node.layer}\n",
+                        style=PALETTE["faint"],
+                    )
+                    edges_in = [e for e in self._model.edges if e.target == node.key]
+                    edges_out = [e for e in self._model.edges if e.source == node.key]
+                    out.append(f"imports {len(edges_out)} file(s)\n", style=PALETTE["muted"])
+                    for edge in edges_out[:8]:
+                        out.append(f"  → {edge.target}\n", style=PALETTE["muted"])
+                    out.append(f"depended on by {len(edges_in)} file(s)\n", style=PALETTE["muted"])
+                    for edge in edges_in[:8]:
+                        out.append(f"  ← {edge.source}\n", style=PALETTE["muted"])
+        if vm.notes:
+            out.append("\n")
+            for note in vm.notes[:4]:
+                out.append(f"· {note}\n", style=PALETTE["faint"])
+        return out
+
+    # ------------------------------------------------------------- input
+
+    def action_move(self, direction: str) -> None:
+        vm = self._vm()
+        if vm is None or not vm.nodes:
+            return
+        self._selected = spatial_move(vm, direction)
+        self._repaint()
+
+    def action_zoom(self) -> None:
+        vm = self._vm()
+        if vm is None or not vm.nodes:
+            return
+        node = vm.nodes[vm.selected]
+        if node.kind == "cluster" and self._mode == "clusters":
+            self._mode = "files"
+            self._focus = node.key
+            self._selected = 0
+            self._repaint()
+
+    def action_back(self) -> None:
+        if self._mode == "files":
+            self._mode = "clusters"
+            self._focus = None
+            self._selected = 0
+            self._repaint()
+        else:
+            self.dismiss(None)
+
+    def action_close(self) -> None:
+        self.dismiss(None)
+
+    def action_filter(self) -> None:
+        widget = self.query_one("#map-filter", Input)
+        widget.set_class(True, "on")
+        widget.focus()
+
+    @on(Input.Submitted, "#map-filter")
+    def _filter_submitted(self, event: Input.Submitted) -> None:
+        self._set_filter(event.value)
+
+    @on(Input.Changed, "#map-filter")
+    def _filter_changed(self, event: Input.Changed) -> None:
+        self._set_filter(event.value)
+
+    def _set_filter(self, value: str) -> None:
+        self._filter = value.strip()
+        widget = self.query_one("#map-filter", Input)
+        if not self._filter:
+            widget.set_class(False, "on")
+        vm = self._vm()
+        if vm is not None and self._filter:
+            needle = self._filter.lower()
+            for index, node in enumerate(vm.nodes):
+                if needle in node.label.lower() or needle in node.detail.lower():
+                    self._selected = index
+                    break
+        self._repaint()
+
+    def action_inspector(self) -> None:
+        self._inspector = not self._inspector
+        self._repaint()
+
+    def action_rebuild(self) -> None:
+        self._model = None
+        self._load()
+        self._repaint()

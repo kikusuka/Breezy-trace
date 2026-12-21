@@ -1,0 +1,140 @@
+"""Project map view-model, grid renderer and screen (M38)."""
+
+import asyncio
+import subprocess
+from pathlib import Path
+
+from breezy_trace.core.database import connect
+from breezy_trace.core.map import MapCluster, MapEdge, MapModel, MapNode
+from breezy_trace.services.registry import ProjectRegistry
+from breezy_trace.ui.mapview import build_map_vm, render_map, spatial_move
+
+
+def _model() -> MapModel:
+    model = MapModel(project_id="p")
+    model.indexed_at = "2025-01-01T00:00:00Z"
+    model.nodes = [
+        MapNode("a.py", "a.py", "python", "src", 0, 2, 1, 10, 40),
+        MapNode("b.py", "b.py", "python", "src", 1, 1, 0, 10, 40, changed_recently=True),
+        MapNode("c.py", "c.py", "python", "lib", 0, 3, 1, 10, 40, in_cycle=True),
+    ]
+    model.edges = [
+        MapEdge("a.py", "b.py", "import", "python", (("a.py", 1),)),
+        MapEdge("b.py", "c.py", "import", "python", (("b.py", 2),)),
+    ]
+    model.clusters = [
+        MapCluster("src", "src", 1, 2, 1, 1, True, False, 20),
+        MapCluster("lib", "lib", 0, 1, 0, 1, False, True, 10),
+    ]
+    return model
+
+
+def test_vm_positions_clusters_by_layer() -> None:
+    vm = build_map_vm(_model(), mode="clusters")
+    by_key = {node.key: node for node in vm.nodes}
+    assert by_key["lib"].layer == 0 and by_key["src"].layer == 1
+    assert by_key["lib"].x < by_key["src"].x  # dependencies left
+    assert vm.width > 0 and vm.height >= 3
+
+
+def test_vm_draws_only_edges_with_both_endpoints_visible() -> None:
+    model = _model()
+    # Cluster graph: src -> lib edge exists (a->b? no: a,b in src; b->c crosses).
+    vm = build_map_vm(model, mode="clusters")
+    assert len(vm.edges) == 1  # src -> lib crossing edge only
+    edge = vm.edges[0]
+    assert edge.kind == "import"
+
+
+def test_vm_files_mode_shows_one_cluster() -> None:
+    vm = build_map_vm(_model(), mode="files", focus="src")
+    assert {node.key for node in vm.nodes} == {"a.py", "b.py"}
+    assert vm.focus == "src"
+    # a.py -> b.py both visible: one edge.
+    assert len(vm.edges) == 1
+
+
+def test_render_map_draws_boxes_and_selection() -> None:
+    vm = build_map_vm(_model(), mode="clusters", selected=0)
+    lines = render_map(vm)
+    text = "\n".join(lines)
+    assert "src" in text and "lib" in text
+    assert "files" in text  # cluster detail row
+    assert "▶" in text  # selection marker (full glyphs in tests)
+
+
+def test_spatial_move_picks_nearest_in_direction() -> None:
+    vm = build_map_vm(_model(), mode="files", focus="src", selected=0)
+    # a.py (layer 0) sits left of b.py (layer 1): r moves right, l back.
+    assert vm.nodes[vm.selected].key == "a.py"
+    moved = spatial_move(vm, "r")
+    assert vm.nodes[moved].key == "b.py"
+    vm_selected_b = build_map_vm(_model(), mode="files", focus="src", selected=moved)
+    back = spatial_move(vm_selected_b, "l")
+    assert vm_selected_b.nodes[back].key == "a.py"
+
+
+def test_flags_survive_to_render() -> None:
+    vm = build_map_vm(_model(), mode="files", focus="src")
+    lines = render_map(vm)
+    text = "\n".join(lines)
+    assert "*" in text  # b.py changed marker
+
+
+def _index_rows(db_path: Path, project_id: str) -> None:
+    with connect(db_path) as connection, connection:
+        for path in ("lib.py", "user.py"):
+            connection.execute(
+                """
+                INSERT INTO code_indexed_files
+                    (project_id, path, content_hash, indexed_at, language,
+                     mtime_ns, size_bytes)
+                VALUES (?, ?, 'h', '2025-01-01T00:00:00Z', 'python', 1, 100)
+                """,
+                (project_id, path),
+            )
+        connection.execute(
+            "INSERT INTO code_imports (project_id, path, module, line, language)"
+            " VALUES (?, 'user.py', 'lib', 1, 'python')",
+            (project_id,),
+        )
+
+
+def test_map_screen_pilot(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("BREEZY_TRACE_DATA_DIR", str(tmp_path / "data"))
+    root = tmp_path / "project"
+    root.mkdir()
+    subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+    registry = ProjectRegistry()
+    project = registry.register(root)
+    _index_rows(registry.db_path, project.id)
+
+    from breezy_trace.ui.app import TraceApp
+    from breezy_trace.ui.screens.map import MapScreen
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(100, 30)) as pilot:
+            app = pilot.app
+            app.push_screen(MapScreen(project, registry.db_path))
+            await pilot.pause()
+            # Let the worker thread deliver the model.
+            screen = app.screen
+            assert isinstance(screen, MapScreen)
+            deadline = asyncio.get_event_loop().time() + 10
+            while screen._model is None and screen._error is None:
+                assert asyncio.get_event_loop().time() < deadline, "map worker never delivered"
+                await asyncio.sleep(0.05)
+            await pilot.pause()
+            vm = screen._vm()
+            assert vm is not None and vm.nodes
+            drawn = "\n".join(render_map(vm))
+            assert "(root)" in drawn or "lib" in drawn or "user" in drawn
+            # Enter on the first cluster drills into files.
+            await pilot.press("enter")
+            await pilot.pause()
+            assert screen._mode == "files"
+            assert screen._focus == "(root)"
+            inspector = app.screen.query_one("#map-inspector")
+            assert inspector.has_class("on")
+
+    asyncio.run(exercise())

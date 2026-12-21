@@ -25,6 +25,19 @@ GLYPHS: dict[str, dict[str, str]] = {
     "changed": {"full": "±", "basic": "±", "ascii": "+"},
     "bullet": {"full": "•", "basic": "•", "ascii": "-"},
     "block": {"full": "█", "basic": "█", "ascii": "#"},
+    # Project map: boxes, edge elbows and the selection marker.
+    "corner_tl": {"full": "┌", "basic": "+", "ascii": "+"},
+    "corner_tr": {"full": "┐", "basic": "+", "ascii": "+"},
+    "corner_bl": {"full": "└", "basic": "+", "ascii": "+"},
+    "corner_br": {"full": "┘", "basic": "+", "ascii": "+"},
+    "tee_r": {"full": "├", "basic": "+", "ascii": "+"},
+    "tee_l": {"full": "┤", "basic": "+", "ascii": "+"},
+    "tee_d": {"full": "┬", "basic": "+", "ascii": "+"},
+    "tee_u": {"full": "┴", "basic": "+", "ascii": "+"},
+    "cross": {"full": "┼", "basic": "+", "ascii": "+"},
+    "arrow_l": {"full": "◀", "basic": "<", "ascii": "<"},
+    "arrow_r": {"full": "▶", "basic": ">", "ascii": ">"},
+    "sel": {"full": "▶", "basic": ">", "ascii": ">"},
 }
 
 SPARK_FULL = "▁▂▃▄▅▆▇█"
