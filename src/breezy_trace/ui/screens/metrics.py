@@ -202,7 +202,38 @@ class MetricsView:
                 "\nPress m to turn these into tasks (never duplicates).\n", style=PALETTE["faint"]
             )
 
+        _heading(right, "Savings", "usage log · all figures estimated")
+        right.append(self._savings_text(project))
+
         left.rstrip()
         right.rstrip()
         self._parts["metrics"] = (header, left, right)
         return self._columns_renderable("metrics")
+
+    def _savings_text(self, project: Project) -> Text:
+        """ADR-015 Insights section: estimated tokens avoided, honestly labelled."""
+        out = Text()
+        try:
+            from breezy_trace.services import usage as usage_svc
+
+            if not usage_svc.usage_enabled():
+                out.append(
+                    "Off — enable with: breezy-trace config usage_log on\n",
+                    style=PALETTE["faint"],
+                )
+                return out
+            data = usage_svc.stats(self.registry.db_path, project_id=project.id)
+            if not data["row_count"]:
+                out.append("No usage recorded for this project yet.\n", style=PALETTE["muted"])
+                return out
+            for label, key in (("Agents (MCP)", "agents"), ("You (CLI/TUI)", "humans")):
+                agg = data[key]
+                out.append(
+                    f"{label}: {agg['calls']} calls · ~{agg['returned_tokens']:,} returned · "
+                    f"~{agg['avoided_tokens_est']:,} est. avoided\n",
+                    style=PALETTE["muted"],
+                )
+            out.append(data["method_note"] + "\n", style=PALETTE["faint"])
+        except Exception:  # noqa: BLE001 - a stats failure must not break the view
+            out.append("Usage stats unavailable.\n", style=PALETTE["faint"])
+        return out

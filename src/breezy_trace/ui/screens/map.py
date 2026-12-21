@@ -13,6 +13,7 @@ and finally closes. ``/`` filters node labels, ``i`` toggles the inspector,
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
@@ -22,13 +23,23 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Input, Static
 
-from breezy_trace.core.map import MapModel, MapNode
+from breezy_trace.core.map import MapModel, MapNode, SymbolModel
 from breezy_trace.core.models import Project
-from breezy_trace.services.codemap import build_map
-from breezy_trace.ui.mapview import MapVM, build_map_vm, render_map, spatial_move
+from breezy_trace.services import launchers
+from breezy_trace.services.codemap import build_map, build_symbol_view
+from breezy_trace.ui.mapview import (
+    MapVM,
+    build_map_vm,
+    build_symbol_vm,
+    render_map,
+    spatial_move,
+)
 from breezy_trace.ui.theme import PALETTE
 
-_FOOTER = "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · r rebuild"
+_FOOTER = (
+    "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · "
+    "m matrix · e editor · r rebuild"
+)
 
 
 class MapScreen(Screen[None]):
@@ -52,11 +63,24 @@ class MapScreen(Screen[None]):
         display: none;
     }
     #map-inspector.on { display: block; }
+    /* Below 100 columns the side inspector becomes a bottom sheet. */
+    MapScreen.narrow #map-body { layout: vertical; }
+    MapScreen.narrow #map-inspector {
+        width: 1fr; height: 10; border-left: none;
+        border-top: solid $tr-border;
+    }
     #map-filter {
         dock: bottom; height: 1; margin: 0 1;
         display: none;
     }
     #map-filter.on { display: block; }
+    #map-matrix {
+        dock: bottom; height: 14; padding: 0 1;
+        color: $tr-muted; background: $tr-surface;
+        border-top: solid $tr-border;
+        display: none;
+    }
+    #map-matrix.on { display: block; }
     #map-footer {
         height: 1; padding: 0 1; color: $tr-faint;
         background: $tr-surface;
@@ -77,6 +101,8 @@ class MapScreen(Screen[None]):
         Binding("backspace", "back", "Back", show=False),
         Binding("slash", "filter", "Filter", show=False),
         Binding("i", "inspector", "Inspector", show=False),
+        Binding("m", "matrix", "Matrix", show=False),
+        Binding("e", "editor", "Editor", show=False),
         Binding("r", "rebuild", "Rebuild", show=False),
         Binding("q", "close", "Close", show=False),
     ]
@@ -93,6 +119,9 @@ class MapScreen(Screen[None]):
         self._request = 0
         self._filter = ""
         self._error: str | None = None
+        self._symbol_model: SymbolModel | None = None
+        self._symbol_request = 0
+        self._matrix = False
 
     def compose(self):
         yield Static("", id="map-header")
@@ -100,11 +129,24 @@ class MapScreen(Screen[None]):
             with VerticalScroll():
                 yield Static("", id="map-canvas")
             yield Static("", id="map-inspector")
+        yield Static("", id="map-matrix")
         yield Input(placeholder="filter nodes…", id="map-filter")
         yield Static(_FOOTER, id="map-footer")
 
+    MIN_WIDTH = 60
+    MIN_HEIGHT = 20
+    NARROW_WIDTH = 100
+
     def on_mount(self) -> None:
+        self._apply_size_class()
         self._load()
+
+    def on_resize(self) -> None:
+        self._apply_size_class()
+        self._repaint()
+
+    def _apply_size_class(self) -> None:
+        self.set_class(self.size.width < self.NARROW_WIDTH, "narrow")
 
     # ------------------------------------------------------------- data
 
@@ -136,9 +178,41 @@ class MapScreen(Screen[None]):
             self._error = None
         self._repaint()
 
+    def _load_symbols(self, path: str) -> None:
+        self._symbol_request += 1
+        token = self._symbol_request
+        project, db_path = self.project, self.db_path
+
+        def work() -> None:
+            try:
+                result: SymbolModel | Exception = build_symbol_view(db_path, project, path)
+            except Exception as error:  # noqa: BLE001 - surface, never crash
+                result = error
+            try:
+                self.app.call_from_thread(self._apply_symbols, token, result)
+            except Exception:  # noqa: BLE001 - screen may be gone
+                return
+
+        self.run_worker(work, thread=True, group="map-symbols", exit_on_error=False)
+
+    def _apply_symbols(self, token: int, result: SymbolModel | Exception) -> None:
+        if token != self._symbol_request:
+            return
+        if isinstance(result, Exception):
+            self._symbol_model = None
+            self._error = str(result)
+        else:
+            self._symbol_model = result
+            self._error = None
+        self._repaint()
+
     # ------------------------------------------------------------- paint
 
     def _vm(self) -> MapVM | None:
+        if self._mode == "symbols":
+            if self._symbol_model is None:
+                return None
+            return build_symbol_vm(self._symbol_model, selected=self._selected)
         if self._model is None:
             return None
         return build_map_vm(
@@ -152,10 +226,24 @@ class MapScreen(Screen[None]):
         header = self.query_one("#map-header", Static)
         canvas = self.query_one("#map-canvas", Static)
         inspector = self.query_one("#map-inspector", Static)
+        if self.size.width < self.MIN_WIDTH or self.size.height < self.MIN_HEIGHT:
+            canvas.update(
+                Text(
+                    "The map needs a larger window — about 60×20 or more.\n\n"
+                    "It scrolls when the canvas is smaller than the graph.",
+                    style=PALETTE["muted"],
+                )
+            )
+            header.update("")
+            inspector.update("")
+            self.query_one("#map-matrix", Static).set_class(False, "on")
+            return
         vm = self._vm()
         if vm is None:
             if self._error is not None:
                 message = f"Map unavailable: {self._error}"
+            elif self._mode == "symbols":
+                message = "Scanning call sites…"
             elif self._model is None:
                 message = "Building the map…"
             else:
@@ -163,15 +251,23 @@ class MapScreen(Screen[None]):
             canvas.update(Text(message, style=PALETTE["muted"]))
             header.update("")
             inspector.update("")
+            self.query_one("#map-matrix", Static).set_class(False, "on")
             return
         lines = render_map(vm)
-        header.update(
-            f"{self.project.name} · {vm.title} · "
-            f"{'files in ' + vm.focus if vm.mode == 'files' and vm.focus else 'clusters'}"
+        where = (
+            f"symbols in {vm.focus}"
+            if vm.mode == "symbols" and vm.focus
+            else f"files in {vm.focus}"
+            if vm.mode == "files" and vm.focus
+            else "clusters"
         )
+        header.update(f"{self.project.name} · {vm.title} · {where}")
         canvas.update("\n".join(lines))
         inspector.set_class(self._inspector, "on")
         inspector.update(self._inspector_text(vm))
+        matrix = self.query_one("#map-matrix", Static)
+        matrix.set_class(self._matrix, "on")
+        matrix.update(self._matrix_text() if self._matrix else "")
 
     def _inspector_text(self, vm: MapVM) -> Text:
         out = Text()
@@ -196,8 +292,36 @@ class MapScreen(Screen[None]):
                 style=PALETTE["dirty"],
             )
             out.append("\n")
-        if self._model is not None:
-            if node.kind == "cluster":
+        if self._model is not None or self._symbol_model is not None:
+            if vm.mode == "symbols" and self._symbol_model is not None:
+                symbol = self._symbol_model.node(node.key)
+                if symbol is not None:
+                    out.append(
+                        f"{symbol.kind} · lines {symbol.line}-{symbol.end_line}\n",
+                        style=PALETTE["faint"],
+                    )
+                    if symbol.external:
+                        out.append(f"defined in {symbol.path}\n", style=PALETTE["faint"])
+                    out.append(
+                        "call sites are name-matched, not resolved\n", style=PALETTE["faint"]
+                    )
+                    edges_out = [e for e in self._symbol_model.edges if e.source == node.key]
+                    edges_in = [e for e in self._symbol_model.edges if e.target == node.key]
+                    out.append(f"calls {len(edges_out)} symbol(s)\n", style=PALETTE["muted"])
+                    for edge in edges_out[:8]:
+                        target = self._symbol_model.node(edge.target)
+                        out.append(
+                            f"  → {target.name if target else edge.target} (L{edge.line})\n",
+                            style=PALETTE["muted"],
+                        )
+                    out.append(f"called by {len(edges_in)} symbol(s)\n", style=PALETTE["muted"])
+                    for edge in edges_in[:8]:
+                        source = self._symbol_model.node(edge.source)
+                        out.append(
+                            f"  ← {source.name if source else edge.source} (L{edge.line})\n",
+                            style=PALETTE["muted"],
+                        )
+            elif node.kind == "cluster":
                 members = [n for n in self._model.nodes if n.cluster == node.key]
                 out.append(f"{len(members)} files in this cluster\n", style=PALETTE["faint"])
                 for member in members[:12]:
@@ -244,9 +368,20 @@ class MapScreen(Screen[None]):
             self._focus = node.key
             self._selected = 0
             self._repaint()
+        elif node.kind == "file" and self._mode == "files":
+            self._mode = "symbols"
+            self._selected = 0
+            self._symbol_model = None
+            self._load_symbols(node.key)
+            self._repaint()
 
     def action_back(self) -> None:
-        if self._mode == "files":
+        if self._mode == "symbols":
+            self._mode = "files"
+            self._symbol_model = None
+            self._selected = 0
+            self._repaint()
+        elif self._mode == "files":
             self._mode = "clusters"
             self._focus = None
             self._selected = 0
@@ -287,6 +422,80 @@ class MapScreen(Screen[None]):
     def action_inspector(self) -> None:
         self._inspector = not self._inspector
         self._repaint()
+
+    def action_matrix(self) -> None:
+        self._matrix = not self._matrix
+        self._repaint()
+
+    def _matrix_text(self) -> Text:
+        """Per-language rollup: files, symbols, imports, ~tokens, edges."""
+        out = Text()
+        if self._model is None or not self._model.nodes:
+            out.append("No map data yet.", style=PALETTE["faint"])
+            return out
+        stats: dict[str, dict[str, int]] = {}
+        for node in self._model.nodes:
+            row = stats.setdefault(
+                node.language, {"files": 0, "symbols": 0, "imports": 0, "tokens": 0}
+            )
+            row["files"] += 1
+            row["symbols"] += node.symbol_count
+            row["imports"] += node.import_count
+            row["tokens"] += node.estimated_tokens
+        edge_counts: dict[str, int] = {}
+        for edge in self._model.edges:
+            edge_counts[edge.language] = edge_counts.get(edge.language, 0) + 1
+        out.append(
+            f"{'language':<14}{'files':>6}{'symbols':>8}{'imports':>8}"
+            f"{'~tokens':>10}{'edges':>7}\n",
+            style=f"bold {PALETTE['primary']}",
+        )
+        totals = {"files": 0, "symbols": 0, "imports": 0, "tokens": 0}
+        for language in sorted(stats, key=lambda lang: -stats[lang]["files"]):
+            row = stats[language]
+            for key in totals:
+                totals[key] += row[key]
+            out.append(
+                f"{language:<14}{row['files']:>6}{row['symbols']:>8}{row['imports']:>8}"
+                f"{row['tokens']:>10,}{edge_counts.get(language, 0):>7}\n",
+                style=PALETTE["muted"],
+            )
+        out.append(
+            f"{'total':<14}{totals['files']:>6}{totals['symbols']:>8}{totals['imports']:>8}"
+            f"{totals['tokens']:>10,}{len(self._model.edges):>7}\n",
+            style=f"bold {PALETTE['text']}",
+        )
+        if self._model.unresolved_imports:
+            out.append(
+                f"\n{len(self._model.unresolved_imports)} unresolved import string(s) "
+                "(outside this map)\n",
+                style=PALETTE["faint"],
+            )
+        out.append("~tokens are estimates (size ÷ 4); edges are resolved imports only.\n")
+        return out
+
+    def action_editor(self) -> None:
+        """Open the selected file (or symbol's file) in the configured editor."""
+        vm = self._vm()
+        if vm is None or not vm.nodes:
+            return
+        node = vm.nodes[vm.selected]
+        relative: str | None = None
+        if vm.mode == "symbols" and self._symbol_model is not None:
+            symbol = self._symbol_model.node(node.key)
+            relative = symbol.path if symbol is not None else None
+        elif node.kind == "file":
+            relative = node.key
+        if relative is None:
+            self.notify("Select a file first.", title="Map")
+            return
+        target = Path(self.project.path) / relative
+        try:
+            message = launchers.open_target("editor", target)
+        except launchers.LaunchError as error:
+            self.notify(str(error), title="Could not open", severity="error", timeout=10)
+            return
+        self.notify(message)
 
     def action_rebuild(self) -> None:
         self._model = None

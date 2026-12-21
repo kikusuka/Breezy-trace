@@ -28,8 +28,8 @@ Breezy Trace
 │TODO / FIXME  0 in tracked files│
 │None found.│
 ││
-││
-││
+│SAVINGS  usage log · all figures estimated│
+│Off — enable with: breezy-trace config usage_log on│
 ││
 ││
 ││

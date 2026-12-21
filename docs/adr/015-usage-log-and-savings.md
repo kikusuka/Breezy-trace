@@ -1,6 +1,6 @@
 # ADR-015: Local usage log and savings estimate (opt-in)
 
-Status: proposed (M39 spec)
+Status: accepted (implemented M39)
 
 ## Context
 

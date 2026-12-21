@@ -185,6 +185,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace config` | List every preference with its effective value. |
 | `breezy-trace config KEY` | Show one setting's value, default and description. |
 | `breezy-trace config exit_note off` | Set a flag (`on`/`off`); `config theme NAME` picks a theme, `config KEY default` resets. |
+| `breezy-trace config usage_log on` | Opt-in local usage log: estimates tokens saved vs reading whole files (ADR-015). Off by default; nothing leaves the machine. |
+| `breezy-trace stats` | Savings dashboard for the usage log — agent vs human, per-tool, daily estimates. |
+| `breezy-trace usage status` | Show usage-log state, retention and row counts (`purge`, `export` too). |
 | `breezy-trace register <path>` | Register a Git repository. |
 | `breezy-trace register <URL>` | Register a remote-only project (journal features, no local checkout — ADR-010). |
 | `breezy-trace register . --name "Display name"` | Register with a display name. |

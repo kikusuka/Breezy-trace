@@ -53,6 +53,10 @@ your local journal) but the tool result carries a warning naming only the
   "unavailable" honestly.
 - Errors from one tool call never crash the server; they return as tool
   errors so the client can continue.
+- Opt-in usage log (ADR-015): off by default. With
+  `breezy-trace config usage_log on`, each tool call records the returned
+  size and an estimated baseline locally — never file contents, never
+  uploaded. See `breezy-trace stats`.
 
 ## Client setup
 
