@@ -15,13 +15,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from breezy_trace.ui import copy as ui_copy
-from breezy_trace.ui.theme import (
-    BLUE_RAMP,
-    LOGO_ROW_COLORS,
-    PALETTE,
-    THEMES,
-    current_theme,
-)
+from breezy_trace.ui.theme import BLUE_RAMP, LOGO_ROW_COLORS, PALETTE, current_theme
 from breezy_trace.ui.visuals import (
     CHECK,
     LOGO_WIDTH,
@@ -29,7 +23,6 @@ from breezy_trace.ui.visuals import (
     logo_frame,
     reveal_text,
     trace_path,
-    wave_frame,
 )
 
 KICKER = ui_copy.INTRO_KICKER
@@ -47,11 +40,11 @@ ART_WIDTH = 56
 LOG_WIDTH = 36
 MAX_NODES = 9
 
-# The intro is the brand moment: on every colour theme it plays on a fixed
-# Breezy-blue backdrop with its own azure ramp and a top-down wave field,
-# regardless of the app theme. ``contrast`` and ``mono`` keep their own
-# colours (high-contrast and achromatic promises apply here too).
-SPLASH_THEMES = frozenset(THEMES) - {"contrast", "mono"}
+# The intro is the brand moment: on the blue-family themes it plays on a fixed
+# Breezy-blue backdrop with its own azure ramp, regardless of the app theme.
+# ``contrast`` and ``mono`` keep their own colours (high-contrast and
+# achromatic promises apply here too).
+SPLASH_THEMES = {"sky", "midnight"}
 SPLASH_BG = "#1D3A86"
 SPLASH_PALETTE = {
     "text": "#F0F7FF",
@@ -66,49 +59,10 @@ SPLASH_PALETTE = {
 }
 SPLASH_LOGO = ("#F0F9FF", "#E0F2FE", "#BAE6FD", "#7DD3FC", "#38BDF8")
 SPLASH_RAMP = ("#60A5FA", "#7DD3FC", "#93C5FD", "#BAE6FD", "#E0F2FE")
-# Wave field: deep cyan body rising to ice and a cream foam crest.
-SPLASH_WAVES = ("#0369A1", "#0EA5E9", "#22D3EE", "#67E8F9", "#A5F3FC", "#E0F7FF", "#FFFBEB")
 
 
 def _centered(text: str, width: int) -> str:
     return " " * max(0, (width - len(text)) // 2) + text
-
-
-def _reveal_centered(text: str, tick: int, start: int, width: int) -> str:
-    """Centre ``text`` by its final width, then reveal — letters form in place."""
-    pad = " " * max(0, (width - len(text)) // 2)
-    return pad + reveal_text(text, tick, start)
-
-
-def _cells_to_text(rows: list[list[tuple[str, str]]]) -> Text:
-    """Flatten ``(char, color)`` cells into styled lines, run-length encoded."""
-    out: list[Text] = []
-    for cells in rows:
-        line = Text()
-        buf = ""
-        buf_style = ""
-        for char, color in cells:
-            style = color if char.strip() else ""
-            if style != buf_style:
-                if buf:
-                    line.append(buf, style=buf_style or None)
-                buf, buf_style = char, style
-            else:
-                buf += char
-        if buf:
-            line.append(buf, style=buf_style or None)
-        out.append(line)
-    return Text("\n").join(out)
-
-
-def _text_cells(line: Text) -> list[tuple[str, str]]:
-    """Expand a ``Text`` line into per-character ``(char, style)`` cells."""
-    base = str(line.style) if line.style else ""
-    cells: list[tuple[str, str]] = [(char, base) for char in line.plain]
-    for span in line.spans:
-        for index in range(span.start, min(span.end, len(cells))):
-            cells[index] = (cells[index][0], str(span.style))
-    return cells
 
 
 class IntroScreen(Screen[None]):
@@ -116,7 +70,7 @@ class IntroScreen(Screen[None]):
 
     CSS = """
     IntroScreen { align: center middle; background: $tr-bg; }
-    #intro-art { width: 100%; height: 100%; }
+    #intro-art { width: 56; height: auto; }
     """
 
     def __init__(self) -> None:
@@ -157,7 +111,7 @@ class IntroScreen(Screen[None]):
         if width < LOGO_WIDTH:
             return [
                 Text(
-                    _reveal_centered(SMALL_TITLE, tick, LOGO_START, width),
+                    _centered(reveal_text(SMALL_TITLE, tick, LOGO_START), width),
                     style=f"bold {pal['ice']}",
                 )
             ]
@@ -281,9 +235,10 @@ class IntroScreen(Screen[None]):
         ready = total == 0 or loaded >= total
 
         art = self.query_one("#intro-art", Static)
+        art.styles.width = width
         lines: list[Text] = [
             Text(
-                _reveal_centered(KICKER, tick, 0, width),
+                _centered(reveal_text(KICKER, tick, 0), width),
                 style=f"bold {pal['muted']}",
             )
         ]
@@ -294,40 +249,8 @@ class IntroScreen(Screen[None]):
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
         lines.append(Text())
         lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
-        art.update(self._frame(tick, splash, lines, width))
+        art.update(Text("\n").join(lines))
         return ready
-
-    def _frame(self, tick: int, splash: bool, lines: list[Text], art_width: int) -> Text:
-        """Compose the full-screen frame: art centred, waves behind on splash.
-
-        ``art_width`` is the fixed design width so the block never shifts as
-        lines reveal — letters form in place instead of sliding.
-        """
-        screen_w = max(1, self.size.width)
-        screen_h = max(1, self.size.height)
-        x0 = max(0, (screen_w - art_width) // 2)
-        top = max(0, (screen_h - len(lines)) // 2)
-
-        if not splash or screen_h < 4:
-            rows: list[Text] = []
-            for y in range(screen_h):
-                if top <= y < top + len(lines):
-                    line = lines[y - top].copy()
-                    line.pad_left(x0)
-                    rows.append(line)
-                else:
-                    rows.append(Text())
-            return Text("\n").join(rows)
-
-        cells = wave_frame(screen_w, screen_h, tick, SPLASH_WAVES, speed=0.55)
-        for index, line in enumerate(lines):
-            y = top + index
-            if y >= screen_h:
-                break
-            for x, (char, style) in enumerate(_text_cells(line)):
-                if char.strip() and x0 + x < screen_w:
-                    cells[y][x0 + x] = (char, style)
-        return _cells_to_text(cells)
 
     # ------------------------------------------------------------------ control
 
