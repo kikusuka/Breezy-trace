@@ -13,6 +13,10 @@ Breezy Trace
 │  theme      midnight · Breezy Dark (website navy)  (applies on next launch)│
 │  motion     on│
 │  exit_note  on│
+│  usage_log  off│
+│  usage_log_detail off│
+│  usage_log_retention_days 90│
+│  usage_rate_per_mtok │
 ││
 │  Theme cycles live with T / F2 · exit note toggles with E.│
 │  Every preference is also editable: breezy-trace config KEY VALUE│
@@ -26,12 +30,8 @@ Breezy Trace
 │Restore explicitly: breezy-trace restore FILE --yes│
 │Inspect this project: breezy-trace status · inspect · branches · resume│
 ││
-│INTEGRATIONS│
+│INTEGRATIONS▅│
 │Claude Code and OpenCode metadata discovery are available.│
 │Other editor integrations are not yet implemented.│
-││
-│HELP│
-│Press ? or F1 anywhere for every key and every manual feature.│
-││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
  esc Lobby  n Note  / Search  t Task  d Decision  D Supersede  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q
