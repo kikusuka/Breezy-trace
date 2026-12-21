@@ -15,7 +15,13 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from breezy_trace.ui import copy as ui_copy
-from breezy_trace.ui.theme import BLUE_RAMP, LOGO_ROW_COLORS, PALETTE, current_theme
+from breezy_trace.ui.theme import (
+    BLUE_RAMP,
+    LOGO_ROW_COLORS,
+    PALETTE,
+    THEMES,
+    current_theme,
+)
 from breezy_trace.ui.visuals import (
     CHECK,
     LOGO_WIDTH,
@@ -23,6 +29,7 @@ from breezy_trace.ui.visuals import (
     logo_frame,
     reveal_text,
     trace_path,
+    wave_frame,
 )
 
 KICKER = ui_copy.INTRO_KICKER
@@ -40,11 +47,11 @@ ART_WIDTH = 56
 LOG_WIDTH = 36
 MAX_NODES = 9
 
-# The intro is the brand moment: on the blue-family themes it plays on a fixed
-# Breezy-blue backdrop with its own azure ramp, regardless of the app theme.
-# ``contrast`` and ``mono`` keep their own colours (high-contrast and
-# achromatic promises apply here too).
-SPLASH_THEMES = {"sky", "midnight"}
+# The intro is the brand moment: on every colour theme it plays on a fixed
+# Breezy-blue backdrop with its own azure ramp and a top-down wave field,
+# regardless of the app theme. ``contrast`` and ``mono`` keep their own
+# colours (high-contrast and achromatic promises apply here too).
+SPLASH_THEMES = frozenset(THEMES) - {"contrast", "mono"}
 SPLASH_BG = "#1D3A86"
 SPLASH_PALETTE = {
     "text": "#F0F7FF",
@@ -65,11 +72,33 @@ def _centered(text: str, width: int) -> str:
     return " " * max(0, (width - len(text)) // 2) + text
 
 
+def _wave_text(rows: list[list[tuple[str, str]]]) -> Text:
+    """Flatten ``wave_frame`` cells into styled lines, run-length encoded."""
+    out: list[Text] = []
+    for cells in rows:
+        line = Text()
+        buf = ""
+        buf_style = ""
+        for char, color in cells:
+            style = color if char.strip() else ""
+            if style != buf_style:
+                if buf:
+                    line.append(buf, style=buf_style or None)
+                buf, buf_style = char, style
+            else:
+                buf += char
+        if buf:
+            line.append(buf, style=buf_style or None)
+        out.append(line)
+    return Text("\n").join(out)
+
+
 class IntroScreen(Screen[None]):
     """Full-screen welcome that doubles as the loading screen."""
 
     CSS = """
     IntroScreen { align: center middle; background: $tr-bg; }
+    #intro-waves { overlay: screen; width: 100%; height: 100%; }
     #intro-art { width: 56; height: auto; }
     """
 
@@ -84,6 +113,7 @@ class IntroScreen(Screen[None]):
         self._ramp = BLUE_RAMP
 
     def compose(self) -> ComposeResult:
+        yield Static(id="intro-waves", markup=False)
         yield Static(id="intro-art", markup=False)
 
     def on_mount(self) -> None:
@@ -236,6 +266,13 @@ class IntroScreen(Screen[None]):
 
         art = self.query_one("#intro-art", Static)
         art.styles.width = width
+        waves = self.query_one("#intro-waves", Static)
+        if splash:
+            waves.update(
+                _wave_text(wave_frame(self.size.width, self.size.height, tick, SPLASH_RAMP))
+            )
+        else:
+            waves.update("")
         lines: list[Text] = [
             Text(
                 _centered(reveal_text(KICKER, tick, 0), width),

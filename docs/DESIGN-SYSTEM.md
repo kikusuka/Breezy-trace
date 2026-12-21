@@ -40,8 +40,11 @@ attention, blue identity/unpushed, violet decisions, teal agents.
 | `abyss`    | Deep abyss: near-black navy, dark-first                  |
 | `cobalt`   | Cobalt: vivid saturated blue canvas                      |
 | `marina`   | Marina: steel-blue, between midnight and abyss           |
+| `pelagic`  | Pelagic: deep-sea teal-blue, the darkest sea theme       |
 | `glacier`  | Glacier: ice-blue light theme                            |
 | `powder`   | Powder: soft periwinkle light theme                      |
+| `lagoon`   | Lagoon: very light seafoam with teal accents             |
+| `surf`     | Surf: bright cyan sea, light theme                       |
 | `contrast` | High contrast: black/white, yellow focus ring            |
 | `mono`     | Achromatic grey; auto-selected by `NO_COLOR`/`TERM=dumb` |
 

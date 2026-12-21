@@ -493,6 +493,23 @@ def test_background_state_loads_while_the_intro_is_showing(tmp_path: Path, monke
             total, loaded, _attention, colors = pilot.app.boot_status()
             assert (total, loaded) == (1, 1)
             assert colors[0] is not None
+            waves = pilot.app.screen.query_one("#intro-waves")
+            assert "~" in str(waves.render()) or "≈" in str(waves.render())
+
+    asyncio.run(exercise())
+
+
+def test_intro_hides_waves_for_achromatic_themes(tmp_path: Path, monkeypatch) -> None:
+    _isolate(tmp_path, monkeypatch)
+    (tmp_path / "settings.json").write_text(
+        '{"tour_done": "on", "theme": "mono"}', encoding="utf-8"
+    )
+
+    async def exercise() -> None:
+        async with TraceApp(intro=True).run_test(size=(120, 36)) as pilot:
+            assert isinstance(pilot.app.screen, IntroScreen)
+            waves = pilot.app.screen.query_one("#intro-waves")
+            assert not str(waves.render()).strip()
 
     asyncio.run(exercise())
 
