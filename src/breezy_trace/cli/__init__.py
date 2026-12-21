@@ -35,6 +35,7 @@ from breezy_trace.services.activity import FileActivityStore
 from breezy_trace.services.agents import AgentSessionStore
 from breezy_trace.services.call_graph import PythonCallGraph
 from breezy_trace.services.code_index import PythonCodeIndex
+from breezy_trace.services.codemap import build_map
 from breezy_trace.services.editor import NOTE_TEMPLATE, EditorError, edit_text, parse_note_text
 from breezy_trace.services.focus import (
     end_focus,
@@ -457,6 +458,11 @@ def build_parser() -> argparse.ArgumentParser:
     impact.add_argument("query", help="File path, module or symbol name.")
     impact.add_argument("--limit", type=int, default=50)
     _add_output_flags(impact)
+
+    map_cmd = commands.add_parser(
+        "map", help="Show the project's file and import map (clustered, layered)."
+    )
+    _add_output_flags(map_cmd)
 
     test_cmd = commands.add_parser(
         "test", help="Run the project's test suite and review recorded runs."
@@ -1054,6 +1060,7 @@ def main() -> None:
         "sessions",
         "activity",
         "code",
+        "map",
         "test",
         "handoff",
         "context",
@@ -1282,6 +1289,110 @@ def main() -> None:
                         print(
                             "Note: call sites are syntactic observations; targets are not resolved."
                         )
+                return
+            if args.command == "map":
+                if project.is_remote:
+                    parser.error(
+                        "Remote-only projects have no local source to map "
+                        "(ADR-010). Clone the repository first."
+                    )
+                try:
+                    model = build_map(registry.db_path, project)
+                except ValueError as error:
+                    parser.error(str(error))
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("map", model)
+                elif mode == "plain":
+                    emit_kv(
+                        [
+                            ("project", project.name),
+                            ("indexed_at", model.indexed_at or ""),
+                            ("files", len(model.nodes)),
+                            ("edges", len(model.edges)),
+                            ("clusters", len(model.clusters)),
+                            ("unresolved_imports", len(model.unresolved_imports)),
+                            (
+                                "estimated_tokens",
+                                sum(node.estimated_tokens for node in model.nodes),
+                            ),
+                        ]
+                    )
+                    for cluster in model.clusters:
+                        emit_rows(
+                            [
+                                (
+                                    "cluster",
+                                    cluster.id,
+                                    cluster.layer,
+                                    cluster.node_count,
+                                    cluster.internal_edges,
+                                    cluster.crossing_edges,
+                                )
+                            ]
+                        )
+                    for node in model.nodes:
+                        flags = ",".join(
+                            flag
+                            for flag, on in (
+                                ("changed", node.changed_recently),
+                                ("cycle", node.in_cycle),
+                                ("stale", node.stale),
+                                ("failed", node.failed),
+                            )
+                            if on
+                        )
+                        emit_rows(
+                            [
+                                (
+                                    "file",
+                                    node.path,
+                                    node.language,
+                                    node.layer,
+                                    node.symbol_count,
+                                    node.import_count,
+                                    node.estimated_tokens,
+                                    flags,
+                                )
+                            ]
+                        )
+                else:
+                    if not model.nodes:
+                        print(f"No indexed files for {project.name}.")
+                    else:
+                        print(
+                            f"{project.name}: {len(model.nodes)} files, "
+                            f"{len(model.edges)} import edges, "
+                            f"{len(model.clusters)} clusters"
+                            + (f", indexed {model.indexed_at}" if model.indexed_at else "")
+                        )
+                        for cluster in model.clusters:
+                            markers = "".join(
+                                mark
+                                for mark, on in (
+                                    (" *", cluster.changed_recently),
+                                    (" C", cluster.in_cycle),
+                                )
+                                if on
+                            )
+                            print(
+                                f"  L{cluster.layer} {cluster.id}/ "
+                                f"{cluster.node_count} files, "
+                                f"{cluster.internal_edges} internal + "
+                                f"{cluster.crossing_edges} crossing edges{markers}"
+                            )
+                        if model.unresolved_imports:
+                            shown = ", ".join(model.unresolved_imports[:10])
+                            extra = (
+                                f" +{len(model.unresolved_imports) - 10} more"
+                                if len(model.unresolved_imports) > 10
+                                else ""
+                            )
+                            print(
+                                f"Outside this map: {shown}{extra} (unresolved imports, not drawn)"
+                            )
+                        for note in model.notes:
+                            print(note)
                 return
             if args.command == "test":
                 test_store = TestRunStore(registry.db_path)

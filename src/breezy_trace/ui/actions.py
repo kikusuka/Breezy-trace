@@ -62,6 +62,7 @@ from breezy_trace.ui.screens.dialogs import (
 from breezy_trace.ui.screens.doctor import DoctorScreen
 from breezy_trace.ui.screens.features import FeaturesScreen
 from breezy_trace.ui.screens.intro import IntroScreen
+from breezy_trace.ui.screens.map import MapScreen
 from breezy_trace.ui.screens.tour import TourScreen
 from breezy_trace.ui.text import _clean
 from breezy_trace.ui.theme import (
@@ -868,6 +869,19 @@ class TraceActions:
         )
         if self.screen is self._main and self.current_view != "home":
             self._render_view(self.current_view)
+
+    def action_project_map(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        if project.is_remote:
+            self.notify(
+                "Remote-only projects have no local source to map. "
+                "Clone the repository first (ADR-010).",
+                severity="warning",
+            )
+            return
+        self.push_screen(MapScreen(project, self.registry.db_path))
 
     def action_index_code(self) -> None:
         project = self._project_for_action()
