@@ -72,8 +72,8 @@ def _centered(text: str, width: int) -> str:
     return " " * max(0, (width - len(text)) // 2) + text
 
 
-def _wave_text(rows: list[list[tuple[str, str]]]) -> Text:
-    """Flatten ``wave_frame`` cells into styled lines, run-length encoded."""
+def _cells_to_text(rows: list[list[tuple[str, str]]]) -> Text:
+    """Flatten ``(char, color)`` cells into styled lines, run-length encoded."""
     out: list[Text] = []
     for cells in rows:
         line = Text()
@@ -93,13 +93,22 @@ def _wave_text(rows: list[list[tuple[str, str]]]) -> Text:
     return Text("\n").join(out)
 
 
+def _text_cells(line: Text) -> list[tuple[str, str]]:
+    """Expand a ``Text`` line into per-character ``(char, style)`` cells."""
+    base = str(line.style) if line.style else ""
+    cells: list[tuple[str, str]] = [(char, base) for char in line.plain]
+    for span in line.spans:
+        for index in range(span.start, min(span.end, len(cells))):
+            cells[index] = (cells[index][0], str(span.style))
+    return cells
+
+
 class IntroScreen(Screen[None]):
     """Full-screen welcome that doubles as the loading screen."""
 
     CSS = """
     IntroScreen { align: center middle; background: $tr-bg; }
-    #intro-waves { overlay: screen; width: 100%; height: 100%; }
-    #intro-art { width: 56; height: auto; }
+    #intro-art { width: 100%; height: 100%; }
     """
 
     def __init__(self) -> None:
@@ -113,7 +122,6 @@ class IntroScreen(Screen[None]):
         self._ramp = BLUE_RAMP
 
     def compose(self) -> ComposeResult:
-        yield Static(id="intro-waves", markup=False)
         yield Static(id="intro-art", markup=False)
 
     def on_mount(self) -> None:
@@ -265,14 +273,6 @@ class IntroScreen(Screen[None]):
         ready = total == 0 or loaded >= total
 
         art = self.query_one("#intro-art", Static)
-        art.styles.width = width
-        waves = self.query_one("#intro-waves", Static)
-        if splash:
-            waves.update(
-                _wave_text(wave_frame(self.size.width, self.size.height, tick, SPLASH_RAMP))
-            )
-        else:
-            waves.update("")
         lines: list[Text] = [
             Text(
                 _centered(reveal_text(KICKER, tick, 0), width),
@@ -286,8 +286,37 @@ class IntroScreen(Screen[None]):
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
         lines.append(Text())
         lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
-        art.update(Text("\n").join(lines))
+        art.update(self._frame(tick, splash, lines))
         return ready
+
+    def _frame(self, tick: int, splash: bool, lines: list[Text]) -> Text:
+        """Compose the full-screen frame: art centred, waves behind on splash."""
+        screen_w = max(1, self.size.width)
+        screen_h = max(1, self.size.height)
+        art_w = max((len(line.plain) for line in lines), default=0)
+        x0 = max(0, (screen_w - art_w) // 2)
+        top = max(0, (screen_h - len(lines)) // 2)
+
+        if not splash or screen_h < 4:
+            rows: list[Text] = []
+            for y in range(screen_h):
+                if top <= y < top + len(lines):
+                    line = lines[y - top].copy()
+                    line.pad_left(x0)
+                    rows.append(line)
+                else:
+                    rows.append(Text())
+            return Text("\n").join(rows)
+
+        cells = wave_frame(screen_w, screen_h, tick, SPLASH_RAMP)
+        for index, line in enumerate(lines):
+            y = top + index
+            if y >= screen_h:
+                break
+            for x, (char, style) in enumerate(_text_cells(line)):
+                if char.strip() and x0 + x < screen_w:
+                    cells[y][x0 + x] = (char, style)
+        return _cells_to_text(cells)
 
     # ------------------------------------------------------------------ control
 
