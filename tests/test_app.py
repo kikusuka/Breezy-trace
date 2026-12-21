@@ -460,17 +460,20 @@ def test_theme_switches_and_is_remembered(tmp_path: Path, monkeypatch) -> None:
             await settle(pilot)
             app.action_cycle_theme()
             await settle(pilot)
-            assert theme.current_theme() == "contrast" and theme.PALETTE["bg"] != dark_bg
+            first = theme.next_theme("midnight")
+            assert theme.current_theme() == first and theme.PALETTE["bg"] != dark_bg
             assert app.current_view == "overview"
         async with TraceApp(intro=False).run_test(size=(120, 36)) as pilot:
-            assert theme.current_theme() == "contrast"  # remembered
+            assert theme.current_theme() == first  # remembered
+            names = list(theme.THEMES)
+            start = names.index(first)
             seen = []
             for _ in theme.THEMES:
                 pilot.app.action_cycle_theme()
                 await settle(pilot)
                 seen.append(theme.current_theme())
-            assert seen == ["mono", "sky", "midnight", "contrast"]
-            assert theme.current_theme() == "contrast"
+            assert seen == names[start + 1 :] + names[: start + 1]
+            assert theme.current_theme() == first
 
     asyncio.run(exercise())
 
