@@ -16,7 +16,11 @@ from breezy_trace.core.map import (
     finalize,
     layer_graph,
 )
-from breezy_trace.services.codemap import _resolve_ts_import, build_map
+from breezy_trace.services.codemap import (
+    _resolve_ts_import,
+    build_map,
+    build_symbol_view,
+)
 from breezy_trace.services.registry import ProjectRegistry
 
 
@@ -274,3 +278,65 @@ def test_cli_map_json_and_text(tmp_path: Path, monkeypatch, capsys) -> None:
     plain = capsys.readouterr().out
     assert plain.startswith("project=")
     assert "file\tuser.py\t" in plain
+
+
+def test_build_symbol_view_links_python_call_sites(tmp_path: Path) -> None:
+    root, project, db_path = _make_project(tmp_path)
+    (root / "lib.py").write_text("def helper():\n    return 1\n", encoding="utf-8")
+    (root / "main.py").write_text(
+        "from lib import helper\n"
+        "\n"
+        "def run():\n"
+        "    return helper()\n"
+        "\n"
+        "def main():\n"
+        "    run()\n"
+        "\n"
+        "main()\n",
+        encoding="utf-8",
+    )
+    _index_rows(
+        db_path,
+        project.id,
+        {
+            "lib.py": {"symbols": [("helper", "function")]},
+            "main.py": {"symbols": [("run", "function"), ("main", "function")]},
+        },
+    )
+
+    model = build_symbol_view(db_path, project, "main.py")
+
+    assert model.language == "python"
+    edges = {(edge.source, edge.target) for edge in model.edges}
+    assert ("main.py::run", "lib.py::helper") in edges
+    assert ("main.py::main", "main.py::run") in edges
+    assert ("main.py::<module>", "main.py::main") in edges
+    assert all(not edge.resolved for edge in model.edges)
+    external = model.node("lib.py::helper")
+    assert external is not None and external.external and external.path == "lib.py"
+    # Callees layer left of their callers.
+    assert model.layers["lib.py::helper"] < model.layers["main.py::run"]
+
+
+def test_build_symbol_view_non_python_lists_symbols_without_edges(tmp_path: Path) -> None:
+    root, project, db_path = _make_project(tmp_path)
+    (root / "app.ts").write_text("export function go() { return 1; }\n", encoding="utf-8")
+    _index_rows(
+        db_path,
+        project.id,
+        {"app.ts": {"language": "typescript", "symbols": [("go", "function")]}},
+    )
+
+    model = build_symbol_view(db_path, project, "app.ts")
+
+    assert model.language == "typescript"
+    assert [node.name for node in model.nodes] == ["go"]
+    assert model.edges == []
+    assert any("Python only" in note for note in model.notes)
+
+
+def test_build_symbol_view_unknown_file_notes_index(tmp_path: Path) -> None:
+    _root, project, db_path = _make_project(tmp_path)
+    model = build_symbol_view(db_path, project, "missing.py")
+    assert model.nodes == [] and model.edges == []
+    assert any("code index" in note for note in model.notes)

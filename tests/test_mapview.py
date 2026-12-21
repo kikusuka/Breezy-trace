@@ -5,9 +5,22 @@ import subprocess
 from pathlib import Path
 
 from breezy_trace.core.database import connect
-from breezy_trace.core.map import MapCluster, MapEdge, MapModel, MapNode
+from breezy_trace.core.map import (
+    MapCluster,
+    MapEdge,
+    MapModel,
+    MapNode,
+    SymbolEdge,
+    SymbolModel,
+    SymbolNode,
+)
 from breezy_trace.services.registry import ProjectRegistry
-from breezy_trace.ui.mapview import build_map_vm, render_map, spatial_move
+from breezy_trace.ui.mapview import (
+    build_map_vm,
+    build_symbol_vm,
+    render_map,
+    spatial_move,
+)
 
 
 def _model() -> MapModel:
@@ -81,6 +94,27 @@ def test_flags_survive_to_render() -> None:
     assert "*" in text  # b.py changed marker
 
 
+def test_symbol_vm_routes_call_sites() -> None:
+    model = SymbolModel(path="main.py", language="python")
+    model.nodes = [
+        SymbolNode("main.py::run", "run", "run", "function", 3, 4, "main.py"),
+        SymbolNode("lib.py::helper", "helper", "helper", "function", 1, 2, "lib.py", True),
+    ]
+    model.edges = [SymbolEdge("main.py::run", "lib.py::helper", 4)]
+    model.layers = {"lib.py::helper": 0, "main.py::run": 1}
+
+    vm = build_symbol_vm(model)
+
+    assert vm.mode == "symbols" and vm.focus == "main.py"
+    assert {node.kind for node in vm.nodes} == {"symbol"}
+    assert len(vm.edges) == 1 and vm.edges[0].kind == "call-site"
+    by_key = {node.key: node for node in vm.nodes}
+    assert by_key["lib.py::helper"].x < by_key["main.py::run"].x
+    text = "\n".join(render_map(vm))
+    assert "run" in text and "helper" in text
+    assert "name-matched" in vm.title
+
+
 def _index_rows(db_path: Path, project_id: str) -> None:
     with connect(db_path) as connection, connection:
         for path in ("lib.py", "user.py"):
@@ -136,5 +170,19 @@ def test_map_screen_pilot(tmp_path: Path, monkeypatch) -> None:
             assert screen._focus == "(root)"
             inspector = app.screen.query_one("#map-inspector")
             assert inspector.has_class("on")
+            # Enter on a file drills into symbol zoom (call-site scan).
+            await pilot.press("enter")
+            await pilot.pause()
+            deadline = asyncio.get_event_loop().time() + 10
+            while screen._symbol_model is None and screen._error is None:
+                assert asyncio.get_event_loop().time() < deadline, "symbol worker never delivered"
+                await asyncio.sleep(0.05)
+            await pilot.pause()
+            assert screen._mode == "symbols"
+            assert screen._vm() is not None and screen._vm().mode == "symbols"
+            # Esc steps back out to the file list.
+            await pilot.press("escape")
+            await pilot.pause()
+            assert screen._mode == "files"
 
     asyncio.run(exercise())

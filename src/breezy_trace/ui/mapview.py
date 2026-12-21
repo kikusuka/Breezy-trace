@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from breezy_trace.core.map import MapCluster, MapModel, MapNode
+from breezy_trace.core.map import MapCluster, MapModel, MapNode, SymbolModel
 from breezy_trace.ui.theme.glyphs import glyph
 
 MAX_EDGES_PER_NODE = 6
@@ -134,6 +134,64 @@ def _cap_edges(
     return kept, hidden
 
 
+def _layout_nodes(
+    prepared: list[tuple[str, str, int, str, str, str, int, int]],
+) -> tuple[list[VMNode], int, int]:
+    """Column layout shared by every zoom: ``(key, kind, layer, label,
+    detail, flags, w, h)`` entries become positioned ``VMNode``s."""
+    by_layer: dict[int, list[tuple[str, str, int, str, str, str, int, int]]] = {}
+    for item in prepared:
+        by_layer.setdefault(item[2], []).append(item)
+
+    nodes: list[VMNode] = []
+    cursor_x = MARGIN
+    for layer in sorted(by_layer):
+        column = sorted(by_layer[layer], key=lambda item: item[3])
+        col_w = max(item[6] for item in column)
+        y = 0
+        for key, kind, _layer, label, detail, flags, w, h in column:
+            nodes.append(
+                VMNode(
+                    key=key,
+                    kind=kind,
+                    x=cursor_x,
+                    y=y,
+                    w=w,
+                    h=h,
+                    layer=_layer,
+                    label=label,
+                    detail=detail,
+                    flags=flags,
+                )
+            )
+            y += h + GAP_Y
+        cursor_x += col_w + GAP_X
+
+    width = cursor_x if nodes else 0
+    height = max((n.y + n.h for n in nodes), default=0)
+    return nodes, width, height + 1
+
+
+def _route_edges(
+    raw: list[tuple[str, str, str, int]], key_to_node: dict[str, VMNode]
+) -> tuple[list[VMEdge], int]:
+    """Cap edges per source, keep only visible endpoints, route elbows."""
+    kept, hidden = _cap_edges(raw)
+    routed: list[VMEdge] = []
+    for source, target, kind in kept:
+        a, b = key_to_node[source], key_to_node[target]
+        # Exit the side facing the target; dependencies sit left, so most
+        # edges leave the right edge and enter the left edge.
+        if b.x >= a.x + a.w:
+            x1, y1, x2, y2 = a.x + a.w, a.cy, b.x, b.cy
+        elif b.x + b.w <= a.x:
+            x1, y1, x2, y2 = a.x, a.cy, b.x + b.w, b.cy
+        else:
+            x1, y1, x2, y2 = a.cx, a.y + a.h, b.cx, b.y
+        routed.append(VMEdge(x1, y1, x2, y2, kind))
+    return routed, hidden
+
+
 def build_map_vm(
     model: MapModel,
     *,
@@ -146,76 +204,54 @@ def build_map_vm(
         mode = "clusters"
     items, notes = _visible_items(model, mode, focus)
 
-    # Column x positions: each layer's width is its widest node.
-    by_layer: dict[int, list[object]] = {}
+    prepared: list[tuple[str, str, int, str, str, str, int, int]] = []
     for item in items:
         layer = item.layer if isinstance(item, (MapNode, MapCluster)) else 0
-        by_layer.setdefault(layer, []).append(item)
-
-    nodes: list[VMNode] = []
-    cursor_x = MARGIN
-    for layer in sorted(by_layer):
-        column = sorted(by_layer[layer], key=_sort_key)
-        prepared: list[tuple[object, int, int, str, str, str]] = []
-        for item in column:
-            if isinstance(item, MapCluster):
-                w = min(max(len(item.id) + 4, 12), CLUSTER_W_CAP)
-                prepared.append(
+        if isinstance(item, MapCluster):
+            w = min(max(len(item.id) + 4, 12), CLUSTER_W_CAP)
+            prepared.append(
+                (
+                    item.id,
+                    "cluster",
+                    layer,
+                    item.id,
                     (
-                        item,
-                        w,
-                        3,
-                        item.id,
-                        (
-                            f"{item.node_count} files · {item.internal_edges} in + "
-                            f"{item.crossing_edges} out"
-                        ),
-                        _flag_marks(
-                            changed=item.changed_recently,
-                            cycle=item.in_cycle,
-                            stale=False,
-                            failed=False,
-                        ),
-                    )
-                )
-            else:
-                prepared.append(
-                    (
-                        item,
-                        min(len(item.path) + 2, FILE_W_CAP),
-                        1,
-                        item.path,
-                        (
-                            f"{item.language} · {item.symbol_count} sym · "
-                            f"{item.import_count} imp · ~{item.estimated_tokens} tok"
-                        ),
-                        _flag_marks(
-                            changed=item.changed_recently,
-                            cycle=item.in_cycle,
-                            stale=item.stale,
-                            failed=item.failed,
-                        ),
-                    )
-                )
-        col_w = max((p[1] for p in prepared), default=0)
-        y = 0
-        for item, w, h, label, detail, flags in prepared:
-            nodes.append(
-                VMNode(
-                    key=item.id if isinstance(item, MapCluster) else item.path,
-                    kind="cluster" if isinstance(item, MapCluster) else "file",
-                    x=cursor_x,
-                    y=y,
-                    w=w,
-                    h=h,
-                    layer=layer,
-                    label=label,
-                    detail=detail,
-                    flags=flags,
+                        f"{item.node_count} files · {item.internal_edges} in + "
+                        f"{item.crossing_edges} out"
+                    ),
+                    _flag_marks(
+                        changed=item.changed_recently,
+                        cycle=item.in_cycle,
+                        stale=False,
+                        failed=False,
+                    ),
+                    w,
+                    3,
                 )
             )
-            y += h + GAP_Y
-        cursor_x += col_w + GAP_X
+        else:
+            prepared.append(
+                (
+                    item.path,
+                    "file",
+                    layer,
+                    item.path,
+                    (
+                        f"{item.language} · {item.symbol_count} sym · "
+                        f"{item.import_count} imp · ~{item.estimated_tokens} tok"
+                    ),
+                    _flag_marks(
+                        changed=item.changed_recently,
+                        cycle=item.in_cycle,
+                        stale=item.stale,
+                        failed=item.failed,
+                    ),
+                    min(len(item.path) + 2, FILE_W_CAP),
+                    1,
+                )
+            )
+
+    nodes, width, height = _layout_nodes(prepared)
 
     visible_keys = {node.key for node in nodes}
     key_to_node = {node.key: node for node in nodes}
@@ -230,26 +266,9 @@ def build_map_vm(
         for edge in model.edges:
             if edge.source in visible_keys and edge.target in visible_keys:
                 raw.append((edge.source, edge.target, edge.kind, edge.weight))
-    kept, hidden_edges = _cap_edges(raw)
+    routed, hidden_edges = _route_edges(raw, key_to_node)
     if hidden_edges:
         notes.append(f"{hidden_edges} edge(s) hidden by the per-node cap.")
-
-    routed: list[VMEdge] = []
-    for source, target, kind in kept:
-        a, b = key_to_node[source], key_to_node[target]
-        # Exit the side facing the target; dependencies sit left, so most
-        # edges leave the right edge and enter the left edge.
-        if b.x >= a.x + a.w:
-            x1, y1, x2, y2 = a.x + a.w, a.cy, b.x, b.cy
-        elif b.x + b.w <= a.x:
-            x1, y1, x2, y2 = a.x, a.cy, b.x + b.w, b.cy
-        else:
-            x1, y1, x2, y2 = a.cx, a.y + a.h, b.cx, b.y
-        routed.append(VMEdge(x1, y1, x2, y2, kind))
-
-    width = cursor_x if nodes else 0
-    # Columns stack independently; total height is the tallest column.
-    height = max((n.y + n.h for n in nodes), default=0)
 
     title = f"{len(model.nodes)} files · {len(model.edges)} edges · {len(model.clusters)} clusters"
     if model.indexed_at:
@@ -263,19 +282,57 @@ def build_map_vm(
         nodes=tuple(nodes),
         edges=tuple(routed),
         width=width,
-        height=height + 1,
+        height=height,
         selected=max(0, min(selected, len(nodes) - 1)) if nodes else 0,
         title=title,
         notes=tuple(notes),
     )
 
 
-def _sort_key(item: object) -> str:
-    if isinstance(item, MapCluster):
-        return item.id
-    if isinstance(item, MapNode):
-        return item.path
-    return ""
+def build_symbol_vm(model: SymbolModel, *, selected: int = 0) -> MapVM:
+    """Lay out one file's symbols; call-site edges are syntactic only."""
+    prepared: list[tuple[str, str, int, str, str, str, int, int]] = []
+    for node in model.nodes[:MAX_FILE_NODES]:
+        external = " · external" if node.external else ""
+        prepared.append(
+            (
+                node.id,
+                "symbol",
+                model.layers.get(node.id, 0),
+                node.name,
+                f"{node.kind} · L{node.line}-{node.end_line}{external}",
+                "",
+                min(max(len(node.name) + 2, 8), FILE_W_CAP),
+                1,
+            )
+        )
+    nodes, width, height = _layout_nodes(prepared)
+    key_to_node = {node.key: node for node in nodes}
+    raw = [
+        (edge.source, edge.target, "call-site", 1)
+        for edge in model.edges
+        if edge.source in key_to_node and edge.target in key_to_node
+    ]
+    routed, hidden = _route_edges(raw, key_to_node)
+    notes = list(model.notes)
+    if len(model.nodes) > MAX_FILE_NODES:
+        notes.append(f"Showing first {MAX_FILE_NODES} of {len(model.nodes)} symbols.")
+    if hidden:
+        notes.append(f"{hidden} call-site edge(s) hidden by the per-node cap.")
+    return MapVM(
+        mode="symbols",
+        focus=model.path,
+        nodes=tuple(nodes),
+        edges=tuple(routed),
+        width=width,
+        height=height,
+        selected=max(0, min(selected, len(nodes) - 1)) if nodes else 0,
+        title=(
+            f"{model.path} · {len(model.nodes)} symbols · "
+            f"{len(model.edges)} call sites (name-matched, not resolved)"
+        ),
+        notes=tuple(notes),
+    )
 
 
 def spatial_move(vm: MapVM, direction: str) -> int:
@@ -312,14 +369,16 @@ def _put(grid: list[list[str]], x: int, y: int, text: str) -> None:
                 row[x + offset] = char
 
 
-def _hline(grid: list[list[str]], x1: int, x2: int, y: int) -> None:
-    for x in range(min(x1, x2), max(x1, x2) + 1):
-        _put(grid, x, y, glyph("line_h"))
+def _hline(grid: list[list[str]], x1: int, x2: int, y: int, *, dash: bool = False) -> None:
+    for index, x in enumerate(range(min(x1, x2), max(x1, x2) + 1)):
+        if not dash or index % 2 == 0:
+            _put(grid, x, y, glyph("line_h"))
 
 
-def _vline(grid: list[list[str]], x: int, y1: int, y2: int) -> None:
-    for y in range(min(y1, y2), max(y1, y2) + 1):
-        _put(grid, x, y, glyph("line_v"))
+def _vline(grid: list[list[str]], x: int, y1: int, y2: int, *, dash: bool = False) -> None:
+    for index, y in enumerate(range(min(y1, y2), max(y1, y2) + 1)):
+        if not dash or index % 2 == 0:
+            _put(grid, x, y, glyph("line_v"))
 
 
 def render_map(vm: MapVM) -> list[str]:
@@ -328,12 +387,15 @@ def render_map(vm: MapVM) -> list[str]:
     height = max(vm.height, 3)
     grid = [[" "] * width for _ in range(height)]
 
-    # Edges first so node boxes paint over the lines.
+    # Edges first so node boxes paint over the lines. Call-site edges are
+    # syntactic observations, drawn dashed to distinguish them from import
+    # facts (ADR-014).
     for edge in vm.edges:
+        dash = edge.kind == "call-site"
         mid_x = (edge.x1 + edge.x2) // 2
-        _hline(grid, edge.x1, mid_x, edge.y1)
-        _vline(grid, mid_x, edge.y1, edge.y2)
-        _hline(grid, mid_x, edge.x2, edge.y2)
+        _hline(grid, edge.x1, mid_x, edge.y1, dash=dash)
+        _vline(grid, mid_x, edge.y1, edge.y2, dash=dash)
+        _hline(grid, mid_x, edge.x2, edge.y2, dash=dash)
         # Arrowhead on the target side.
         if edge.x2 >= edge.x1:
             _put(grid, edge.x2 - 1, edge.y2, glyph("arrow_r"))

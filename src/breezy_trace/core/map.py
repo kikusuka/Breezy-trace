@@ -113,6 +113,58 @@ class MapModel:
         return None
 
 
+@dataclass(frozen=True)
+class SymbolNode:
+    """One symbol on the symbol-zoom map.
+
+    ``id`` is ``path::qualified_name`` so same-named symbols in different
+    files never collide. ``external`` marks symbols defined outside the
+    focused file — they appear as call targets but are not zoomable.
+    """
+
+    id: str
+    name: str
+    qualified_name: str
+    kind: str
+    line: int
+    end_line: int
+    path: str
+    external: bool = False
+
+
+@dataclass(frozen=True)
+class SymbolEdge:
+    """A syntactic call-site observation between two symbol nodes.
+
+    ``resolved`` is always ``False``: the callee was matched by name only,
+    exactly like ``code impact`` call sites — dynamic dispatch makes stronger
+    claims unsafe.
+    """
+
+    source: str
+    target: str
+    line: int
+    resolved: bool = False
+
+
+@dataclass
+class SymbolModel:
+    """Symbol zoom for one file: its symbols plus name-matched call sites."""
+
+    path: str
+    language: str
+    nodes: list[SymbolNode] = field(default_factory=list)
+    edges: list[SymbolEdge] = field(default_factory=list)
+    layers: dict[str, int] = field(default_factory=dict)
+    notes: list[str] = field(default_factory=list)
+
+    def node(self, node_id: str) -> SymbolNode | None:
+        for node in self.nodes:
+            if node.id == node_id:
+                return node
+        return None
+
+
 def estimate_tokens(size_bytes: int) -> int:
     """``ceil(size_bytes / 4)`` — the single swappable token estimator."""
     return (size_bytes + 3) // 4 if size_bytes > 0 else 0

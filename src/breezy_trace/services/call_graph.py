@@ -75,14 +75,7 @@ class PythonCallGraph:
             raw = read_source_file(root, relative)
             if raw is None:
                 continue
-            try:
-                tree = ast.parse(raw, filename=relative)
-            except (SyntaxError, UnicodeDecodeError):
-                continue
-
-            visitor = _CallVisitor()
-            visitor.visit(tree)
-            for record in visitor.records:
+            for record in scan_python_source(relative, raw):
                 item = {"path": relative, **record}
                 searchable = f"{item['caller']} {item['callee']}".casefold()
                 if needle and needle not in searchable:
@@ -91,3 +84,25 @@ class PythonCallGraph:
                 if len(results) >= limit:
                     return results
         return results
+
+    def scan_file(self, project: Project, relative: str) -> list[dict[str, object]]:
+        """Call records for one file only — the map's symbol zoom uses this."""
+        raw = read_source_file(Path(project.path).resolve(), relative)
+        if raw is None:
+            return []
+        return [{"path": relative, **record} for record in scan_python_source(relative, raw)]
+
+
+def scan_python_source(relative: str, raw: bytes) -> list[dict[str, object]]:
+    """Parse one Python source blob into syntactic call records.
+
+    Shared by ``PythonCallGraph.scan`` (repo-wide queries) and ``scan_file``
+    (single-file zoom). Records are observations, never resolved edges.
+    """
+    try:
+        tree = ast.parse(raw, filename=relative)
+    except (SyntaxError, UnicodeDecodeError):
+        return []
+    visitor = _CallVisitor()
+    visitor.visit(tree)
+    return visitor.records

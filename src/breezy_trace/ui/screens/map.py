@@ -22,10 +22,16 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Input, Static
 
-from breezy_trace.core.map import MapModel, MapNode
+from breezy_trace.core.map import MapModel, MapNode, SymbolModel
 from breezy_trace.core.models import Project
-from breezy_trace.services.codemap import build_map
-from breezy_trace.ui.mapview import MapVM, build_map_vm, render_map, spatial_move
+from breezy_trace.services.codemap import build_map, build_symbol_view
+from breezy_trace.ui.mapview import (
+    MapVM,
+    build_map_vm,
+    build_symbol_vm,
+    render_map,
+    spatial_move,
+)
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · r rebuild"
@@ -93,6 +99,8 @@ class MapScreen(Screen[None]):
         self._request = 0
         self._filter = ""
         self._error: str | None = None
+        self._symbol_model: SymbolModel | None = None
+        self._symbol_request = 0
 
     def compose(self):
         yield Static("", id="map-header")
@@ -136,9 +144,41 @@ class MapScreen(Screen[None]):
             self._error = None
         self._repaint()
 
+    def _load_symbols(self, path: str) -> None:
+        self._symbol_request += 1
+        token = self._symbol_request
+        project, db_path = self.project, self.db_path
+
+        def work() -> None:
+            try:
+                result: SymbolModel | Exception = build_symbol_view(db_path, project, path)
+            except Exception as error:  # noqa: BLE001 - surface, never crash
+                result = error
+            try:
+                self.app.call_from_thread(self._apply_symbols, token, result)
+            except Exception:  # noqa: BLE001 - screen may be gone
+                return
+
+        self.run_worker(work, thread=True, group="map-symbols", exit_on_error=False)
+
+    def _apply_symbols(self, token: int, result: SymbolModel | Exception) -> None:
+        if token != self._symbol_request:
+            return
+        if isinstance(result, Exception):
+            self._symbol_model = None
+            self._error = str(result)
+        else:
+            self._symbol_model = result
+            self._error = None
+        self._repaint()
+
     # ------------------------------------------------------------- paint
 
     def _vm(self) -> MapVM | None:
+        if self._mode == "symbols":
+            if self._symbol_model is None:
+                return None
+            return build_symbol_vm(self._symbol_model, selected=self._selected)
         if self._model is None:
             return None
         return build_map_vm(
@@ -156,6 +196,8 @@ class MapScreen(Screen[None]):
         if vm is None:
             if self._error is not None:
                 message = f"Map unavailable: {self._error}"
+            elif self._mode == "symbols":
+                message = "Scanning call sites…"
             elif self._model is None:
                 message = "Building the map…"
             else:
@@ -165,10 +207,14 @@ class MapScreen(Screen[None]):
             inspector.update("")
             return
         lines = render_map(vm)
-        header.update(
-            f"{self.project.name} · {vm.title} · "
-            f"{'files in ' + vm.focus if vm.mode == 'files' and vm.focus else 'clusters'}"
+        where = (
+            f"symbols in {vm.focus}"
+            if vm.mode == "symbols" and vm.focus
+            else f"files in {vm.focus}"
+            if vm.mode == "files" and vm.focus
+            else "clusters"
         )
+        header.update(f"{self.project.name} · {vm.title} · {where}")
         canvas.update("\n".join(lines))
         inspector.set_class(self._inspector, "on")
         inspector.update(self._inspector_text(vm))
@@ -196,8 +242,36 @@ class MapScreen(Screen[None]):
                 style=PALETTE["dirty"],
             )
             out.append("\n")
-        if self._model is not None:
-            if node.kind == "cluster":
+        if self._model is not None or self._symbol_model is not None:
+            if vm.mode == "symbols" and self._symbol_model is not None:
+                symbol = self._symbol_model.node(node.key)
+                if symbol is not None:
+                    out.append(
+                        f"{symbol.kind} · lines {symbol.line}-{symbol.end_line}\n",
+                        style=PALETTE["faint"],
+                    )
+                    if symbol.external:
+                        out.append(f"defined in {symbol.path}\n", style=PALETTE["faint"])
+                    out.append(
+                        "call sites are name-matched, not resolved\n", style=PALETTE["faint"]
+                    )
+                    edges_out = [e for e in self._symbol_model.edges if e.source == node.key]
+                    edges_in = [e for e in self._symbol_model.edges if e.target == node.key]
+                    out.append(f"calls {len(edges_out)} symbol(s)\n", style=PALETTE["muted"])
+                    for edge in edges_out[:8]:
+                        target = self._symbol_model.node(edge.target)
+                        out.append(
+                            f"  → {target.name if target else edge.target} (L{edge.line})\n",
+                            style=PALETTE["muted"],
+                        )
+                    out.append(f"called by {len(edges_in)} symbol(s)\n", style=PALETTE["muted"])
+                    for edge in edges_in[:8]:
+                        source = self._symbol_model.node(edge.source)
+                        out.append(
+                            f"  ← {source.name if source else edge.source} (L{edge.line})\n",
+                            style=PALETTE["muted"],
+                        )
+            elif node.kind == "cluster":
                 members = [n for n in self._model.nodes if n.cluster == node.key]
                 out.append(f"{len(members)} files in this cluster\n", style=PALETTE["faint"])
                 for member in members[:12]:
@@ -244,9 +318,20 @@ class MapScreen(Screen[None]):
             self._focus = node.key
             self._selected = 0
             self._repaint()
+        elif node.kind == "file" and self._mode == "files":
+            self._mode = "symbols"
+            self._selected = 0
+            self._symbol_model = None
+            self._load_symbols(node.key)
+            self._repaint()
 
     def action_back(self) -> None:
-        if self._mode == "files":
+        if self._mode == "symbols":
+            self._mode = "files"
+            self._symbol_model = None
+            self._selected = 0
+            self._repaint()
+        elif self._mode == "files":
             self._mode = "clusters"
             self._focus = None
             self._selected = 0
