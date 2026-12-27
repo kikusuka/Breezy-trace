@@ -16,6 +16,7 @@ from breezy_trace.cli.output import (
     emit_kv,
     emit_rows,
     jsonable,
+    utf8_stdio,
 )
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
@@ -654,7 +655,10 @@ def _confirm_init(message: str) -> bool:
     if not sys.stdin.isatty():
         return False
     print(message)
-    return input("[y/N] ").strip().lower() in ("y", "yes")
+    try:
+        return input("[y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path) -> None:
@@ -664,7 +668,8 @@ def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path
     except ProjectError as error:
         print(f"error: {error}", file=sys.stderr)
         if sys.stdin.isatty():
-            input("Press Enter to close. ")
+            with suppress(EOFError):
+                input("Press Enter to close. ")
         raise SystemExit(1) from error
     registry.mark_opened(project.id)
     _run_tui(args, project, None)
@@ -1077,6 +1082,7 @@ def _run_usage_command(
 
 
 def main() -> None:
+    utf8_stdio()
     parser = build_parser()
     shortcut, argv = _extract_shortcut(parser, sys.argv[1:])
     args, remainder = parser.parse_known_args(argv)
@@ -2212,7 +2218,11 @@ def _main_dispatch(
             if not usable:
                 print("\nNone detected — install one first, or see docs/MCP.md.")
                 return
-            answer = input("Connect which? [1]: ").strip() or "1"
+            try:
+                answer = input("Connect which? [1]: ").strip() or "1"
+            except EOFError:
+                print("\nNo client selected.", file=sys.stderr)
+                raise SystemExit(2) from None
             if not answer.isdigit() or not 1 <= int(answer) <= len(usable):
                 parser.error("Invalid selection.")
             wanted = [usable[int(answer) - 1].spec.id]

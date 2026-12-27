@@ -210,3 +210,41 @@ def test_commits_between_validates_limit(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="between 1 and 500"):
         commits_between(tmp_path, "a", "b", limit=0)
+
+
+def test_git_status_retries_once_after_a_timeout(monkeypatch, tmp_path: Path) -> None:
+    """A single slow spawn must not read as 'Git is unavailable'."""
+    import subprocess as subprocess_module
+    from subprocess import CompletedProcess
+
+    import breezy_trace.services.git as git_module
+
+    calls = []
+
+    def flaky(*_args, **_kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise subprocess_module.TimeoutExpired(cmd=["git"], timeout=5)
+        return CompletedProcess(args=["git"], returncode=0, stdout="## main\0", stderr="")
+
+    monkeypatch.setattr(git_module.subprocess, "run", flaky)
+    status = git_module.inspect_status(tmp_path)
+    assert status.branch == "main"
+    assert len(calls) == 2
+
+
+def test_git_status_still_unavailable_after_two_timeouts(monkeypatch, tmp_path: Path) -> None:
+    import subprocess as subprocess_module
+
+    import breezy_trace.services.git as git_module
+
+    calls = []
+
+    def always_slow(*_args, **_kwargs):
+        calls.append(1)
+        raise subprocess_module.TimeoutExpired(cmd=["git"], timeout=5)
+
+    monkeypatch.setattr(git_module.subprocess, "run", always_slow)
+    status = git_module.inspect_status(tmp_path)
+    assert status.branch == "unknown"
+    assert len(calls) == 2

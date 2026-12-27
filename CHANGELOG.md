@@ -56,6 +56,10 @@ Release candidate: a preview used to test the release process. The stable 0.3.0 
 
 ### Fixed
 - Intro splash legibility: the settled TRACE logo rows, the trace line's leading ramp and project node colours now use the splash palette on the dark-blue backdrop — on the light `sky` theme the node colours previously resolved to dark values meant for a pale background, and the bottom logo rows/ramp start dissolved into the backdrop.
+- MCP tool results are now redacted for secret-like values before they leave the server process — previously only `get_handoff` was covered, so journal text returned by `search_journal`, `list_tasks`, `list_decisions` or `project_activity` could leak stored credentials to a connected AI client. The usage log records the redacted form too.
+- `connect` now backs up an existing client config to `<file>.breezy-trace-bak` before writing, writes atomically (temp file + rename), and reports a clean error instead of a traceback when the config is read-only or unwritable. Other MCP servers in the file are preserved; malformed JSON is still refused.
+- Git status no longer reports "Git is unavailable" after a single slow spawn: a timed-out `git` call is retried once before the status degrades (fixes a flaky suite failure and the same false negative on busy machines).
+- CLI prompts (`connect` client picker, init confirmation, upgrade confirmation, "press Enter") no longer crash with an `EOFError` traceback when stdin closes early; stdout/stderr prefer UTF-8 so unicode survives pipes on Windows.
 
 ## [1.0.0rc1] - 2026-12-08
 

@@ -238,8 +238,23 @@ def connect_json(
     lines.append(f"  {SERVER_NAME}: {' '.join(argv)}")
     if dry_run:
         return lines
+    if target.exists():
+        backup = target.with_name(target.name + ".breezy-trace-bak")
+        try:
+            backup.write_bytes(target.read_bytes())
+        except OSError as error:
+            raise ConnectError(
+                f"Could not back up {target} ({error}); nothing was written."
+            ) from error
+        lines.append(f"  backup: {backup}")
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    temp = target.with_name(target.name + ".tmp")
+    try:
+        temp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        os.replace(temp, target)
+    except OSError as error:
+        temp.unlink(missing_ok=True)
+        raise ConnectError(f"Could not write {target} ({error}).") from error
     return lines
 
 

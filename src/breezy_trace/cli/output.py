@@ -38,6 +38,18 @@ def jsonable(value: Any) -> Any:
     return str(value)
 
 
+def utf8_stdio() -> None:
+    """Prefer UTF-8 for stdout/stderr so unicode survives pipes on Windows."""
+    import sys
+    from contextlib import suppress
+
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            with suppress(AttributeError, OSError, ValueError):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
 def _stdout_text(text: str) -> None:
     """Write text to stdout as UTF-8, even when redirected on Windows."""
     import sys

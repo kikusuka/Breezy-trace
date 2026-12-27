@@ -187,3 +187,32 @@ def test_opencode_uses_its_own_config_shape(tmp_path: Path, monkeypatch) -> None
     # Detection sees it as configured afterwards.
     status = next(s for s in connect_service.list_clients() if s.spec.id == "opencode")
     assert status.configured
+
+
+def test_connect_backs_up_existing_config(tmp_path: Path, monkeypatch) -> None:
+    home = _home(tmp_path, monkeypatch)
+    config = home / ".cursor" / "mcp.json"
+    config.parent.mkdir(parents=True)
+    original = json.dumps({"mcpServers": {"other": {"command": "x"}}})
+    config.write_text(original, encoding="utf-8")
+    connect_client("cursor")
+    backup = config.with_name(config.name + ".breezy-trace-bak")
+    assert backup.read_text(encoding="utf-8") == original
+    # The live file gained the entry; the backup preserved the original bytes.
+    data = json.loads(config.read_text(encoding="utf-8"))
+    assert "breezy-trace" in data["mcpServers"]
+
+
+def test_connect_read_only_config_fails_cleanly(tmp_path: Path, monkeypatch) -> None:
+    home = _home(tmp_path, monkeypatch)
+    config = home / ".cursor" / "mcp.json"
+    config.parent.mkdir(parents=True)
+    config.write_text('{"mcpServers": {}}', encoding="utf-8")
+    config.chmod(0o444)
+    try:
+        with pytest.raises(ConnectError):
+            connect_client("cursor")
+    finally:
+        config.chmod(0o644)
+    # The original file is untouched.
+    assert json.loads(config.read_text(encoding="utf-8")) == {"mcpServers": {}}
