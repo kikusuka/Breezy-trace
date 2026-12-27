@@ -28,6 +28,7 @@ from breezy_trace.ui.theme.glyphs import glyph
 
 MAX_EDGES_PER_NODE = 6
 MAX_FILE_NODES = 300
+EXPANDED_MEMBER_CAP = 8
 GAP_X = 5
 GAP_Y = 1
 MARGIN = 2
@@ -201,17 +202,38 @@ def build_map_vm(
     mode: str = "clusters",
     focus: str | None = None,
     selected: int = 0,
+    expanded: str | None = None,
 ) -> MapVM:
-    """Lay out the visible nodes by layer and route visible edges."""
+    """Lay out the visible nodes by layer and route visible edges.
+
+    ``expanded`` (clusters mode only) is a cluster id rendered open inline:
+    its box grows to list member files as clickable rows, so the map stays
+    one page instead of drilling into a separate view.
+    """
     if mode == "files" and focus is None:
         mode = "clusters"
     items, notes = _visible_items(model, mode, focus)
+
+    members_by_cluster: dict[str, list[MapNode]] = {}
+    if mode == "clusters" and expanded is not None:
+        members_by_cluster = {
+            cluster.id: [n for n in model.nodes if n.cluster == cluster.id]
+            for cluster in model.clusters
+        }
 
     prepared: list[tuple[str, str, int, str, str, str, int, int]] = []
     for item in items:
         layer = item.layer if isinstance(item, (MapNode, MapCluster)) else 0
         if isinstance(item, MapCluster):
             w = min(max(len(item.id) + 4, 12), CLUSTER_W_CAP)
+            h = 3
+            if item.id == expanded:
+                members = members_by_cluster.get(item.id, [])
+                shown = min(len(members), EXPANDED_MEMBER_CAP)
+                rows = shown + (1 if len(members) > shown else 0)
+                h = 3 + rows
+                longest = max((len(m.path) for m in members), default=0)
+                w = min(max(w, longest + 6), 44)
             prepared.append(
                 (
                     item.id,
@@ -229,7 +251,7 @@ def build_map_vm(
                         failed=False,
                     ),
                     w,
-                    3,
+                    h,
                 )
             )
         else:
@@ -255,6 +277,52 @@ def build_map_vm(
             )
 
     nodes, width, height = _layout_nodes(prepared)
+
+    # Inline expansion: member files become clickable pseudo-nodes inside
+    # the open cluster's box. They are appended last so existing node
+    # indices (and therefore the selection) stay stable.
+    if mode == "clusters" and expanded is not None:
+        cluster_node = next((n for n in nodes if n.kind == "cluster" and n.key == expanded), None)
+        if cluster_node is not None:
+            members = members_by_cluster.get(expanded, [])
+            for row, member in enumerate(members[:EXPANDED_MEMBER_CAP]):
+                nodes.append(
+                    VMNode(
+                        key=member.path,
+                        kind="file",
+                        x=cluster_node.x + 2,
+                        y=cluster_node.y + 2 + row,
+                        w=cluster_node.w - 4,
+                        h=1,
+                        layer=cluster_node.layer,
+                        label=member.path,
+                        detail=(
+                            f"{member.language} · {member.symbol_count} sym · "
+                            f"{member.import_count} imp · ~{member.estimated_tokens} tok"
+                        ),
+                        flags=_flag_marks(
+                            changed=member.changed_recently,
+                            cycle=member.in_cycle,
+                            stale=member.stale,
+                            failed=member.failed,
+                        ),
+                    )
+                )
+            hidden_members = len(members) - EXPANDED_MEMBER_CAP
+            if hidden_members > 0:
+                nodes.append(
+                    VMNode(
+                        key="",
+                        kind="note",
+                        x=cluster_node.x + 2,
+                        y=cluster_node.y + 2 + EXPANDED_MEMBER_CAP,
+                        w=cluster_node.w - 4,
+                        h=1,
+                        layer=cluster_node.layer,
+                        label=f"… +{hidden_members} more",
+                        detail="Enter for the full file list",
+                    )
+                )
 
     visible_keys = {node.key for node in nodes}
     key_to_node = {node.key: node for node in nodes}
@@ -339,11 +407,18 @@ def build_symbol_vm(model: SymbolModel, *, selected: int = 0) -> MapVM:
 
 
 def node_at(vm: MapVM, x: int, y: int) -> int | None:
-    """Index of the node whose box contains grid cell ``(x, y)``, if any."""
+    """Index of the node whose box contains grid cell ``(x, y)``, if any.
+
+    Expanded cluster member rows sit inside their cluster's box, so the
+    smallest containing rect wins — a member row beats the folder around it.
+    """
+    best: tuple[int, int] | None = None
     for index, node in enumerate(vm.nodes):
         if node.x <= x < node.x + node.w and node.y <= y < node.y + node.h:
-            return index
-    return None
+            area = node.w * node.h
+            if best is None or area < best[0]:
+                best = (area, index)
+    return best[1] if best is not None else None
 
 
 def spatial_move(vm: MapVM, direction: str) -> int:

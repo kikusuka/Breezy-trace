@@ -89,6 +89,36 @@ def test_spatial_move_picks_nearest_in_direction() -> None:
     assert vm_selected_b.nodes[back].key == "a.py"
 
 
+def test_vm_expanded_cluster_lists_members_inline() -> None:
+    """expanded= grows the cluster box and adds clickable file rows."""
+    vm = build_map_vm(_model(), mode="clusters", expanded="src")
+    cluster = next(n for n in vm.nodes if n.key == "src" and n.kind == "cluster")
+    members = [n for n in vm.nodes if n.kind == "file" and n.y > cluster.y]
+    assert {m.key for m in members} == {"a.py", "b.py"}
+    assert cluster.h == 3 + 2  # border rows + label/detail + one row per file
+    assert all(cluster.x < m.x and m.x + m.w <= cluster.x + cluster.w for m in members)
+    # node_at prefers the member row over the folder box around it.
+    member = members[0]
+    assert node_at(vm, member.cx, member.cy) == vm.nodes.index(member)
+    # The folder's own header still resolves to the cluster.
+    assert node_at(vm, cluster.x + 2, cluster.y) == vm.nodes.index(cluster)
+    # Collapsed (default) shows no member rows.
+    plain = build_map_vm(_model(), mode="clusters")
+    assert not any(n.kind == "file" for n in plain.nodes)
+
+
+def test_vm_expanded_cluster_caps_members() -> None:
+    model = _model()
+    model.nodes = [
+        MapNode(f"f{i}.py", f"f{i}.py", "python", "src", i, 1, 0, 5, 20) for i in range(12)
+    ]
+    model.clusters = [MapCluster("src", "src", 0, 12, 0, 0, False, False, 0)]
+    vm = build_map_vm(model, mode="clusters", expanded="src")
+    kinds = [n.kind for n in vm.nodes]
+    assert kinds.count("file") == 8
+    assert any(n.kind == "note" and "+4 more" in n.label for n in vm.nodes)
+
+
 def test_node_at_hit_tests_node_boxes() -> None:
     vm = build_map_vm(_model(), mode="clusters")
     by_key = {node.key: node for node in vm.nodes}
@@ -268,8 +298,16 @@ def test_map_screen_click_select_and_zoom(tmp_path: Path, monkeypatch) -> None:
                 # offset is widget-relative; +1 x for the canvas's left padding
                 return pilot.click("#map-canvas", offset=(node.cx + 1, node.cy))
 
-            # Clusters mode: only one node, already selected — a click zooms.
+            # Clusters mode: one node, already selected — a click expands
+            # the folder inline on the same map (mode stays "clusters").
             await click_node(0)
+            await pilot.pause()
+            assert screen._mode == "clusters"
+            assert screen._expanded == "(root)"
+            vm = screen._vm()
+            assert vm is not None and any(n.kind == "file" for n in vm.nodes)
+            # Enter drills into the dedicated files view with edges.
+            await pilot.press("enter")
             await pilot.pause()
             assert screen._mode == "files"
 

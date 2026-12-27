@@ -38,8 +38,9 @@ from breezy_trace.ui.mapview import (
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = (
-    "h j k l move · click select · again: expand/open · ctrl+click zoom · "
-    "Enter zoom · Esc back · / filter · i inspector · m matrix · e editor · r rebuild"
+    "h j k l move · click select · again: folder opens/file opens · "
+    "ctrl+click symbols · Enter zoom · Esc back · / filter · i inspector · "
+    "m matrix · e editor · r rebuild"
 )
 
 
@@ -115,6 +116,7 @@ class MapScreen(Screen[None]):
         self._model: MapModel | None = None
         self._mode = "clusters"
         self._focus: str | None = None
+        self._expanded: str | None = None
         self._selected = 0
         self._inspector = True
         self._request = 0
@@ -221,6 +223,7 @@ class MapScreen(Screen[None]):
             mode=self._mode,
             focus=self._focus,
             selected=self._selected,
+            expanded=self._expanded if self._mode == "clusters" else None,
         )
 
     def _repaint(self) -> None:
@@ -357,7 +360,7 @@ class MapScreen(Screen[None]):
                 if len(members) > 12:
                     out.append(f"  +{len(members) - 12} more\n", style=PALETTE["faint"])
                 out.append(
-                    "Enter or click again: files inside · e needs a file selected\n",
+                    "Enter: files with edges · click again: collapse\n",
                     style=PALETTE["faint"],
                 )
             else:
@@ -415,7 +418,10 @@ class MapScreen(Screen[None]):
             self._repaint()
             return
         node = vm.nodes[hit]
-        if (node.kind == "cluster" and self._mode == "clusters") or event.ctrl:
+        if node.kind == "cluster" and self._mode == "clusters" and not event.ctrl:
+            # Click-again toggles the folder open inline on the same map.
+            self._expanded = None if self._expanded == node.key else node.key
+        elif (node.kind == "cluster" and self._mode == "clusters") or event.ctrl:
             self.action_zoom()
         elif node.kind in ("file", "symbol"):
             self.action_editor()
@@ -438,9 +444,10 @@ class MapScreen(Screen[None]):
         if node.kind == "cluster" and self._mode == "clusters":
             self._mode = "files"
             self._focus = node.key
+            self._expanded = None
             self._selected = 0
             self._repaint()
-        elif node.kind == "file" and self._mode == "files":
+        elif node.kind == "file" and self._mode in ("files", "clusters"):
             self._mode = "symbols"
             self._selected = 0
             self._symbol_model = None
@@ -448,7 +455,10 @@ class MapScreen(Screen[None]):
             self._repaint()
 
     def action_back(self) -> None:
-        if self._mode == "symbols":
+        if self._mode == "clusters" and self._expanded is not None:
+            self._expanded = None
+            self._repaint()
+        elif self._mode == "symbols":
             self._mode = "files"
             self._symbol_model = None
             self._selected = 0
