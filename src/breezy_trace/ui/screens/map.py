@@ -38,8 +38,8 @@ from breezy_trace.ui.mapview import (
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = (
-    "h j k l move · click select · click again zoom · Enter zoom · Esc back/close · "
-    "/ filter · i inspector · m matrix · e editor · r rebuild"
+    "h j k l move · click select · again: expand/open · ctrl+click zoom · "
+    "Enter zoom · Esc back · / filter · i inspector · m matrix · e editor · r rebuild"
 )
 
 
@@ -255,13 +255,16 @@ class MapScreen(Screen[None]):
             self.query_one("#map-matrix", Static).set_class(False, "on")
             return
         canvas.update(render_map_text(vm))
-        where = (
-            f"symbols in {vm.focus}"
-            if vm.mode == "symbols" and vm.focus
-            else f"files in {vm.focus}"
-            if vm.mode == "files" and vm.focus
-            else "clusters"
-        )
+        if vm.mode == "symbols" and vm.focus:
+            where = (
+                f"clusters › {self._focus} › {vm.focus}"
+                if self._focus
+                else f"symbols in {vm.focus}"
+            )
+        elif vm.mode == "files" and vm.focus:
+            where = f"clusters › {vm.focus}"
+        else:
+            where = "clusters"
         header.update(f"{self.project.name} · {vm.title} · {where}")
         inspector.set_class(self._inspector, "on")
         inspector.update(self._inspector_text(vm))
@@ -323,18 +326,59 @@ class MapScreen(Screen[None]):
                         )
             elif node.kind == "cluster":
                 members = [n for n in self._model.nodes if n.cluster == node.key]
-                out.append(f"{len(members)} files in this cluster\n", style=PALETTE["faint"])
+                cluster = next((c for c in self._model.clusters if c.id == node.key), None)
+                languages = sorted({n.language for n in members})
+                tokens = sum(n.estimated_tokens for n in members)
+                changed = sum(1 for n in members if n.changed_recently)
+                edges = (
+                    f"{cluster.internal_edges} internal + {cluster.crossing_edges} crossing"
+                    if cluster is not None
+                    else ""
+                )
+                out.append(
+                    f"{len(members)} files · ~{tokens:,} tok"
+                    + (f" · {edges} edges" if edges else "")
+                    + "\n",
+                    style=PALETTE["faint"],
+                )
+                if languages:
+                    shown = ", ".join(languages[:6])
+                    if len(languages) > 6:
+                        shown += f" +{len(languages) - 6}"
+                    out.append(f"languages: {shown}\n", style=PALETTE["muted"])
+                if changed:
+                    out.append(
+                        f"{changed} file(s) changed since index\n",
+                        style=PALETTE["warning"],
+                    )
+                out.append("files inside:\n", style=PALETTE["faint"])
                 for member in members[:12]:
                     out.append(f"  {member.path}\n", style=PALETTE["muted"])
                 if len(members) > 12:
                     out.append(f"  +{len(members) - 12} more\n", style=PALETTE["faint"])
+                out.append(
+                    "Enter or click again: files inside · e needs a file selected\n",
+                    style=PALETTE["faint"],
+                )
             else:
                 model_node = self._model.node(node.key)
                 if isinstance(model_node, MapNode):
+                    size_kb = model_node.size_bytes / 1024
+                    size = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{model_node.size_bytes} B"
                     out.append(
-                        f"language {model_node.language} · layer {model_node.layer}\n",
+                        f"{model_node.language} · layer {model_node.layer} · "
+                        f"{size} · ~{model_node.estimated_tokens:,} tok\n",
                         style=PALETTE["faint"],
                     )
+                    out.append(
+                        f"{model_node.symbol_count} symbols · {model_node.import_count} imports\n",
+                        style=PALETTE["faint"],
+                    )
+                    if model_node.failed and model_node.parse_error:
+                        out.append(
+                            f"parse error: {model_node.parse_error}\n",
+                            style=PALETTE["danger"],
+                        )
                     edges_in = [e for e in self._model.edges if e.target == node.key]
                     edges_out = [e for e in self._model.edges if e.source == node.key]
                     out.append(f"imports {len(edges_out)} file(s)\n", style=PALETTE["muted"])
@@ -343,6 +387,10 @@ class MapScreen(Screen[None]):
                     out.append(f"depended on by {len(edges_in)} file(s)\n", style=PALETTE["muted"])
                     for edge in edges_in[:8]:
                         out.append(f"  ← {edge.source}\n", style=PALETTE["muted"])
+                    out.append(
+                        "Enter: symbols inside · click again or e: open in editor\n",
+                        style=PALETTE["faint"],
+                    )
         if vm.notes:
             out.append("\n")
             for note in vm.notes[:4]:
@@ -351,7 +399,9 @@ class MapScreen(Screen[None]):
 
     @on(events.Click, "#map-canvas")
     def _canvas_click(self, event: events.Click) -> None:
-        """Click selects a node; clicking the selected node zooms into it."""
+        """Click selects a node; clicking it again activates it — a cluster
+        expands into its files, a file (or symbol) opens in the editor.
+        ``ctrl+click`` drills into symbols instead of opening the file."""
         vm = self._vm()
         if vm is None or not vm.nodes:
             return
@@ -360,11 +410,16 @@ class MapScreen(Screen[None]):
         hit = node_at(vm, event.x - 1, event.y)
         if hit is None:
             return
-        if hit == self._selected:
-            self.action_zoom()
-        else:
+        if hit != self._selected:
             self._selected = hit
             self._repaint()
+            return
+        node = vm.nodes[hit]
+        if (node.kind == "cluster" and self._mode == "clusters") or event.ctrl:
+            self.action_zoom()
+        elif node.kind in ("file", "symbol"):
+            self.action_editor()
+        self._repaint()
 
     # ------------------------------------------------------------- input
 

@@ -281,8 +281,23 @@ def test_map_screen_click_select_and_zoom(tmp_path: Path, monkeypatch) -> None:
             assert screen._selected == 1
             inspector = app.screen.query_one("#map-inspector")
             assert inspector.has_class("on")
-            # Click it again to zoom into symbols.
+            # Click it again: a file opens in the editor.
+            opened: list[Path] = []
+
+            def fake_open(kind: str, path: Path) -> str:
+                opened.append(path)
+                return "ok"
+
+            monkeypatch.setattr("breezy_trace.services.launchers.open_target", fake_open)
             await click_node(1)
+            await pilot.pause()
+            assert opened and opened[0].name == Path(vm.nodes[1].key).name
+            # ctrl+click drills into symbols instead.
+            await pilot.click(
+                "#map-canvas",
+                offset=(vm.nodes[1].cx + 1, vm.nodes[1].cy),
+                control=True,
+            )
             await pilot.pause()
             deadline = asyncio.get_event_loop().time() + 10
             while screen._symbol_model is None and screen._error is None:
