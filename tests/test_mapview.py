@@ -18,6 +18,7 @@ from breezy_trace.services.registry import ProjectRegistry
 from breezy_trace.ui.mapview import (
     build_map_vm,
     build_symbol_vm,
+    node_at,
     render_map,
     spatial_move,
 )
@@ -85,6 +86,18 @@ def test_spatial_move_picks_nearest_in_direction() -> None:
     vm_selected_b = build_map_vm(_model(), mode="files", focus="src", selected=moved)
     back = spatial_move(vm_selected_b, "l")
     assert vm_selected_b.nodes[back].key == "a.py"
+
+
+def test_node_at_hit_tests_node_boxes() -> None:
+    vm = build_map_vm(_model(), mode="clusters")
+    by_key = {node.key: node for node in vm.nodes}
+    for node in by_key.values():
+        index = vm.nodes.index(node)
+        assert node_at(vm, node.cx, node.cy) == index
+        assert node_at(vm, node.x, node.y) == index
+    # Outside every box (beyond the grid) hits nothing.
+    assert node_at(vm, 0, vm.height + 10) is None
+    assert node_at(vm, vm.width + 10, 0) is None
 
 
 def test_flags_survive_to_render() -> None:
@@ -203,6 +216,73 @@ def test_map_screen_pilot(tmp_path: Path, monkeypatch) -> None:
             await pilot.press("m")
             await pilot.pause()
             assert not matrix.has_class("on")
+
+    asyncio.run(exercise())
+
+
+def test_map_screen_click_select_and_zoom(tmp_path: Path, monkeypatch) -> None:
+    """Mouse: click selects a node (inspector follows); clicking the
+    already-selected node drills in, same as Enter."""
+    monkeypatch.setenv("BREEZY_TRACE_DATA_DIR", str(tmp_path / "data"))
+    root = tmp_path / "project"
+    root.mkdir()
+    subprocess.run(["git", "init", str(root)], check=True, capture_output=True)
+    registry = ProjectRegistry()
+    project = registry.register(root)
+    _index_rows(registry.db_path, project.id)
+
+    from breezy_trace.ui.app import TraceApp
+    from breezy_trace.ui.screens.map import MapScreen
+
+    async def exercise() -> None:
+        async with TraceApp(intro=False).run_test(size=(100, 30)) as pilot:
+            app = pilot.app
+            screen = MapScreen(project, registry.db_path)
+            app.push_screen(screen)
+            await pilot.pause()
+            deadline = asyncio.get_event_loop().time() + 10
+            while screen._model is None and screen._error is None:
+                assert asyncio.get_event_loop().time() < deadline
+                await asyncio.sleep(0.05)
+            await pilot.pause()
+
+            def click_node(index: int) -> None:
+                vm = screen._vm()
+                assert vm is not None
+                node = vm.nodes[index]
+                # offset is widget-relative; +1 x for the canvas's left padding
+                return pilot.click("#map-canvas", offset=(node.cx + 1, node.cy))
+
+            # Clusters mode: only one node, already selected — a click zooms.
+            await click_node(0)
+            await pilot.pause()
+            assert screen._mode == "files"
+
+            # Files mode: two files. Click the second to select it.
+            vm = screen._vm()
+            assert vm is not None and len(vm.nodes) == 2
+            await click_node(1)
+            await pilot.pause()
+            assert screen._selected == 1
+            inspector = app.screen.query_one("#map-inspector")
+            assert inspector.has_class("on")
+            # Click it again to zoom into symbols.
+            await click_node(1)
+            await pilot.pause()
+            deadline = asyncio.get_event_loop().time() + 10
+            while screen._symbol_model is None and screen._error is None:
+                assert asyncio.get_event_loop().time() < deadline
+                await asyncio.sleep(0.05)
+            await pilot.pause()
+            assert screen._mode == "symbols"
+
+            # Clicking empty canvas space changes nothing.
+            await pilot.press("escape")
+            await pilot.pause()
+            assert screen._mode == "files"
+            await pilot.click("#map-canvas", offset=(2, vm.height + 5))
+            await pilot.pause()
+            assert screen._mode == "files"
 
     asyncio.run(exercise())
 

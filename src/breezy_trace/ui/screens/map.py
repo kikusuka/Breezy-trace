@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from rich.text import Text
-from textual import on
+from textual import events, on
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
@@ -31,14 +31,15 @@ from breezy_trace.ui.mapview import (
     MapVM,
     build_map_vm,
     build_symbol_vm,
+    node_at,
     render_map,
     spatial_move,
 )
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = (
-    "h j k l move · Enter zoom · Esc back/close · / filter · i inspector · "
-    "m matrix · e editor · r rebuild"
+    "h j k l move · click select · click again zoom · Enter zoom · Esc back/close · "
+    "/ filter · i inspector · m matrix · e editor · r rebuild"
 )
 
 
@@ -348,6 +349,23 @@ class MapScreen(Screen[None]):
             for note in vm.notes[:4]:
                 out.append(f"· {note}\n", style=PALETTE["faint"])
         return out
+
+    @on(events.Click, "#map-canvas")
+    def _canvas_click(self, event: events.Click) -> None:
+        """Click selects a node; clicking the selected node zooms into it."""
+        vm = self._vm()
+        if vm is None or not vm.nodes:
+            return
+        # The canvas has `padding: 0 1`, so content cell x starts one
+        # column in from the widget edge; Click coords are widget-relative.
+        hit = node_at(vm, event.x - 1, event.y)
+        if hit is None:
+            return
+        if hit == self._selected:
+            self.action_zoom()
+        else:
+            self._selected = hit
+            self._repaint()
 
     # ------------------------------------------------------------- input
 

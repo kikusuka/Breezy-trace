@@ -335,6 +335,14 @@ def build_symbol_vm(model: SymbolModel, *, selected: int = 0) -> MapVM:
     )
 
 
+def node_at(vm: MapVM, x: int, y: int) -> int | None:
+    """Index of the node whose box contains grid cell ``(x, y)``, if any."""
+    for index, node in enumerate(vm.nodes):
+        if node.x <= x < node.x + node.w and node.y <= y < node.y + node.h:
+            return index
+    return None
+
+
 def spatial_move(vm: MapVM, direction: str) -> int:
     """``h j k l`` / arrows: nearest node centre in that direction."""
     if not vm.nodes:
