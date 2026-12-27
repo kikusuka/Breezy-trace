@@ -32,7 +32,7 @@ from breezy_trace.ui.mapview import (
     build_map_vm,
     build_symbol_vm,
     node_at,
-    render_map,
+    render_map_text,
     spatial_move,
 )
 from breezy_trace.ui.theme import PALETTE
@@ -254,7 +254,7 @@ class MapScreen(Screen[None]):
             inspector.update("")
             self.query_one("#map-matrix", Static).set_class(False, "on")
             return
-        lines = render_map(vm)
+        canvas.update(render_map_text(vm))
         where = (
             f"symbols in {vm.focus}"
             if vm.mode == "symbols" and vm.focus
@@ -263,7 +263,6 @@ class MapScreen(Screen[None]):
             else "clusters"
         )
         header.update(f"{self.project.name} · {vm.title} · {where}")
-        canvas.update("\n".join(lines))
         inspector.set_class(self._inspector, "on")
         inspector.update(self._inspector_text(vm))
         matrix = self.query_one("#map-matrix", Static)

@@ -20,7 +20,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from rich.text import Text
+
 from breezy_trace.core.map import MapCluster, MapModel, MapNode, SymbolModel
+from breezy_trace.ui.theme import PALETTE
 from breezy_trace.ui.theme.glyphs import glyph
 
 MAX_EDGES_PER_NODE = 6
@@ -369,48 +372,89 @@ def spatial_move(vm: MapVM, direction: str) -> int:
     return best[1] if best else vm.selected
 
 
-def _put(grid: list[list[str]], x: int, y: int, text: str) -> None:
+def _put(
+    grid: list[list[str]],
+    sgrid: list[list[str]],
+    x: int,
+    y: int,
+    text: str,
+    style: str = "",
+) -> None:
     if 0 <= y < len(grid):
-        row = grid[y]
+        row, srow = grid[y], sgrid[y]
         for offset, char in enumerate(text):
             if 0 <= x + offset < len(row):
                 row[x + offset] = char
+                srow[x + offset] = style
 
 
-def _hline(grid: list[list[str]], x1: int, x2: int, y: int, *, dash: bool = False) -> None:
+def _hline(
+    grid: list[list[str]],
+    sgrid: list[list[str]],
+    x1: int,
+    x2: int,
+    y: int,
+    *,
+    dash: bool = False,
+    style: str = "",
+) -> None:
     for index, x in enumerate(range(min(x1, x2), max(x1, x2) + 1)):
         if not dash or index % 2 == 0:
-            _put(grid, x, y, glyph("line_h"))
+            _put(grid, sgrid, x, y, glyph("line_h"), style)
 
 
-def _vline(grid: list[list[str]], x: int, y1: int, y2: int, *, dash: bool = False) -> None:
+def _vline(
+    grid: list[list[str]],
+    sgrid: list[list[str]],
+    x: int,
+    y1: int,
+    y2: int,
+    *,
+    dash: bool = False,
+    style: str = "",
+) -> None:
     for index, y in enumerate(range(min(y1, y2), max(y1, y2) + 1)):
         if not dash or index % 2 == 0:
-            _put(grid, x, y, glyph("line_v"))
+            _put(grid, sgrid, x, y, glyph("line_v"), style)
 
 
-def render_map(vm: MapVM) -> list[str]:
-    """Draw the VM into a character grid; selected node gets a marker."""
+_FLAG_STYLES = {"*": "flag_changed", "C": "flag_cycle", "~": "flag_stale", "!": "flag_failed"}
+
+
+def _draw(vm: MapVM) -> tuple[list[list[str]], list[list[str]]]:
+    """Paint the VM into parallel char/style grids.
+
+    The style grid holds *role* names (never colours) so the same drawing
+    serves the plain renderer and the themed one.
+    """
     width = max(vm.width, 10)
     height = max(vm.height, 3)
     grid = [[" "] * width for _ in range(height)]
+    sgrid = [[""] * width for _ in range(height)]
 
     # Edges first so node boxes paint over the lines. Call-site edges are
     # syntactic observations, drawn dashed to distinguish them from import
     # facts (ADR-014).
     for edge in vm.edges:
-        dash = edge.kind == "call-site"
+        edge_style = "edge_call" if edge.kind == "call-site" else "edge"
         mid_x = (edge.x1 + edge.x2) // 2
-        _hline(grid, edge.x1, mid_x, edge.y1, dash=dash)
-        _vline(grid, mid_x, edge.y1, edge.y2, dash=dash)
-        _hline(grid, mid_x, edge.x2, edge.y2, dash=dash)
+        _hline(
+            grid, sgrid, edge.x1, mid_x, edge.y1, dash=edge.kind == "call-site", style=edge_style
+        )
+        _vline(
+            grid, sgrid, mid_x, edge.y1, edge.y2, dash=edge.kind == "call-site", style=edge_style
+        )
+        _hline(
+            grid, sgrid, mid_x, edge.x2, edge.y2, dash=edge.kind == "call-site", style=edge_style
+        )
         # Arrowhead on the target side.
         if edge.x2 >= edge.x1:
-            _put(grid, edge.x2 - 1, edge.y2, glyph("arrow_r"))
+            _put(grid, sgrid, edge.x2 - 1, edge.y2, glyph("arrow_r"), edge_style)
         else:
-            _put(grid, edge.x2 + 1, edge.y2, glyph("arrow_l"))
+            _put(grid, sgrid, edge.x2 + 1, edge.y2, glyph("arrow_l"), edge_style)
 
-    for node in vm.nodes:
+    for index, node in enumerate(vm.nodes):
+        selected = index == vm.selected
         if node.kind == "cluster":
             tl, tr, bl, br = (
                 glyph("corner_tl"),
@@ -419,28 +463,87 @@ def render_map(vm: MapVM) -> list[str]:
                 glyph("corner_br"),
             )
             h, v = glyph("line_h"), glyph("line_v")
-            _put(grid, node.x, node.y, tl)
-            _put(grid, node.x + node.w - 1, node.y, tr)
-            _put(grid, node.x, node.y + node.h - 1, bl)
-            _put(grid, node.x + node.w - 1, node.y + node.h - 1, br)
+            _put(grid, sgrid, node.x, node.y, tl, "box")
+            _put(grid, sgrid, node.x + node.w - 1, node.y, tr, "box")
+            _put(grid, sgrid, node.x, node.y + node.h - 1, bl, "box")
+            _put(grid, sgrid, node.x + node.w - 1, node.y + node.h - 1, br, "box")
             for x in range(node.x + 1, node.x + node.w - 1):
-                _put(grid, x, node.y, h)
-                _put(grid, x, node.y + node.h - 1, h)
+                _put(grid, sgrid, x, node.y, h, "box")
+                _put(grid, sgrid, x, node.y + node.h - 1, h, "box")
             for y in range(node.y + 1, node.y + node.h - 1):
-                _put(grid, node.x, y, v)
-                _put(grid, node.x + node.w - 1, y, v)
-            _put(grid, node.x + 2, node.y, node.label)
-            _put(grid, node.x + 2, node.y + 1, node.detail[: node.w - 4])
-            if node.flags:
-                _put(grid, node.x + node.w - 2 - len(node.flags), node.y, node.flags)
+                _put(grid, sgrid, node.x, y, v, "box")
+                _put(grid, sgrid, node.x + node.w - 1, y, v, "box")
+            _put(
+                grid,
+                sgrid,
+                node.x + 2,
+                node.y,
+                node.label,
+                "sel_cluster" if selected else "cluster_label",
+            )
+            _put(grid, sgrid, node.x + 2, node.y + 1, node.detail[: node.w - 4], "detail")
+            for offset, char in enumerate(node.flags):
+                flag_x = node.x + node.w - 2 - len(node.flags) + offset
+                _put(grid, sgrid, flag_x, node.y, char, _FLAG_STYLES.get(char, "flag"))
         else:
-            text = node.label
-            if node.flags:
-                text += f" {node.flags}"
-            _put(grid, node.x, node.y, text[: node.w])
+            label_style = "sel_label" if selected else "label"
+            _put(grid, sgrid, node.x, node.y, node.label[: node.w], label_style)
+            # Flags trail the label inside the node width, one space after it.
+            flags = f" {node.flags}" if node.flags else ""
+            for offset, char in enumerate(flags):
+                cell = node.x + len(node.label) + offset
+                if node.x <= cell < node.x + node.w:
+                    role = _FLAG_STYLES.get(char, "flag") if char != " " else ""
+                    _put(grid, sgrid, cell, node.y, char, role)
 
     if vm.nodes:
         node = vm.nodes[vm.selected]
-        _put(grid, max(node.x - 1, 0), node.y, glyph("sel"))
+        _put(grid, sgrid, max(node.x - 1, 0), node.y, glyph("sel"), "sel")
 
+    return grid, sgrid
+
+
+def render_map(vm: MapVM) -> list[str]:
+    """Draw the VM into a character grid; selected node gets a marker."""
+    grid, _sgrid = _draw(vm)
     return ["".join(row).rstrip() for row in grid]
+
+
+def render_map_text(vm: MapVM) -> Text:
+    """Themed rendering: same grid, colours resolved through ``PALETTE``."""
+    roles = {
+        "edge": PALETTE["faint"],
+        "edge_call": PALETTE["accent"],
+        "box": PALETTE["border"],
+        "cluster_label": PALETTE["primary"],
+        "label": PALETTE["text"],
+        "detail": PALETTE["muted"],
+        "sel": f"bold {PALETTE['primary']}",
+        "sel_cluster": f"bold {PALETTE['primary']}",
+        "sel_label": f"bold {PALETTE['text']}",
+        "flag_changed": PALETTE["warning"],
+        "flag_cycle": PALETTE["danger"],
+        "flag_stale": PALETTE["faint"],
+        "flag_failed": PALETTE["danger"],
+        "flag": PALETTE["dirty"],
+    }
+    grid, sgrid = _draw(vm)
+    out = Text()
+    for y, (row, srow) in enumerate(zip(grid, sgrid, strict=True)):
+        if y:
+            out.append("\n")
+        last = max((i for i, char in enumerate(row) if char != " "), default=-1)
+        x = 0
+        while x <= last:
+            role = srow[x]
+            end = x + 1
+            while end <= last and srow[end] == role:
+                end += 1
+            chunk = "".join(row[x:end])
+            style = roles.get(role)
+            if style:
+                out.append(chunk, style=style)
+            else:
+                out.append(chunk)
+            x = end
+    return out

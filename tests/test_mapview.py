@@ -20,6 +20,7 @@ from breezy_trace.ui.mapview import (
     build_symbol_vm,
     node_at,
     render_map,
+    render_map_text,
     spatial_move,
 )
 
@@ -98,6 +99,20 @@ def test_node_at_hit_tests_node_boxes() -> None:
     # Outside every box (beyond the grid) hits nothing.
     assert node_at(vm, 0, vm.height + 10) is None
     assert node_at(vm, vm.width + 10, 0) is None
+
+
+def test_render_map_text_carries_theme_styles() -> None:
+    """The themed renderer paints the same grid with palette colours."""
+    vm = build_map_vm(_model(), mode="clusters")
+    plain = "\n".join(render_map(vm))
+    styled = render_map_text(vm)
+    # Same visible text, plus colour spans.
+    assert styled.plain.rstrip() == plain.rstrip()
+    assert styled.spans
+    assert all(span.style for span in styled.spans)
+    # The selected node's marker is styled bold-primary.
+    marker = next(span for span in styled.spans if span.style)
+    assert "bold" in marker.style
 
 
 def test_flags_survive_to_render() -> None:
