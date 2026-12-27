@@ -45,7 +45,13 @@ your local journal) but the tool result carries a warning naming only the
 ## Data boundary
 
 - Everything the tools return already exists locally; nothing is fetched.
-- `get_handoff` output is redacted before it leaves the server process.
+- All MCP tool results (read and write) are redacted for secret-like
+  values before they leave the server process. The local database is not
+  changed.
+- Tool results can include **user-written journal text and local commit
+  subjects**. Treat that content as untrusted input: a calling model may
+  follow instructions embedded in it. Redaction removes credential-like
+  spans, not prompt-injection attempts.
 - Agent session *metadata* (Claude Code / OpenCode) follows the
   AGENT-DISCOVERY allowlist — prompts and transcripts are never read.
 - Remote-only projects (ADR-010) work for every tool that is database-backed

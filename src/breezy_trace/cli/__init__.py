@@ -10,7 +10,13 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from breezy_trace import __version__
-from breezy_trace.cli.output import emit_json, emit_kv, emit_rows, jsonable
+from breezy_trace.cli.output import (
+    _stdout_text,
+    emit_json,
+    emit_kv,
+    emit_rows,
+    jsonable,
+)
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
@@ -2041,7 +2047,7 @@ def _main_dispatch(
         except Exception:  # noqa: BLE001  a prompt must never print a traceback
             return
         if segment:
-            print(segment)
+            _stdout_text(segment)
         return
 
     if args.command == "standup":

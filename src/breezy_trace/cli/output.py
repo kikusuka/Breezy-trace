@@ -38,6 +38,25 @@ def jsonable(value: Any) -> Any:
     return str(value)
 
 
+def _stdout_text(text: str) -> None:
+    """Write text to stdout as UTF-8, even when redirected on Windows."""
+    import sys
+    from contextlib import suppress
+
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if callable(reconfigure):
+        with suppress(AttributeError, OSError, ValueError):
+            reconfigure(encoding="utf-8", errors="replace")
+    try:
+        sys.stdout.write(text)
+    except UnicodeEncodeError:
+        sys.stdout.buffer.write(text.encode("utf-8", errors="replace"))
+        sys.stdout.buffer.write(b"\n")
+        return
+    if not text.endswith("\n"):
+        sys.stdout.write("\n")
+
+
 def emit_json(command: str, data: Any) -> None:
     """Print the versioned JSON envelope for ``command``."""
     payload = {"version": SCHEMA_VERSION, "command": command, "data": jsonable(data)}

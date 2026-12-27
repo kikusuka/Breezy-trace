@@ -449,3 +449,83 @@ def test_write_tools_warn_on_secrets_without_blocking(tmp_path: Path) -> None:
     assert "AKIAIOSFODNN7EXAMPLE" not in payload["warnings"][0]
     # …but it was still stored locally (guard warns, does not block).
     assert JournalStore(db).list_entries(project)[0]["title"] == "Creds"
+
+
+def test_read_tools_redact_secrets_from_journal_text(tmp_path: Path) -> None:
+    """MCP read tools must not leak stored credentials (ported from review findings)."""
+    project = registered_project(tmp_path)
+    registry, db = ctx(tmp_path)
+    store = JournalStore(db)
+    aws_key = "AKIAIOSFODNN7EXAMPLE"
+    github_token = "ghp_" + "a" * 36
+
+    store.add_note(project, "deploy note", f"use {aws_key} for deploy")
+    store.add_task(project, "rotate key", f"old token {github_token}")
+    store.add_decision(project, "creds", f"keep {aws_key}", f"see {github_token}")
+
+    secret_values = [aws_key, github_token]
+
+    def assert_redacted(payload, label):
+        blob = json.dumps(payload)
+        for secret in secret_values:
+            assert secret not in blob, f"{label} leaked a secret"
+        assert "[redacted]" in blob, f"{label} did not redact"
+
+    found = tool_payload(
+        call(
+            1,
+            "tools/call",
+            {"name": "search_journal", "arguments": {"query": "deploy"}},
+            registry,
+            db,
+        )
+    )
+    assert found
+    assert_redacted(found, "search_journal")
+
+    tasks = tool_payload(
+        call(
+            2,
+            "tools/call",
+            {"name": "list_tasks", "arguments": {"project": project.name}},
+            registry,
+            db,
+        )
+    )
+    assert tasks
+    assert_redacted(tasks, "list_tasks")
+
+    decisions = tool_payload(
+        call(
+            3,
+            "tools/call",
+            {"name": "list_decisions", "arguments": {"project": project.name}},
+            registry,
+            db,
+        )
+    )
+    assert decisions
+    assert_redacted(decisions, "list_decisions")
+
+    activity = tool_payload(
+        call(
+            4,
+            "tools/call",
+            {"name": "project_activity", "arguments": {"project": project.name}},
+            registry,
+            db,
+        )
+    )
+    assert activity
+    assert_redacted(activity, "project_activity")
+
+    handoff = tool_payload(
+        call(
+            5,
+            "tools/call",
+            {"name": "get_handoff", "arguments": {"project": project.name}},
+            registry,
+            db,
+        )
+    )
+    assert_redacted(handoff, "get_handoff")
