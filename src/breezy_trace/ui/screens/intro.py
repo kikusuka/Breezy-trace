@@ -48,15 +48,17 @@ SPLASH_THEMES = {"sky", "midnight"}
 SPLASH_BG = "#1D3A86"
 SPLASH_PALETTE = {
     "text": "#F0F7FF",
-    "muted": "#C7D6F8",
-    "faint": "#9DB1D6",
-    "primary": "#93C5FD",
+    "muted": "#D6E4FA",
+    "faint": "#B7C9EC",
+    "primary": "#BFDBFE",
     "clean": "#6EE7B7",
     "dirty": "#FCD34D",
-    "ice": "#7DD3FC",
+    "danger": "#FDA4AF",
+    "ahead": "#93C5FD",
+    "ice": "#BAE6FD",
 }
-SPLASH_LOGO = ("#BAE6FD", "#7DD3FC", "#38BDF8", "#0EA5E9", "#0284C7")
-SPLASH_RAMP = ("#1E40AF", "#2563EB", "#3B82F6", "#60A5FA", "#93C5FD")
+SPLASH_LOGO = ("#F0F9FF", "#E0F2FE", "#BAE6FD", "#7DD3FC", "#38BDF8")
+SPLASH_RAMP = ("#60A5FA", "#7DD3FC", "#93C5FD", "#BAE6FD", "#E0F2FE")
 
 
 def _centered(text: str, width: int) -> str:
@@ -223,17 +225,17 @@ class IntroScreen(Screen[None]):
         """Render the current frame; return whether every project has reported in."""
         tick = self._tick
         width = min(ART_WIDTH, max(24, self.size.width - 4))
-        total, loaded, attention, colors = self.app.boot_status()
-        ready = total == 0 or loaded >= total
-
         splash = current_theme() in SPLASH_THEMES
-        self._pal = SPLASH_PALETTE if splash else PALETTE
+        pal = SPLASH_PALETTE if splash else PALETTE
+        self._pal = pal
         self._logo_cols = SPLASH_LOGO if splash else LOGO_ROW_COLORS
         self._ramp = SPLASH_RAMP if splash else BLUE_RAMP
 
+        total, loaded, attention, colors = self.app.boot_status(palette=pal if splash else None)
+        ready = total == 0 or loaded >= total
+
         art = self.query_one("#intro-art", Static)
         art.styles.width = width
-        pal = self._pal
         lines: list[Text] = [
             Text(
                 _centered(reveal_text(KICKER, tick, 0), width),

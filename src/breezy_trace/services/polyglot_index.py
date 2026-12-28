@@ -133,14 +133,24 @@ class TreeSitterCodeIndex:
             return False
         return True
 
-    def index(self, project: Project) -> dict[str, int]:
+    @staticmethod
+    def _load_parser(language: str) -> Any:
         try:
+            import tree_sitter
+            from tree_sitter_language_pack import get_language
+
+            return tree_sitter.Parser(get_language(language))
+        except ImportError:
             from tree_sitter_language_pack import get_parser
-        except ImportError as error:
+
+            return get_parser(language)
+
+    def index(self, project: Project) -> dict[str, int]:
+        if not self.available():
             raise RuntimeError(
                 "Multi-language indexing requires the optional extra. "
                 "Install it with: pip install 'breezy-trace[code]'"
-            ) from error
+            )
 
         root = Path(project.path).resolve()
         connection = connect(self.db_path)
@@ -197,7 +207,7 @@ class TreeSitterCodeIndex:
 
                 try:
                     if language not in parser_cache:
-                        parser_cache[language] = get_parser(language)
+                        parser_cache[language] = self._load_parser(language)
                     tree = parser_cache[language].parse(raw)
                     symbols, imports = _extract(tree, raw)
                     parse_error = "syntax errors detected" if tree.root_node.has_error else None

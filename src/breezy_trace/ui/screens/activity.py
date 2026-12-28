@@ -12,8 +12,8 @@ class ActivityView:
     def _agents(self, project: Project) -> str:
         sessions = AgentSessionStore(self.registry.db_path).list_sessions(project, limit=20)
         lines = [
-            "AGENT SESSIONS",
-            "Metadata only. Breezy Trace does not read prompts or transcripts.",
+            "AI SESSIONS",
+            "Metadata only — Trace never reads prompts or transcripts.",
             "",
         ]
         for item in sessions:
@@ -23,9 +23,9 @@ class ActivityView:
             lines.append(f"  Session: {item['external_id']}")
             metadata = item["metadata"]
             if metadata:
-                lines.append(f"  Metadata: {metadata}")
+                lines.append(f"  Details: {metadata}")
         if not sessions:
-            lines.append("No sessions indexed yet.")
+            lines.append("No AI sessions found yet.")
             lines.append("Run: breezy-trace sessions --sync")
         return "\n".join(lines)
 
@@ -45,7 +45,7 @@ class ActivityView:
         lines.extend(
             [
                 "",
-                "Keys: a scan the working tree now · s sync agent sessions",
+                "Keys: a scan files now · s find AI sessions",
                 "Scanning is explicit; no background watcher is running.",
             ]
         )

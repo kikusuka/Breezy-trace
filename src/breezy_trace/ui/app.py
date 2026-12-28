@@ -164,6 +164,7 @@ class TraceApp(
         self._standup_days = 1
         self._review_mode = False
         self._highlighted: str | None = None
+        self._usage_session: dict = {}
         self._view_seq = 0
         self._overview_state: dict[str, tuple[GitStatus, list[int]]] = {}
         self._width = 120

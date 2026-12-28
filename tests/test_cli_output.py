@@ -588,3 +588,28 @@ def test_journal_writes_warn_on_credential_looking_text(
         cwd=repo,
     )
     assert "github-token" in capsys.readouterr().err
+
+
+def test_prompt_unicode_output_is_utf8_on_a_cp1252_stdout(tmp_path: Path, monkeypatch) -> None:
+    repo = _repo(tmp_path / "repo")
+    (repo / "dirty.txt").write_text("dirty\n", encoding="utf-8")
+    data = tmp_path / "data"
+    monkeypatch.setenv("BREEZY_TRACE_DATA_DIR", str(data))
+    ProjectRegistry().register(repo)
+
+    env = os.environ.copy()
+    env["BREEZY_TRACE_DATA_DIR"] = str(data)
+    env["BREEZY_TRACE_GLYPHS"] = "full"
+    env["PYTHONIOENCODING"] = "cp1252"
+    src = Path(__file__).resolve().parents[1] / "src"
+    env["PYTHONPATH"] = os.pathsep.join([str(src), env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+
+    result = subprocess.run(
+        [sys.executable, "-m", "breezy_trace", "prompt", "--unicode"],
+        cwd=repo,
+        env=env,
+        capture_output=True,
+    )
+    assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+    output = result.stdout.decode("utf-8")
+    assert "±" in output

@@ -180,10 +180,15 @@ class TraceState:
             "#project-list"
         ).border_title = f"PROJECTS · {self._lobby_sort} · {self._lobby_filter}"
 
-    def boot_status(self) -> tuple[int, int, int, list[str | None]]:
+    def boot_status(
+        self, palette: dict[str, str] | None = None
+    ) -> tuple[int, int, int, list[str | None]]:
         """For the intro: (projects, loaded, needing attention, per-project state colours)."""
         ids = self._boot_ids
         loaded = [item for item in ids if item in self._states]
         attention = sum(needs_attention(self._states[item]) for item in loaded)
-        colors = [state_color(self._states[item]) if item in self._states else None for item in ids]
+        colors = [
+            state_color(self._states[item], palette) if item in self._states else None
+            for item in ids
+        ]
         return len(ids), len(loaded), attention, colors

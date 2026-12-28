@@ -83,7 +83,7 @@ class StandupView:
                 out.append(f"{'decided':<9}", style=f"bold {PALETTE['decision']}")
                 out.append(f"{_clean(title)}: {_clean(decision)[:60]}\n")
             for title in item.superseded:
-                out.append(f"{'superseded':<9}", style=PALETTE["muted"])
+                out.append(f"{'replaced':<9}", style=PALETTE["muted"])
                 out.append(f"{_clean(title)[:80]}\n")
             for title in item.done:
                 out.append(f"{'done':<9}", style=f"bold {PALETTE['clean']}")

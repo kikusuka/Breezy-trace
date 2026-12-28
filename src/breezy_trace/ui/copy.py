@@ -31,6 +31,7 @@ TABS: tuple[tuple[str, str, str, str], ...] = (
     ("git", "Git", "Git", "GIT"),
     ("activity", "Activity", "Act", "ACTIVITY"),
     ("code", "Code", "Code", "CODE"),
+    ("map", "Map", "Map", "MAP"),
     ("settings", "Settings", "Set", "SETTINGS"),
 )
 EXTRA_VIEW_TITLES = {"search": "SEARCH", "standup": "STANDUP"}
@@ -39,7 +40,7 @@ EXTRA_VIEW_TITLES = {"search": "SEARCH", "standup": "STANDUP"}
 _MANUAL_NAV_ROWS: tuple[tuple[str, str], ...] = (
     ("Enter", "Open the selected project (lobby)"),
     ("↑ ↓", "Move through projects; scroll a page"),
-    ("1 … 7", "Resume · Metrics · Journal · Git · Activity · Code · Settings"),
+    ("1 … 8", "Resume · Metrics · Journal · Git · Activity · Code · Map · Settings"),
 )
 
 _HELP_KEY_ROWS = _keymap.help_rows()
@@ -80,7 +81,7 @@ HELP_KEYS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
             ("■ grid", "Commits per week for 12 weeks; darker blue means busier"),
             ("Since you…", "Resume: changes since you last opened the project"),
             ("Branch graph", "Git tab: commit lanes with branch, remote, and tag labels"),
-            ("Dependency map", "Code tab: Python imports, hubs, and cycles after indexing"),
+            ("Dependency map", "Code tab: Python imports, hubs, and cycles after mapping (i)"),
             ("TODO / FIXME", "Metrics tab: markers found in tracked files"),
             ("Streak", "Consecutive days with a commit; a quiet today does not break it"),
             ("Churn", "Lines added and removed over 30 days from Git history"),
@@ -224,11 +225,11 @@ COMPLETE_TASK_TITLE = "COMPLETE A TASK"
 REOPEN_TASK_TITLE = "REOPEN A TASK"
 SUPERSEDE_PICK_TITLE = "WHICH DECISION IS REPLACED?"
 SUPERSEDE_BY_TITLE = "REPLACED BY WHICH DECISION?"
-REINSTATE_PICK_TITLE = "REINSTATE WHICH DECISION?"
-DECISION_SUPERSEDED = "Decision marked as superseded."
-DECISION_REINSTATED = "Decision reinstated."
-NO_ACTIVE_DECISIONS = "This project has no active decisions to supersede."
-NO_SUPERSEDED_DECISIONS = "This project has no superseded decisions to reinstate."
+REINSTATE_PICK_TITLE = "RESTORE WHICH DECISION?"
+DECISION_SUPERSEDED = "Decision marked as replaced."
+DECISION_REINSTATED = "Decision restored to active."
+NO_ACTIVE_DECISIONS = "This project has no active decisions to replace."
+NO_SUPERSEDED_DECISIONS = "This project has no replaced decisions to restore."
 NEED_TWO_ACTIVE_DECISIONS = "Superseding needs two active decisions — record the replacement first."
 PIN_PICK_TITLE = "PIN OR UNPIN A NOTE"
 EDIT_PICK_TITLE = "EDIT WHICH NOTE?"
@@ -255,3 +256,22 @@ SECRET_WARNING = (
     "This looks like it contains a credential ({kinds}). Stored locally only; "
     "exports redact secrets automatically."
 )
+
+FEATURES_TITLE = "EVERYTHING BREEZY TRACE CAN DO"
+DOCTOR_TITLE = "HEALTH CHECK"
+DOCTOR_RUNNING = "Running health checks…"
+DOCTOR_FOOT_OK = "All checks passed. Nothing needs attention."
+DOCTOR_FOOT_WARN = "{warnings} warning(s) — review the list above; nothing is broken."
+DOCTOR_FOOT_FAIL = "{failures} check(s) failed — see 'breezy-trace doctor' for details."
+CONNECT_TITLE = "CONNECT AN AI ASSISTANT"
+CONNECT_WRITES_OFF = "Enter: connect · w: also allow writes · Esc: close"
+CONNECT_WRITES_ON = "Enter: connect · w: writes ON (assistant can add notes/tasks) · Esc: close"
+CONNECT_RUNNING = "Connecting {name}…"
+CONNECT_DONE = "Connected {name}. Restart the app to pick it up."
+CONNECT_FAILED = "Could not connect {name}: {error}"
+CONNECT_UNAVAILABLE = "{name} does not look installed on this machine."
+
+CHECKLIST_TITLE = "GET STARTED"
+CHECKLIST_DONE = "✓"
+CHECKLIST_TIP = "Try next: : palette · u standup · e AI brief · breezy-trace doctor"
+CHECKLIST_HIDE = "Hide this list: : → Hide the get-started list"

@@ -132,7 +132,7 @@ def test_format_review_markdown_sections(tmp_path: Path) -> None:
     assert "**Shipped**" in text and "ship the thing" in text
     assert "**Decisions**" in text
     assert "Use sqlite: local first" in text
-    assert "Use REST (superseded)" in text
+    assert "Use REST (replaced)" in text
     assert "**Still open**" in text and "Write docs" in text
     assert "open task" in text or "added" in text
 

@@ -52,13 +52,17 @@ from breezy_trace.services.visits import begin_visit, end_visit
 from breezy_trace.ui import copy as ui_copy
 from breezy_trace.ui import keymap as ui_keymap
 from breezy_trace.ui.keymap import LOBBY_VIEWS, PROJECT_KEY_HINTS, PROJECT_VIEWS
+from breezy_trace.ui.screens.connect import ConnectScreen
 from breezy_trace.ui.screens.dialogs import (
     ChoiceScreen,
     ConfirmScreen,
     FormScreen,
     HelpScreen,
 )
+from breezy_trace.ui.screens.doctor import DoctorScreen
+from breezy_trace.ui.screens.features import FeaturesScreen
 from breezy_trace.ui.screens.intro import IntroScreen
+from breezy_trace.ui.screens.map import MapScreen
 from breezy_trace.ui.screens.tour import TourScreen
 from breezy_trace.ui.text import _clean
 from breezy_trace.ui.theme import (
@@ -101,6 +105,32 @@ class TraceActions:
         if self.active_project is not None or self.registry.list_projects():
             return
         self.action_take_tour()
+
+    def action_show_features(self) -> None:
+        """Open the feature browser: every capability, keyed or not."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(FeaturesScreen())
+
+    def action_connect_ai(self) -> None:
+        """Open the AI-assistant connect screen."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(ConnectScreen())
+
+    def action_run_doctor(self) -> None:
+        """Open the health-check screen; checks run off the UI thread."""
+        if self.screen is not self._main:
+            return
+        self.push_screen(DoctorScreen())
+
+    def action_dismiss_checklist(self) -> None:
+        """Hide the lobby get-started checklist (palette: lobby scope only)."""
+        if self.screen is not self._main or self.current_view != "home":
+            return
+        save_setting("checklist_dismissed", "on")
+        self._render_view("home")
+        self.notify("Get-started list hidden.", title="Lobby")
 
     def action_cycle_theme(self) -> None:
         if self.screen is not self._main:
@@ -342,6 +372,11 @@ class TraceActions:
                 ui_copy.NO_PROJECT,
                 title="No project open",
             )
+            return
+        if view == "map":
+            # The map is a full-screen destination, not a panel view: the tab
+            # and its number key launch it like the M shortcut does.
+            self.action_project_map()
             return
         if (
             view == "home"
@@ -840,6 +875,19 @@ class TraceActions:
         if self.screen is self._main and self.current_view != "home":
             self._render_view(self.current_view)
 
+    def action_project_map(self) -> None:
+        project = self._project_for_action()
+        if project is None:
+            return
+        if project.is_remote:
+            self.notify(
+                "Remote-only projects have no local source to map. "
+                "Clone the repository first (ADR-010).",
+                severity="warning",
+            )
+            return
+        self.push_screen(MapScreen(project, self.registry.db_path))
+
     def action_index_code(self) -> None:
         project = self._project_for_action()
         if project is not None:
@@ -869,35 +917,48 @@ class TraceActions:
             lambda: f"Backup created: {actions.backup_now(self.registry.db_path, data_dir())}",
         )
 
+    def _log_export(self, project: Project, path: Path, name: str) -> None:
+        """ADR-015: measure the exported payload for the savings dashboard."""
+        try:
+            from breezy_trace.services import usage as usage_svc
+
+            usage_svc.record_usage(
+                self.registry.db_path,
+                project=project,
+                session=self._usage_session,
+                source="human:tui",
+                channel="tui",
+                name=name,
+                payload_text=path.read_text(encoding="utf-8", errors="replace"),
+            )
+        except Exception:  # noqa: BLE001 - logging must never break the export
+            return
+
     def action_export_handoff(self) -> None:
         project = self._project_for_action()
         if project is not None:
-            self._start_job(
-                "Writing handoff",
-                lambda: (
-                    "Handoff written: "
-                    + str(
-                        actions.export_handoff(
-                            self.registry.db_path, project, data_dir() / "handoffs"
-                        )
-                    )
-                ),
-            )
+
+            def work() -> str:
+                target = actions.export_handoff(
+                    self.registry.db_path, project, data_dir() / "handoffs"
+                )
+                self._log_export(project, target, "handoff")
+                return f"Handoff written: {target}"
+
+            self._start_job("Writing handoff", work)
 
     def action_export_context(self) -> None:
         project = self._project_for_action()
         if project is not None:
-            self._start_job(
-                "Writing context file",
-                lambda: (
-                    "Context file written: "
-                    + str(
-                        actions.export_context(
-                            self.registry.db_path, project, data_dir() / "context"
-                        )
-                    )
-                ),
-            )
+
+            def work() -> str:
+                target = actions.export_context(
+                    self.registry.db_path, project, data_dir() / "context"
+                )
+                self._log_export(project, target, "context")
+                return f"Context file written: {target}"
+
+            self._start_job("Writing context file", work)
 
     def _set_hooks(self, install: bool) -> None:
         project = self._project_for_action()

@@ -45,7 +45,13 @@ your local journal) but the tool result carries a warning naming only the
 ## Data boundary
 
 - Everything the tools return already exists locally; nothing is fetched.
-- `get_handoff` output is redacted before it leaves the server process.
+- All MCP tool results (read and write) are redacted for secret-like
+  values before they leave the server process. The local database is not
+  changed.
+- Tool results can include **user-written journal text and local commit
+  subjects**. Treat that content as untrusted input: a calling model may
+  follow instructions embedded in it. Redaction removes credential-like
+  spans, not prompt-injection attempts.
 - Agent session *metadata* (Claude Code / OpenCode) follows the
   AGENT-DISCOVERY allowlist — prompts and transcripts are never read.
 - Remote-only projects (ADR-010) work for every tool that is database-backed
@@ -53,12 +59,31 @@ your local journal) but the tool result carries a warning naming only the
   "unavailable" honestly.
 - Errors from one tool call never crash the server; they return as tool
   errors so the client can continue.
+- Opt-in usage log (ADR-015): off by default. With
+  `breezy-trace config usage_log on`, each tool call records the returned
+  size and an estimated baseline locally — never file contents, never
+  uploaded. See `breezy-trace stats`.
 
 ## Client setup
 
-The command is always `breezy-trace mcp` (add `--allow-writes` to enable the
-write tools). On Windows, use the full path to `breezy-trace.exe` if it is not
-on the client's `PATH`.
+The fast way is the connect wizard — it finds the clients installed on this
+machine, merges the `breezy-trace` entry into their config (or runs the
+client's own `mcp add` command), and tells you to restart:
+
+```bash
+breezy-trace connect            # pick interactively
+breezy-trace connect cursor     # or name one: claude-desktop, claude-code, cursor, windsurf, opencode, all
+breezy-trace connect --check    # see what is installed / already connected
+breezy-trace connect --writes   # also allow the assistant to add notes/tasks/decisions
+```
+
+`breezy-trace setup` runs the whole first-run flow — project, AI client, Git
+hooks and a health check — in one guided pass.
+
+The command the wizard writes is always `breezy-trace mcp` (add `--writes`
+above to enable the write tools). On Windows it uses the absolute path to
+`breezy-trace.exe` when the launcher is on `PATH`. The manual per-client
+recipes below remain the reference for anything the wizard cannot do.
 
 ### Claude Desktop
 
@@ -114,6 +139,22 @@ Add to `~/.codeium/windsurf/mcp_config.json`:
     "breezy-trace": {
       "command": "breezy-trace",
       "args": ["mcp"]
+    }
+  }
+}
+```
+
+### OpenCode
+
+Add to `~/.config/opencode/opencode.json` (or the project's `opencode.json`):
+
+```json
+{
+  "mcp": {
+    "breezy-trace": {
+      "type": "local",
+      "command": ["breezy-trace", "mcp"],
+      "enabled": true
     }
   }
 }

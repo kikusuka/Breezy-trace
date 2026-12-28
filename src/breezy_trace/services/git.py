@@ -21,16 +21,31 @@ def _clean_terminal_text(value: str) -> str:
 def _run(
     path: Path, *args: str, timeout: float = GIT_TIMEOUT_SECONDS
 ) -> subprocess.CompletedProcess[str] | None:
-    """Run a read-only Git command and return None when Git is unavailable or slow."""
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(path), *args],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=timeout,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+    """Run a read-only Git command and return None when Git is unavailable or slow.
+
+    A timeout gets one retry: on a busy machine a single slow process spawn
+    should not read as "Git is unavailable" to the user.
+    """
+    result: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(2):
+        try:
+            result = subprocess.run(
+                ["git", "-C", str(path), *args],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=timeout,
+            )
+        except FileNotFoundError:
+            return None
+        except subprocess.TimeoutExpired:
+            if attempt == 1:
+                return None
+            continue
+        except OSError:
+            return None
+        break
+    if result is None:
         return None
     # Git metadata can contain terminal control characters (for example in
     # commit subjects). Strip them before any caller renders the text.
@@ -464,3 +479,32 @@ def changed_files(path: Path, limit: int = 12) -> tuple[int, list[tuple[str, str
         return 0, []
     changes = parse_porcelain_z(command.stdout)
     return len(changes), changes[:limit]
+
+
+def changed_paths_since(path: Path, since_epoch: int, limit: int = 5000) -> list[str]:
+    """Paths touched by commits since ``since_epoch`` (read-only, name-only).
+
+    ``--since`` is passed as ``@<unix>``: git's approxidate does not parse
+    ISO-8601 ``T``/``Z``/``+00:00`` timestamps correctly.
+    """
+    command = _run(
+        path,
+        "log",
+        f"--since=@{int(since_epoch)}",
+        "--name-only",
+        "--format=",
+        "-z",
+        "--no-renames",
+    )
+    if command is None or command.returncode != 0:
+        return []
+    seen: list[str] = []
+    seen_set: set[str] = set()
+    for entry in command.stdout.split("\0"):
+        entry = entry.strip()
+        if entry and entry not in seen_set:
+            seen_set.add(entry)
+            seen.append(entry)
+            if len(seen) >= limit:
+                break
+    return seen

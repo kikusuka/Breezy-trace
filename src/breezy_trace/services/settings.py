@@ -57,11 +57,49 @@ SETTING_SPECS: tuple[SettingSpec, ...] = (
         "Ask for a note when leaving a project (E toggles it on the Settings tab).",
     ),
     SettingSpec(
+        "usage_log",
+        FLAG_OFF,
+        "flag",
+        "Privacy",
+        "Record what answers were returned (tokens estimated) for the savings "
+        "dashboard. Local only; never leaves this machine.",
+    ),
+    SettingSpec(
+        "usage_log_detail",
+        FLAG_OFF,
+        "flag",
+        "Privacy",
+        "Also store the queried symbol/path with each usage-log row.",
+    ),
+    SettingSpec(
+        "usage_log_retention_days",
+        "90",
+        "text",
+        "Privacy",
+        "Delete usage-log rows older than this many days.",
+    ),
+    SettingSpec(
+        "usage_rate_per_mtok",
+        "",
+        "text",
+        "Privacy",
+        "Optional $/million-tokens rate; enables the illustrative cost row "
+        "in the savings dashboard. Empty disables it.",
+    ),
+    SettingSpec(
         "tour_done",
         FLAG_OFF,
         "flag",
         "Internal",
         "Set once the first-run tour has been shown or replayed.",
+        hidden=True,
+    ),
+    SettingSpec(
+        "checklist_dismissed",
+        FLAG_OFF,
+        "flag",
+        "Internal",
+        "Set when the lobby get-started checklist has been dismissed.",
         hidden=True,
     ),
 )

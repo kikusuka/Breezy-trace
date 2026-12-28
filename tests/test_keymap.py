@@ -27,13 +27,17 @@ def test_every_keyed_command_produces_exactly_one_binding() -> None:
 
 
 def test_keyless_commands_are_palette_only() -> None:
-    """Commands without a key must be reachable from the palette and nowhere else."""
+    """Commands without a key must be reachable from the palette and nowhere else.
+
+    ``help_section`` may point at NAV: help is documentation, not another way to
+    trigger the command — discovery surfaces (features, doctor) belong there.
+    """
     keyless = [command for command in keymap.COMMANDS if command.key is None]
     assert keyless, "expected at least the tour command to be palette-only"
     for command in keyless:
         assert command.palette in ("lobby", "project", "both")
         assert command.footer is False
-        assert command.help_section is None
+        assert command.help_section in (None, keymap.NAV)
         assert command.palette_title and command.palette_help
 
 

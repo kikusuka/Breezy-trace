@@ -164,6 +164,8 @@ A project is a Git repository rooted in a normal folder. Your home folder, any f
 | `v` | Open the project in your editor, file manager, or terminal. |
 | `R` | Run one of the project's own commands (pytest, npm scripts, cargo, go, gradle, make, dotnet). |
 
+Not sure what Trace can do? `:` → **Browse all features** lists every capability — including the ones without a key — grouped into everyday work, project views, AI-assistant handoffs, data protection and shell commands. `:` → **Run a health check** runs the same diagnostics as `breezy-trace doctor` inside the app. While setup is incomplete the lobby shows a **Get started** checklist (add a project, write a note, add a task, record a decision); it hides itself once everything is done, or sooner via `:` → **Hide the get-started list**.
+
 On the classic Windows console, thin block characters are replaced with widely available ones automatically. Set `BREEZY_TRACE_GLYPHS=full` or `basic` to override, or use Windows Terminal for the full look. Nested repositories resolve to their own Git root.
 
 ## First screen
@@ -183,6 +185,9 @@ After two minutes in a project, pressing `q` or `Esc` (back to the lobby) asks "
 | `breezy-trace config` | List every preference with its effective value. |
 | `breezy-trace config KEY` | Show one setting's value, default and description. |
 | `breezy-trace config exit_note off` | Set a flag (`on`/`off`); `config theme NAME` picks a theme, `config KEY default` resets. |
+| `breezy-trace config usage_log on` | Opt-in local usage log: estimates tokens saved vs reading whole files (ADR-015). Off by default; nothing leaves the machine. |
+| `breezy-trace stats` | Savings dashboard for the usage log — agent vs human, per-tool, daily estimates. |
+| `breezy-trace usage status` | Show usage-log state, retention and row counts (`purge`, `export` too). |
 | `breezy-trace register <path>` | Register a Git repository. |
 | `breezy-trace register <URL>` | Register a remote-only project (journal features, no local checkout — ADR-010). |
 | `breezy-trace register . --name "Display name"` | Register with a display name. |
@@ -260,7 +265,7 @@ The application database is stored in the operating system's per-user applicatio
 
 Unregistering a project removes its registry record and associated journal data through SQLite foreign-key cascading. Back up the application data directory before manually changing or deleting it.
 
-Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts. `breezy-trace mcp` exposes the same local data to MCP clients as a child process over stdio — it is read-only, writes nothing, opens no ports, and only runs while a client keeps it alive.
+Breezy Trace does not run a background watcher, startup fetch, or automatic update check. Network access happens only when you explicitly clone a repository, explicitly index a language whose grammar is not cached locally, or run `breezy-trace update --check`. That check sends one request to `https://pypi.org/pypi/breezy-trace/json` with a 10-second timeout and sends no project data; `breezy-trace update` downloads the package from PyPI through uv, pipx, or pip. Agent integrations read metadata only and never read prompts or transcripts. `breezy-trace mcp` exposes the same local data to MCP clients as a child process over stdio — read-only by default, `--allow-writes` adds opt-in journal writes, opens no ports, and only runs while a client keeps it alive.
 
 ## Shell prompt
 

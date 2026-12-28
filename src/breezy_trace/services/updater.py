@@ -433,7 +433,10 @@ def run_update(check: bool, assume_yes: bool) -> int:
                 file=sys.stderr,
             )
             return 1
-        answer = input("Proceed with the upgrade? [y/N] ")
+        try:
+            answer = input("Proceed with the upgrade? [y/N] ")
+        except EOFError:
+            answer = ""
         if answer.strip().lower() not in {"y", "yes"}:
             print("Upgrade cancelled.")
             return 0

@@ -1,6 +1,7 @@
 """Command-line entry point."""
 
 import argparse
+import io
 import os
 import sqlite3
 import sys
@@ -9,7 +10,14 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from breezy_trace import __version__
-from breezy_trace.cli.output import emit_json, emit_kv, emit_rows, jsonable
+from breezy_trace.cli.output import (
+    _stdout_text,
+    emit_json,
+    emit_kv,
+    emit_rows,
+    jsonable,
+    utf8_stdio,
+)
 from breezy_trace.cli.prompt import SHELLS, SNIPPETS, prompt_segment
 from breezy_trace.core.backup import backup_database, restore_database
 from breezy_trace.core.config import data_dir, database_path
@@ -35,6 +43,7 @@ from breezy_trace.services.activity import FileActivityStore
 from breezy_trace.services.agents import AgentSessionStore
 from breezy_trace.services.call_graph import PythonCallGraph
 from breezy_trace.services.code_index import PythonCodeIndex
+from breezy_trace.services.codemap import build_map
 from breezy_trace.services.editor import NOTE_TEMPLATE, EditorError, edit_text, parse_note_text
 from breezy_trace.services.focus import (
     end_focus,
@@ -273,12 +282,71 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument("--init", choices=SHELLS, help="Print setup code for a shell and exit.")
     mcp = commands.add_parser(
         "mcp",
-        help="Serve project memory to MCP clients over stdio (ADR-006/013).",
+        help="Let AI assistants (Claude, Cursor, Windsurf, OpenCode) read your project memory.",
     )
     mcp.add_argument(
         "--allow-writes",
         action="store_true",
         help="Enable journal write tools (notes, tasks, decisions) for this session.",
+    )
+    connect = commands.add_parser(
+        "connect",
+        help="Let an AI assistant (Claude, Cursor, Windsurf, OpenCode) see your project memory.",
+    )
+    connect.add_argument(
+        "client",
+        nargs="?",
+        help="Client to configure: claude-desktop, claude-code, cursor, windsurf, opencode, "
+        "or 'all' for every detected one. Omit to pick interactively.",
+    )
+    connect.add_argument(
+        "--writes",
+        action="store_true",
+        help="Also allow the assistant to add notes, tasks and decisions.",
+    )
+    connect.add_argument(
+        "--scope",
+        choices=("global", "project", "user", "local"),
+        default="global",
+        help="Where to write: global config (default), this project's .cursor/mcp.json, "
+        "or a Claude Code scope (user/local/project).",
+    )
+    connect.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Show what would be written without changing any files.",
+    )
+    connect.add_argument(
+        "--check",
+        action="store_true",
+        help="Only report which clients are installed and already connected.",
+    )
+
+    setup_cmd = commands.add_parser(
+        "setup",
+        help="Guided first run: project, AI assistant, Git hooks and a health check.",
+    )
+    setup_cmd.add_argument(
+        "--yes",
+        action="store_true",
+        help="Accept the defaults without prompting (registers the current folder).",
+    )
+    setup_cmd.add_argument(
+        "--connect",
+        dest="connect_clients",
+        action="append",
+        metavar="CLIENT",
+        help="Connect this AI client without prompting; repeatable or 'all'.",
+    )
+    setup_cmd.add_argument(
+        "--skip-connect",
+        action="store_true",
+        help="Do not configure any AI client.",
+    )
+    setup_cmd.add_argument(
+        "--writes",
+        action="store_true",
+        help="Allow connected assistants to write journal entries.",
     )
     timeline = commands.add_parser(
         "timeline",
@@ -399,6 +467,11 @@ def build_parser() -> argparse.ArgumentParser:
     impact.add_argument("--limit", type=int, default=50)
     _add_output_flags(impact)
 
+    map_cmd = commands.add_parser(
+        "map", help="Show the project's file and import map (clustered, layered)."
+    )
+    _add_output_flags(map_cmd)
+
     test_cmd = commands.add_parser(
         "test", help="Run the project's test suite and review recorded runs."
     )
@@ -473,6 +546,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     hook = commands.add_parser("hook", help="Record a Git hook event (used by installed hooks).")
     hook.add_argument("name", choices=("post-commit", "post-merge"))
+
+    stats = commands.add_parser(
+        "stats",
+        help="Show estimated token savings recorded by the opt-in usage log.",
+    )
+    stats.add_argument("--days", type=int, default=None, help="Only count the last N days.")
+    stats.add_argument("--project", default=None, help="Limit to one project (name or path).")
+    _add_output_flags(stats)
+
+    usage_cmd = commands.add_parser(
+        "usage", help="Inspect the local usage log (savings estimates)."
+    )
+    usage_sub = usage_cmd.add_subparsers(dest="usage_command", required=True)
+    usage_status_cmd = usage_sub.add_parser("status", help="Show usage-log state and counts.")
+    _add_output_flags(usage_status_cmd)
+    usage_sub.add_parser("purge", help="Delete rows past the retention window.")
+    usage_export = usage_sub.add_parser("export", help="Dump raw usage-log rows.")
+    usage_export.add_argument("--days", type=int, default=None)
+    usage_export.add_argument("--project", default=None)
+    usage_export.add_argument("--json", action="store_true")
     return parser
 
 
@@ -562,7 +655,10 @@ def _confirm_init(message: str) -> bool:
     if not sys.stdin.isatty():
         return False
     print(message)
-    return input("[y/N] ").strip().lower() in ("y", "yes")
+    try:
+        return input("[y/N] ").strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
 
 
 def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path) -> None:
@@ -572,7 +668,8 @@ def _open_path(args: argparse.Namespace, registry: ProjectRegistry, target: Path
     except ProjectError as error:
         print(f"error: {error}", file=sys.stderr)
         if sys.stdin.isatty():
-            input("Press Enter to close. ")
+            with suppress(EOFError):
+                input("Press Enter to close. ")
         raise SystemExit(1) from error
     registry.mark_opened(project.id)
     _run_tui(args, project, None)
@@ -884,7 +981,108 @@ def _run_self_test() -> int:
     return 0
 
 
+# Read-only commands whose printed answer is a "returned payload" worth
+# measuring (ADR-015). Mutations, index/run, config, hooks, connect/setup,
+# update, doctor and backup/restore are work, not answers — never logged.
+_USAGE_COMMANDS = frozenset(
+    {
+        "resume",
+        "status",
+        "inspect",
+        "branches",
+        "git",
+        "journal",
+        "tasks",
+        "decisions",
+        "timeline",
+        "search",
+        "sessions",
+        "activity",
+        "code",
+        "map",
+        "test",
+        "standup",
+        "review",
+        "handoff",
+        "context",
+        "todos",
+        "projects",
+        "focus",
+    }
+)
+
+_USAGE_SESSION: dict = {}
+
+
+class _CountingWriter:
+    """Proxy for ``sys.stdout`` that tees output and measures its size."""
+
+    def __init__(self, wrapped) -> None:
+        self._wrapped = wrapped
+        self._buffer = io.StringIO()
+
+    def write(self, text: str) -> int:
+        self._buffer.write(text)
+        return self._wrapped.write(text)
+
+    def flush(self) -> None:
+        self._wrapped.flush()
+
+    def __getattr__(self, name: str):
+        return getattr(self._wrapped, name)
+
+
+def _usage_excluded(args: argparse.Namespace) -> bool:
+    """Subcommands that mutate state are work, not answers (ADR-015)."""
+    if args.command == "code" and getattr(args, "code_command", None) == "index":
+        return True
+    if args.command == "test" and getattr(args, "test_command", None) == "run":
+        return True
+    if args.command == "focus" and getattr(args, "focus_command", None) != "list":
+        return True
+    return bool(args.command == "sessions" and getattr(args, "sync", False))
+
+
+def _usage_detail(args: argparse.Namespace) -> str | None:
+    """The queried symbol/path for ``usage_log_detail`` rows, if any."""
+    for attr in ("query", "symbol", "path", "task", "name"):
+        value = getattr(args, attr, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()[:200]
+    return None
+
+
+def _run_usage_command(
+    parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+    shortcut,
+    remainder: list[str],
+) -> None:
+    """Dispatch a read command while measuring what it prints (ADR-015)."""
+    from breezy_trace.services import usage as usage_svc
+
+    registry = ProjectRegistry()
+    project = registry.find_by_path(Path.cwd())
+    writer = _CountingWriter(sys.stdout)
+    sys.stdout = writer
+    try:
+        _main_dispatch(parser, args, shortcut, remainder)
+    finally:
+        sys.stdout = writer._wrapped
+    usage_svc.record_usage(
+        registry.db_path,
+        project=project,
+        session=_USAGE_SESSION,
+        source="human:cli",
+        channel="cli",
+        name=str(args.command),
+        payload_text=writer._buffer.getvalue(),
+        detail=_usage_detail(args),
+    )
+
+
 def main() -> None:
+    utf8_stdio()
     parser = build_parser()
     shortcut, argv = _extract_shortcut(parser, sys.argv[1:])
     args, remainder = parser.parse_known_args(argv)
@@ -892,6 +1090,19 @@ def main() -> None:
     if args.self_test:
         raise SystemExit(_run_self_test())
 
+    if args.command in _USAGE_COMMANDS and not _usage_excluded(args):
+        _run_usage_command(parser, args, shortcut, remainder)
+        return
+
+    _main_dispatch(parser, args, shortcut, remainder)
+
+
+def _main_dispatch(
+    parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+    shortcut,
+    remainder: list[str],
+) -> None:
     # --- config command ---
     if args.command == "config":
         from breezy_trace.services.settings import (
@@ -995,6 +1206,7 @@ def main() -> None:
         "sessions",
         "activity",
         "code",
+        "map",
         "test",
         "handoff",
         "context",
@@ -1223,6 +1435,110 @@ def main() -> None:
                         print(
                             "Note: call sites are syntactic observations; targets are not resolved."
                         )
+                return
+            if args.command == "map":
+                if project.is_remote:
+                    parser.error(
+                        "Remote-only projects have no local source to map "
+                        "(ADR-010). Clone the repository first."
+                    )
+                try:
+                    model = build_map(registry.db_path, project)
+                except ValueError as error:
+                    parser.error(str(error))
+                mode = _output_mode(args)
+                if mode == "json":
+                    emit_json("map", model)
+                elif mode == "plain":
+                    emit_kv(
+                        [
+                            ("project", project.name),
+                            ("indexed_at", model.indexed_at or ""),
+                            ("files", len(model.nodes)),
+                            ("edges", len(model.edges)),
+                            ("clusters", len(model.clusters)),
+                            ("unresolved_imports", len(model.unresolved_imports)),
+                            (
+                                "estimated_tokens",
+                                sum(node.estimated_tokens for node in model.nodes),
+                            ),
+                        ]
+                    )
+                    for cluster in model.clusters:
+                        emit_rows(
+                            [
+                                (
+                                    "cluster",
+                                    cluster.id,
+                                    cluster.layer,
+                                    cluster.node_count,
+                                    cluster.internal_edges,
+                                    cluster.crossing_edges,
+                                )
+                            ]
+                        )
+                    for node in model.nodes:
+                        flags = ",".join(
+                            flag
+                            for flag, on in (
+                                ("changed", node.changed_recently),
+                                ("cycle", node.in_cycle),
+                                ("stale", node.stale),
+                                ("failed", node.failed),
+                            )
+                            if on
+                        )
+                        emit_rows(
+                            [
+                                (
+                                    "file",
+                                    node.path,
+                                    node.language,
+                                    node.layer,
+                                    node.symbol_count,
+                                    node.import_count,
+                                    node.estimated_tokens,
+                                    flags,
+                                )
+                            ]
+                        )
+                else:
+                    if not model.nodes:
+                        print(f"No indexed files for {project.name}.")
+                    else:
+                        print(
+                            f"{project.name}: {len(model.nodes)} files, "
+                            f"{len(model.edges)} import edges, "
+                            f"{len(model.clusters)} clusters"
+                            + (f", indexed {model.indexed_at}" if model.indexed_at else "")
+                        )
+                        for cluster in model.clusters:
+                            markers = "".join(
+                                mark
+                                for mark, on in (
+                                    (" *", cluster.changed_recently),
+                                    (" C", cluster.in_cycle),
+                                )
+                                if on
+                            )
+                            print(
+                                f"  L{cluster.layer} {cluster.id}/ "
+                                f"{cluster.node_count} files, "
+                                f"{cluster.internal_edges} internal + "
+                                f"{cluster.crossing_edges} crossing edges{markers}"
+                            )
+                        if model.unresolved_imports:
+                            shown = ", ".join(model.unresolved_imports[:10])
+                            extra = (
+                                f" +{len(model.unresolved_imports) - 10} more"
+                                if len(model.unresolved_imports) > 10
+                                else ""
+                            )
+                            print(
+                                f"Outside this map: {shown}{extra} (unresolved imports, not drawn)"
+                            )
+                        for note in model.notes:
+                            print(note)
                 return
             if args.command == "test":
                 test_store = TestRunStore(registry.db_path)
@@ -1737,7 +2053,7 @@ def main() -> None:
         except Exception:  # noqa: BLE001  a prompt must never print a traceback
             return
         if segment:
-            print(segment)
+            _stdout_text(segment)
         return
 
     if args.command == "standup":
@@ -1866,6 +2182,102 @@ def main() -> None:
         else:
             print(format_review(report, days), end="")
         return
+
+    if args.command == "connect":
+        if remainder:
+            parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
+        from breezy_trace.services import connect as connect_service
+
+        statuses = connect_service.list_clients()
+        if args.check:
+            for status in statuses:
+                state = (
+                    "connected"
+                    if status.configured
+                    else ("installed" if status.installed else "not found")
+                )
+                print(f"{status.spec.name:<16} {state:<10} {status.detail}")
+            return
+        wanted = [args.client] if args.client else []
+        if args.client and args.client.lower() == "all":
+            wanted = [s.spec.id for s in statuses if s.spec.kind == "claude-code" or s.installed]
+        if not wanted:
+            if not sys.stdin.isatty():
+                print(
+                    "Which client? Pass one of: "
+                    + ", ".join(s.spec.id for s in statuses)
+                    + " (or 'all'). `breezy-trace connect --check` shows what is installed.",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
+            print("AI clients Breezy Trace can connect to:\n")
+            usable = [s for s in statuses if s.spec.kind == "claude-code" or s.installed]
+            for index, status in enumerate(usable or statuses, start=1):
+                mark = " (already connected)" if status.configured else ""
+                print(f"  {index}. {status.spec.name} — {status.spec.blurb}{mark}")
+            if not usable:
+                print("\nNone detected — install one first, or see docs/MCP.md.")
+                return
+            try:
+                answer = input("Connect which? [1]: ").strip() or "1"
+            except EOFError:
+                print("\nNo client selected.", file=sys.stderr)
+                raise SystemExit(2) from None
+            if not answer.isdigit() or not 1 <= int(answer) <= len(usable):
+                parser.error("Invalid selection.")
+            wanted = [usable[int(answer) - 1].spec.id]
+        project_root = None
+        if args.scope == "project":
+            try:
+                project_root = registry.resolve_git_root(Path.cwd())
+            except ProjectError:
+                parser.error("Not inside a Git repository; use --scope global.")
+        exit_code = 0
+        for client_id in wanted:
+            try:
+                for line in connect_service.connect_client(
+                    client_id,
+                    allow_writes=args.writes,
+                    project=project_root,
+                    scope={"global": "user"}.get(args.scope, args.scope),
+                    dry_run=args.dry_run,
+                ):
+                    print(line)
+            except connect_service.ConnectError as error:
+                print(f"error: {error}", file=sys.stderr)
+                exit_code = 1
+        if exit_code == 0 and not args.dry_run:
+            print("Restart the AI app to pick up Breezy Trace.")
+        raise SystemExit(exit_code)
+
+    if args.command == "setup":
+        if remainder:
+            parser.error(f"Unrecognized arguments: {' '.join(remainder)}")
+        from breezy_trace.services import connect as connect_service
+        from breezy_trace.services.setup import run_setup
+
+        clients = None
+        if args.skip_connect:
+            clients = []
+        elif args.connect_clients:
+            expanded: list[str] = []
+            for item in args.connect_clients:
+                if item.lower() == "all":
+                    expanded.extend(
+                        s.spec.id
+                        for s in connect_service.list_clients()
+                        if s.spec.kind == "claude-code" or s.installed
+                    )
+                else:
+                    expanded.append(item)
+            clients = expanded
+        raise SystemExit(
+            run_setup(
+                assume_yes=args.yes,
+                clients=clients,
+                allow_writes=args.writes,
+            )
+        )
 
     if args.command == "mcp":
         from breezy_trace.cli.mcp import serve
@@ -2049,6 +2461,120 @@ def main() -> None:
                     markers.append("home folder, not a real project")
                 warning = f"  ({'; '.join(markers)})" if markers else ""
                 print(f"{project.name}{warning}\n  {project.path}")
+        return
+
+    if args.command == "usage":
+        from breezy_trace.services import usage as usage_svc
+
+        action = args.usage_command
+        if action == "status":
+            info = usage_svc.usage_status(registry.db_path)
+            mode = _output_mode(args)
+            if mode == "json":
+                emit_json("usage-status", info)
+            elif mode == "plain":
+                emit_rows((key, str(value)) for key, value in info.items())
+            else:
+                state = "on" if info["enabled"] else "off"
+                print(f"usage log: {state} (detail {'on' if info['detail'] else 'off'})")
+                print(f"retention: {info['retention_days']} days")
+                print(f"rows: {info['row_count']}")
+                if info["first_ts"]:
+                    print(f"oldest: {info['first_ts']}  newest: {info['last_ts']}")
+                if not info["enabled"]:
+                    print("Enable with: breezy-trace config usage_log on")
+        elif action == "purge":
+            removed = usage_svc.purge(registry.db_path)
+            print(
+                f"Purged {removed} usage-log row(s) older than {usage_svc.retention_days()} days."
+            )
+        elif action == "export":
+            project_id = None
+            if args.project:
+                match = _match_project(registry, args.project)
+                if isinstance(match, list):
+                    parser.error("Ambiguous project: " + ", ".join(p.name for p in match))
+                if match is None:
+                    parser.error(f"No registered project matches '{args.project}'.")
+                project_id = match.id
+            rows = usage_svc.usage_rows(registry.db_path, days=args.days, project_id=project_id)
+            if args.json:
+                emit_json("usage-export", rows)
+            else:
+                emit_rows(
+                    (
+                        row["ts_utc"],
+                        row["source"],
+                        row["channel"],
+                        row["tool_or_command"],
+                        row["returned_tokens"],
+                        row["baseline_tokens"],
+                        row["files_count"],
+                    )
+                    for row in rows
+                )
+        return
+
+    if args.command == "stats":
+        from breezy_trace.services import usage as usage_svc
+
+        project_id = None
+        if args.project:
+            match = _match_project(registry, args.project)
+            if isinstance(match, list):
+                parser.error("Ambiguous project: " + ", ".join(p.name for p in match))
+            if match is None:
+                parser.error(f"No registered project matches '{args.project}'.")
+            project_id = match.id
+        data = usage_svc.stats(registry.db_path, days=args.days, project_id=project_id)
+        mode = _output_mode(args)
+        if mode == "json":
+            emit_json("stats", data)
+        elif mode == "plain":
+            emit_rows(
+                [
+                    (
+                        "agents",
+                        data["agents"]["calls"],
+                        data["agents"]["returned_tokens"],
+                        data["agents"]["avoided_tokens_est"],
+                    ),
+                    (
+                        "humans",
+                        data["humans"]["calls"],
+                        data["humans"]["returned_tokens"],
+                        data["humans"]["avoided_tokens_est"],
+                    ),
+                    ("row_count", data["row_count"]),
+                ]
+            )
+        else:
+            window = f"last {args.days} days" if args.days else "all time"
+            print(f"USAGE — {window} (all token figures estimated)\n")
+            for label, key in (("Agents (MCP)", "agents"), ("Humans (CLI/TUI)", "humans")):
+                agg = data[key]
+                print(
+                    f"{label}: {agg['calls']} calls · "
+                    f"~{agg['returned_tokens']:,} tokens returned · "
+                    f"~{agg['avoided_tokens_est']:,} est. avoided · "
+                    f"ratio {agg['ratio_est']}x (est) · {agg['sessions']} session(s)"
+                )
+                if agg["baseline_exceeded"]:
+                    print(f"  ({agg['baseline_exceeded']} call(s) returned more than baseline)")
+            if data["by_tool"]:
+                print("\nBy tool/command:")
+                for item in data["by_tool"][:10]:
+                    print(
+                        f"  {item['tool_or_command']:<24} {item['calls']:>4} calls · "
+                        f"~{item['avoided_tokens_est']:,} est. avoided"
+                    )
+            if data["daily_avoided_est"]:
+                print("\nEst. avoided per day:")
+                for day in data["daily_avoided_est"][-14:]:
+                    print(f"  {day['day']}  ~{day['avoided_est']:,}")
+            print(f"\n{data['method_note']}")
+            if not data["row_count"]:
+                print("No usage recorded yet — enable with: breezy-trace config usage_log on")
         return
 
     if args.command in {"status", "resume", "inspect", "branches", "git"}:

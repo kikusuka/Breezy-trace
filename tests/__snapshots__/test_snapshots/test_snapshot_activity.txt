@@ -1,6 +1,6 @@
 Breezy Trace  ›  demo-project   main  ✓   ? help
 Breezy Trace
-‹ LobbyResumeMetricsJournalGitActivityCodeSettings
+‹ LobbyResumeMetricsJournalGitActivityCodeMapSettings
 ╭─ ACTIVITY ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │FILE ACTIVITY│
 │Recorded Git path/status transitions only. File contents are never stored.│
@@ -8,13 +8,13 @@ Breezy Trace
 │No activity snapshots recorded.│
 │Run: breezy-trace activity scan│
 ││
-│Keys: a scan the working tree now · s sync agent sessions│
+│Keys: a scan files now · s find AI sessions│
 │Scanning is explicit; no background watcher is running.│
 ││
-│AGENT SESSIONS│
-│Metadata only. Breezy Trace does not read prompts or transcripts.│
+│AI SESSIONS│
+│Metadata only — Trace never reads prompts or transcripts.│
 ││
-│No sessions indexed yet.│
+│No AI sessions found yet.│
 │Run: breezy-trace sessions --sync│
 ││
 ││
@@ -34,4 +34,4 @@ Breezy Trace
 ││
 ││
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- esc Lobby  n Note  / Search  t Task  d Decision  D Supersede  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q
+ esc Lobby  n Note  / Search  t Task  d Decision  D Replace  x Done  X Reopen  f Focus  : Commands  T Theme  ? Help  q Q
