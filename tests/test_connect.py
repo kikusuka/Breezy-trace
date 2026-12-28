@@ -204,15 +204,28 @@ def test_connect_backs_up_existing_config(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_connect_read_only_config_fails_cleanly(tmp_path: Path, monkeypatch) -> None:
+    """Windows: a read-only file blocks the write. POSIX replaces via rename
+    instead, so the equivalent protection there is a read-only directory."""
+    import os
+
     home = _home(tmp_path, monkeypatch)
-    config = home / ".cursor" / "mcp.json"
-    config.parent.mkdir(parents=True)
+    config_dir = home / ".cursor"
+    config_dir.mkdir(parents=True)
+    config = config_dir / "mcp.json"
     config.write_text('{"mcpServers": {}}', encoding="utf-8")
-    config.chmod(0o444)
-    try:
-        with pytest.raises(ConnectError):
-            connect_client("cursor")
-    finally:
-        config.chmod(0o644)
+    if os.name == "nt":
+        config.chmod(0o444)
+        try:
+            with pytest.raises(ConnectError):
+                connect_client("cursor")
+        finally:
+            config.chmod(0o644)
+    else:
+        config_dir.chmod(0o555)
+        try:
+            with pytest.raises(ConnectError):
+                connect_client("cursor")
+        finally:
+            config_dir.chmod(0o755)
     # The original file is untouched.
     assert json.loads(config.read_text(encoding="utf-8")) == {"mcpServers": {}}
