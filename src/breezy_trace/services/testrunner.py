@@ -47,7 +47,7 @@ def run_project_tests(
             "No pytest project detected (needs pyproject.toml, pytest.ini, "
             "tests/ or setup.cfg). Only pytest is supported for now."
         )
-    argv = resolve_executable(command)
+    argv = resolve_executable(command, root=root)
     if argv is None:
         raise ValueError("`python -m pytest` is not available on PATH.")
 
