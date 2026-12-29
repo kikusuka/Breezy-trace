@@ -8,6 +8,8 @@ It doubles as the loading screen: it ends once the animation has played and ever
 project has reported in, with a hard cap so a slow repository can never hold it up.
 """
 
+import math
+
 from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
@@ -221,6 +223,24 @@ class IntroScreen(Screen[None]):
             lines.append(Text())
         return lines
 
+    def _wave_lines(self, tick: int, width: int) -> list[Text]:
+        """Render subtle rippling water bands across the intro canvas."""
+        ramp = self._ramp
+        last = len(ramp) - 1
+        glyphs = ("·", "~", "∼", "≈")
+        lines: list[Text] = []
+        for row in range(2):
+            line = Text()
+            phase = tick * (0.28 if row == 0 else -0.19) + row * 1.7
+            freq = 0.24 if row == 0 else 0.18
+            for x in range(width):
+                level = (math.sin(x * freq + phase) + 1.0) * 0.5
+                ch = glyphs[min(len(glyphs) - 1, int(level * len(glyphs)))]
+                color = ramp[min(last, int(level * len(ramp)))]
+                line.append(ch, style=color)
+            lines.append(line)
+        return lines
+
     def _draw(self) -> bool:
         """Render the current frame; return whether every project has reported in."""
         tick = self._tick
@@ -247,6 +267,8 @@ class IntroScreen(Screen[None]):
         lines.append(self._path_line(tick, width, total, colors))
         lines.append(Text())
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
+        lines.append(Text())
+        lines.extend(self._wave_lines(tick, width))
         lines.append(Text())
         lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
         art.update(Text("\n").join(lines))
