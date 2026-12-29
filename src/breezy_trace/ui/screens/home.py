@@ -151,7 +151,7 @@ class LobbyView:
             if len(picked) == 3:
                 break
         if picked:
-            _heading(out, "Pick up where you left off", "most recent first")
+            _heading(out, "Pick up where you left off")
             for item, left in picked:
                 status = self._states.get(item.project_id)
                 out.append(

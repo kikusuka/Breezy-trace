@@ -98,8 +98,19 @@ def detect_commands(root: Path, platform: str | None = None) -> list[RunCommand]
     return found
 
 
-def resolve_executable(command: RunCommand) -> list[str] | None:
-    """argv with the program resolved on PATH (npm -> npm.cmd on Windows), or ``None``."""
+def resolve_executable(command: RunCommand, root: Path | None = None) -> list[str] | None:
+    """argv with the program resolved on PATH (npm -> npm.cmd on Windows), or ``None``.
+
+    When ``root`` is provided and the command invokes ``python``/``python3``,
+    prefer the project's local ``.venv`` interpreter if present.
+    """
     first = command.args[0]
+    if root is not None and first in ("python", "python3"):
+        for candidate in (
+            root / ".venv" / "Scripts" / "python.exe",
+            root / ".venv" / "bin" / "python",
+        ):
+            if candidate.is_file():
+                return [str(candidate), *command.args[1:]]
     resolved = first if Path(first).is_absolute() else shutil.which(first)
     return [resolved, *command.args[1:]] if resolved else None

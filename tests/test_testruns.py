@@ -35,7 +35,7 @@ def use_current_python(monkeypatch) -> None:
     monkeypatch.setattr(
         testrunner,
         "resolve_executable",
-        lambda command: [sys.executable, "-m", *command.args[2:]],
+        lambda command, **_kwargs: [sys.executable, "-m", *command.args[2:]],
     )
 
 

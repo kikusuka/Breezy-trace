@@ -5,16 +5,16 @@ Breezy Trace
 │demo-project   main  ✓│
 │<VOLATILE>/demo-project  ·  Local only│
 ││
-│WELCOME BACKTIMELINE  what happened, newest first│
+│WELCOME BACKTIMELINE│
 │First time in this project. Press n to leave a note.just now ◆ decision Storage — Keep SQLite  · cli│
 │just now ○ task     Wire up the picker — polish the flow│
-│NEXT UP  at most 3 · why each· cli│
+│NEXT UP· cli│
 │○ Wire up the pickerjust now ● note     Chose SQLite — Local-first, no       │
-│  why: open task · added just nowserver.  · cli│
+│  open task · added just nowserver.  · cli│
 │just now • visit    Opened project  · you│
 │WORKING TREE│
-│main✓RECENT COMMITS│
-│0 staged · 0 modified · 0 untrackede5b9f46  5 Jan 2026  first                               │
+│0 staged · 0 modified · 0 untrackedRECENT COMMITS│
+│e5b9f46  5 Jan 2026  first                               │
 ││
 ││
 ││
