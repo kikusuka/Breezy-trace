@@ -123,8 +123,8 @@ class OverviewView:
         header.append(vm.path, style=PALETTE["faint"])
         if vm.remote_label is not None:
             header.append("  ·  ", style=PALETTE["faint"])
-            header.append(vm.remote_label, style=f"bold {PALETTE['primary']}")
-            header.append("   press w to open it", style=PALETTE["faint"])
+            header.append(vm.remote_label, style=PALETTE["primary"])
+            header.append("  (w)", style=PALETTE["faint"])
         else:
             header.append("  ·  Local only", style=PALETTE["muted"])
         header.append("\n")
@@ -159,13 +159,13 @@ class OverviewView:
             return
         wb = vm.welcome_back
         assert wb is not None
-        _heading(out, "Welcome back", "where you left off")
-        line = f"You were last here {wb.last_seen}"
+        _heading(out, "Welcome back")
+        line = f"Last here {wb.last_seen}"
         if wb.duration is not None:
-            line += f", for {wb.duration}"
+            line += f" ({wb.duration})"
         out.append(line + "\n", style=PALETTE["text"])
         if wb.note_title is not None:
-            out.append(f'You left this note: "{_clean(wb.note_title)}"\n')
+            out.append(f'Note: "{_clean(wb.note_title)}"\n', style=PALETTE["text"])
             if wb.note_snippet is not None:
                 out.append(f"  {_clean(wb.note_snippet)}\n", style=PALETTE["muted"])
         parts: list[str] = []
@@ -183,17 +183,17 @@ class OverviewView:
             out.append("Nothing new in Git since then.\n", style=PALETTE["muted"])
 
     def _next_up(self, out: Text, vm) -> None:
-        _heading(out, "Next up", "at most 3 · why each")
+        _heading(out, "Next up")
         if not vm.next_up:
             out.append(
-                "Nothing queued · press t to add a task or n for a note\n",
+                "Nothing queued · t to add a task, n for a note\n",
                 style=PALETTE["muted"],
             )
             return
         for item in vm.next_up:
             out.append(glyph("node_open") + " ", style=PALETTE["dirty"])
-            out.append(_clean(item.title) + "\n", style=PALETTE["text"])
-            out.append(f"  why: {_clean(item.why)}\n", style=PALETTE["faint"])
+            out.append(_clean(item.title) + "\n", style=f"bold {PALETTE['text']}")
+            out.append(f"  {_clean(item.why)}\n", style=PALETTE["muted"])
 
     def _working_tree(self, out: Text, vm) -> None:
         _heading(out, "Working tree")
@@ -201,11 +201,8 @@ class OverviewView:
             out.append("Git is unavailable for this folder.\n", style=PALETTE["danger"])
             out.append("Press r to try again.\n", style=PALETTE["faint"])
             return
-        out.append(vm.status.branch, style=f"bold {PALETTE['text']}")
-        out.append("  ")
-        out.append_text(_segments_text(vm.status))
         out.append(
-            f"\n{vm.staged} staged · {vm.modified} modified · {vm.untracked} untracked\n",
+            f"{vm.staged} staged · {vm.modified} modified · {vm.untracked} untracked\n",
             style=PALETTE["muted"],
         )
         if vm.conflicts:
@@ -232,13 +229,13 @@ class OverviewView:
     def _run_here(self, out: Text, vm) -> None:
         if not vm.commands:
             return
-        _heading(out, "Run here", "press R to run one")
+        _heading(out, "Run here", "R")
         for label, source in vm.commands:
             out.append(f"{label:<20}", style=PALETTE["text"])
             out.append(f"{source}\n", style=PALETTE["faint"])
 
     def _timeline(self, side: Text, vm) -> None:
-        _heading(side, "Timeline", "what happened, newest first")
+        _heading(side, "Timeline")
         if not vm.timeline:
             side.append("Nothing recorded yet.\n", style=PALETTE["muted"])
             return
