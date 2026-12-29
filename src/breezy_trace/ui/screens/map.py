@@ -38,8 +38,7 @@ from breezy_trace.ui.mapview import (
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = (
-    "h j k l move · click select · again: folder opens/file opens · "
-    "ctrl+click symbols · Enter zoom · Esc back · / filter · i inspector · "
+    "hjkl move · Enter zoom · Esc back · / filter · i inspector · "
     "m matrix · e editor · r rebuild"
 )
 
