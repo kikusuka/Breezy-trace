@@ -229,8 +229,20 @@ class IntroScreen(Screen[None]):
             lines.append(Text())
         return lines
 
-    def _render_ocean_row(self, y: int, w: int, h: int, t: float) -> Text:
-        """Render one fast run-length-styled row of top-down ocean waves."""
+    def _render_ocean_row(
+        self,
+        y: int,
+        w: int,
+        h: int,
+        t: float,
+        overlay: Text | None = None,
+        offset_x: int = 0,
+    ) -> Text:
+        """Render one fast run-length-styled row of top-down ocean waves.
+
+        When ``overlay`` is provided, its non-space characters replace the ocean
+        cells directly so text floats over the water with no plain box behind it.
+        """
         ramp = self._ramp
         last = len(ramp) - 1
         glyphs = (" ", "·", "∼", "~", "≈", "≋")
@@ -238,26 +250,41 @@ class IntroScreen(Screen[None]):
         nr = len(ramp)
         yf = y * (0.28 + 0.12 * (y / max(1, h - 1)))
         sin = math.sin
+
+        ov_chars: list[tuple[str, str]] | None = None
+        if overlay is not None:
+            plain = overlay.plain
+            ov_styles = [""] * len(plain)
+            for span in overlay.spans:
+                st = str(span.style) if span.style else ""
+                for i in range(max(0, span.start), min(len(plain), span.end)):
+                    ov_styles[i] = st
+            ov_chars = list(zip(plain, ov_styles, strict=True))
+
         out = Text()
         run_chars: list[str] = []
         run_style: str | None = None
         for x in range(w):
-            xf = x * 0.14
-            swell = (
-                sin(xf + yf * 1.15 - t)
-                + 0.6 * sin(xf * 0.6 - yf * 0.8 + t * 0.7)
-                + 0.4 * sin((xf + yf) * 1.7 + t * 1.1)
-            )
-            norm = (swell + 2.0) * 0.25
-            idx = int(norm * ng)
-            if idx <= 0:
-                ch, style = " ", ""
+            ov_idx = x - offset_x
+            if ov_chars is not None and 0 <= ov_idx < len(ov_chars) and ov_chars[ov_idx][0] != " ":
+                ch, style = ov_chars[ov_idx]
             else:
-                if idx >= ng:
-                    idx = ng - 1
-                ch = glyphs[idx]
-                ridx = int(norm * nr)
-                style = ramp[ridx if ridx <= last else last]
+                xf = x * 0.14
+                swell = (
+                    sin(xf + yf * 1.15 - t)
+                    + 0.6 * sin(xf * 0.6 - yf * 0.8 + t * 0.7)
+                    + 0.4 * sin((xf + yf) * 1.7 + t * 1.1)
+                )
+                norm = (swell + 2.0) * 0.25
+                idx = int(norm * ng)
+                if idx <= 0:
+                    ch, style = " ", ""
+                else:
+                    if idx >= ng:
+                        idx = ng - 1
+                    ch = glyphs[idx]
+                    ridx = int(norm * nr)
+                    style = ramp[ridx if ridx <= last else last]
             if style == run_style:
                 run_chars.append(ch)
             else:
@@ -300,16 +327,12 @@ class IntroScreen(Screen[None]):
 
         t = tick * 0.22
         top = max(0, (full_h - len(fg)) // 2)
-        left_pad = " " * max(0, (full_w - width) // 2)
+        offset_x = max(0, (full_w - width) // 2)
         rows: list[Text] = []
         for y in range(full_h):
             fg_idx = y - top
-            if 0 <= fg_idx < len(fg) and fg[fg_idx].plain.strip():
-                row = Text(left_pad)
-                row.append_text(fg[fg_idx])
-                rows.append(row)
-            else:
-                rows.append(self._render_ocean_row(y, full_w, full_h, t))
+            overlay = fg[fg_idx] if 0 <= fg_idx < len(fg) and fg[fg_idx].plain.strip() else None
+            rows.append(self._render_ocean_row(y, full_w, full_h, t, overlay, offset_x))
 
         self.query_one("#intro-waves", Static).update(Text("\n").join(rows))
         return ready
