@@ -28,12 +28,12 @@ from breezy_trace.ui.theme.glyphs import glyph
 
 MAX_EDGES_PER_NODE = 6
 MAX_FILE_NODES = 300
-EXPANDED_MEMBER_CAP = 8
-GAP_X = 5
-GAP_Y = 1
+EXPANDED_MEMBER_CAP = 12
+GAP_X = 7
+GAP_Y = 2
 MARGIN = 2
-CLUSTER_W_CAP = 28
-FILE_W_CAP = 34
+CLUSTER_W_CAP = 34
+FILE_W_CAP = 42
 
 
 @dataclass(frozen=True, slots=True)
