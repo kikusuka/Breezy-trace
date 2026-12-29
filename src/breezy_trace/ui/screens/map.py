@@ -256,6 +256,20 @@ class MapScreen(Screen[None]):
             inspector.update("")
             self.query_one("#map-matrix", Static).set_class(False, "on")
             return
+        if not vm.nodes:
+            canvas.update(
+                Text(
+                    "No indexed files yet.\n\n"
+                    "Run `breezy-trace code index` in this project,\n"
+                    "then press r to rebuild the map.",
+                    style=PALETTE["muted"],
+                )
+            )
+            header.update(f"{self.project.name} · {vm.title}")
+            inspector.set_class(self._inspector, "on")
+            inspector.update(Text("Nothing selected.", style=PALETTE["faint"]))
+            self.query_one("#map-matrix", Static).set_class(False, "on")
+            return
         canvas.update(render_map_text(vm))
         if vm.mode == "symbols" and vm.focus:
             where = (
