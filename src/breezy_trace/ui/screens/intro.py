@@ -71,8 +71,22 @@ class IntroScreen(Screen[None]):
     """Full-screen welcome that doubles as the loading screen."""
 
     CSS = """
-    IntroScreen { align: center middle; background: $tr-bg; }
-    #intro-art { width: 56; height: auto; }
+    IntroScreen {
+        layers: ocean content;
+        align: center middle;
+        background: $tr-bg;
+    }
+    #intro-waves {
+        layer: ocean;
+        width: 100%;
+        height: 100%;
+    }
+    #intro-art {
+        layer: content;
+        width: 56;
+        height: auto;
+        background: transparent;
+    }
     """
 
     def __init__(self) -> None:
@@ -86,6 +100,7 @@ class IntroScreen(Screen[None]):
         self._ramp = BLUE_RAMP
 
     def compose(self) -> ComposeResult:
+        yield Static(id="intro-waves", markup=False)
         yield Static(id="intro-art", markup=False)
 
     def on_mount(self) -> None:
@@ -223,23 +238,36 @@ class IntroScreen(Screen[None]):
             lines.append(Text())
         return lines
 
-    def _wave_lines(self, tick: int, width: int) -> list[Text]:
-        """Render subtle rippling water bands across the intro canvas."""
+    def _render_ocean(self, tick: int) -> Text:
+        """Render a full-screen top-down aerial ocean wave field."""
+        w = max(24, self.size.width)
+        h = max(8, self.size.height)
         ramp = self._ramp
         last = len(ramp) - 1
-        glyphs = ("·", "~", "∼", "≈")
-        lines: list[Text] = []
-        for row in range(2):
-            line = Text()
-            phase = tick * (0.28 if row == 0 else -0.19) + row * 1.7
-            freq = 0.24 if row == 0 else 0.18
-            for x in range(width):
-                level = (math.sin(x * freq + phase) + 1.0) * 0.5
-                ch = glyphs[min(len(glyphs) - 1, int(level * len(glyphs)))]
-                color = ramp[min(last, int(level * len(ramp)))]
-                line.append(ch, style=color)
-            lines.append(line)
-        return lines
+        glyphs = (" ", "·", "∼", "~", "≈", "≋")
+        t = tick * 0.16
+        out = Text()
+        for y in range(h):
+            if y:
+                out.append("\n")
+            # Perspective: gently tighter ripples near the horizon, broader swells below
+            yf = y * (0.28 + 0.12 * (y / max(1, h - 1)))
+            for x in range(w):
+                xf = x * 0.14
+                swell = (
+                    math.sin(xf + yf * 1.15 - t)
+                    + 0.6 * math.sin(xf * 0.6 - yf * 0.8 + t * 0.7)
+                    + 0.4 * math.sin((xf + yf) * 1.7 + t * 1.1)
+                )
+                norm = (swell + 2.0) / 4.0
+                idx = min(len(glyphs) - 1, max(0, int(norm * len(glyphs))))
+                ch = glyphs[idx]
+                if ch == " ":
+                    out.append(" ")
+                else:
+                    col = ramp[min(last, max(0, int(norm * len(ramp))))]
+                    out.append(ch, style=col)
+        return out
 
     def _draw(self) -> bool:
         """Render the current frame; return whether every project has reported in."""
@@ -254,6 +282,7 @@ class IntroScreen(Screen[None]):
         total, loaded, attention, colors = self.app.boot_status(palette=pal if splash else None)
         ready = total == 0 or loaded >= total
 
+        self.query_one("#intro-waves", Static).update(self._render_ocean(tick))
         art = self.query_one("#intro-art", Static)
         art.styles.width = width
         lines: list[Text] = [
@@ -267,8 +296,6 @@ class IntroScreen(Screen[None]):
         lines.append(self._path_line(tick, width, total, colors))
         lines.append(Text())
         lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
-        lines.append(Text())
-        lines.extend(self._wave_lines(tick, width))
         lines.append(Text())
         lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
         art.update(Text("\n").join(lines))
