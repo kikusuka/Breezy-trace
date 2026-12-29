@@ -217,9 +217,10 @@ class OverviewView:
             "U": PALETTE["danger"],
             "?": PALETTE["faint"],
         }
+        max_name = max(28, min(72, self.size.width - 14)) if self.is_mounted else 46
         for letter, name in vm.changes:
             out.append(f"{letter}  ", style=f"bold {letter_colors.get(letter, PALETTE['text'])}")
-            shown = name if len(name) <= 46 else "…" + name[-45:]
+            shown = name if len(name) <= max_name else "…" + name[-(max_name - 1) :]
             out.append(f"{_clean(shown)}\n")
         if vm.changes_total > len(vm.changes):
             out.append(
