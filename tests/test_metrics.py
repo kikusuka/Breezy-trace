@@ -113,7 +113,9 @@ def test_collect_repo_metrics_handles_empty_and_missing_repositories(tmp_path: P
     assert result is not None and result.total_commits == 0 and result.last_commit is None
 
 
-def test_themes_switch_in_place_and_stay_blue_family() -> None:
+def test_themes_switch_in_place_and_stay_blue_family(monkeypatch) -> None:
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("TERM", raising=False)
     try:
         assert theme.apply_theme("sky") == "sky"
         assert theme.is_light_theme() and theme.PALETTE["bg"] == "#F0F9FF"

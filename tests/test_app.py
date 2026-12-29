@@ -456,6 +456,8 @@ def test_background_jobs_run_without_blocking(tmp_path: Path, monkeypatch) -> No
 
 def test_theme_switches_and_is_remembered(tmp_path: Path, monkeypatch) -> None:
     _isolate(tmp_path, monkeypatch)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.delenv("TERM", raising=False)
     repository = _init_repo(tmp_path / "theme-project")
 
     async def exercise() -> None:
