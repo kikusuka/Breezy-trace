@@ -33,12 +33,13 @@ from breezy_trace.ui.mapview import (
     build_symbol_vm,
     node_at,
     render_map_text,
+    render_mindmap_text,
     spatial_move,
 )
 from breezy_trace.ui.theme import PALETTE
 
 _FOOTER = (
-    "hjkl move · Enter zoom · Esc back · / filter · i inspector · "
+    "hjkl move · Enter zoom · v view · Esc back · / filter · i inspector · "
     "m matrix · e editor · r rebuild"
 )
 
@@ -103,6 +104,7 @@ class MapScreen(Screen[None]):
         Binding("slash", "filter", "Filter", show=False),
         Binding("i", "inspector", "Inspector", show=False),
         Binding("m", "matrix", "Matrix", show=False),
+        Binding("v", "toggle_view", "View", show=False),
         Binding("e", "editor", "Editor", show=False),
         Binding("r", "rebuild", "Rebuild", show=False),
         Binding("q", "close", "Close", show=False),
@@ -124,6 +126,7 @@ class MapScreen(Screen[None]):
         self._symbol_model: SymbolModel | None = None
         self._symbol_request = 0
         self._matrix = False
+        self._mindmap = True
 
     def compose(self):
         yield Static("", id="map-header")
@@ -270,7 +273,18 @@ class MapScreen(Screen[None]):
             inspector.update(Text("Nothing selected.", style=PALETTE["faint"]))
             self.query_one("#map-matrix", Static).set_class(False, "on")
             return
-        canvas.update(render_map_text(vm))
+        if self._mindmap and self._mode == "clusters" and self._model is not None:
+            sel_key = vm.nodes[vm.selected].key if 0 <= vm.selected < len(vm.nodes) else None
+            canvas.update(
+                render_mindmap_text(
+                    self._model,
+                    root_label=self.project.name,
+                    selected_key=sel_key,
+                    expanded=self._expanded,
+                )
+            )
+        else:
+            canvas.update(render_map_text(vm))
         if vm.mode == "symbols" and vm.focus:
             where = (
                 f"clusters › {self._focus} › {vm.focus}"
@@ -516,6 +530,10 @@ class MapScreen(Screen[None]):
 
     def action_inspector(self) -> None:
         self._inspector = not self._inspector
+        self._repaint()
+
+    def action_toggle_view(self) -> None:
+        self._mindmap = not self._mindmap
         self._repaint()
 
     def action_matrix(self) -> None:

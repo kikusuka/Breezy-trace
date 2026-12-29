@@ -622,3 +622,86 @@ def render_map_text(vm: MapVM) -> Text:
                 out.append(chunk)
             x = end
     return out
+
+
+def render_mindmap_text(
+    model: MapModel,
+    *,
+    root_label: str,
+    selected_key: str | None = None,
+    expanded: str | None = None,
+) -> Text:
+    """Render the project map as a clean, zero-crossing horizontal mind map."""
+    clusters = sorted(model.clusters, key=lambda c: (c.layer, c.id))
+    members: dict[str, list[MapNode]] = {}
+    for node in model.nodes:
+        members.setdefault(node.cluster, []).append(node)
+    for bucket in members.values():
+        bucket.sort(key=lambda n: n.path)
+
+    out = Text()
+    inner = f"  {root_label}  "
+    top_w = len(inner)
+    stem = min(top_w // 2, 6)
+    border_style = f"bold {PALETTE['primary']}"
+    out.append("╭" + "─" * top_w + "╮\n", style=border_style)
+    out.append("│", style=border_style)
+    out.append(inner, style=f"bold {PALETTE['text']}")
+    out.append("│\n", style=border_style)
+    if clusters:
+        out.append(
+            "╰" + "─" * stem + "┬" + "─" * (top_w - stem - 1) + "╯\n",
+            style=border_style,
+        )
+    else:
+        out.append("╰" + "─" * top_w + "╯\n", style=border_style)
+        return out
+
+    pad = " " * (stem + 1)
+    edge_style = PALETTE["faint"]
+    for c_idx, cluster in enumerate(clusters):
+        is_last = c_idx == len(clusters) - 1
+        branch = "╰──▸ " if is_last else "├──▸ "
+        cont = "     " if is_last else "│    "
+        is_sel = selected_key == cluster.id
+        out.append(pad + branch, style=edge_style)
+        out.append(
+            cluster.label,
+            style=f"bold {PALETTE['primary']}" if is_sel else PALETTE["primary"],
+        )
+        c_files = members.get(cluster.id, [])
+        syms = sum(n.symbol_count for n in c_files)
+        f_noun = "file" if len(c_files) == 1 else "files"
+        out.append(f"  ({len(c_files)} {f_noun} · {syms} sym)", style=PALETTE["muted"])
+        if cluster.in_cycle:
+            out.append("  C", style=PALETTE["danger"])
+        if cluster.changed_recently:
+            out.append("  *", style=PALETTE["warning"])
+        out.append("\n")
+
+        if expanded == cluster.id or len(clusters) <= 3:
+            shown = c_files[:EXPANDED_MEMBER_CAP]
+            for f_idx, node in enumerate(shown):
+                f_last = f_idx == len(shown) - 1 and len(c_files) <= EXPANDED_MEMBER_CAP
+                f_branch = "╰── " if f_last else "├── "
+                f_sel = selected_key == node.path
+                out.append(pad + cont + f_branch, style=edge_style)
+                name = node.path.rsplit("/", 1)[-1]
+                out.append(
+                    name,
+                    style=f"bold {PALETTE['text']}" if f_sel else PALETTE["text"],
+                )
+                marks = _flag_marks(
+                    changed=node.changed_recently,
+                    cycle=node.in_cycle,
+                    stale=node.stale,
+                    failed=node.failed,
+                )
+                if marks:
+                    out.append(f"  {marks}", style=PALETTE["warning"])
+                out.append(f"  {node.symbol_count} sym", style=PALETTE["faint"])
+                out.append("\n")
+            extra = len(c_files) - EXPANDED_MEMBER_CAP
+            if extra > 0:
+                out.append(pad + cont + f"╰── … +{extra} more\n", style=PALETTE["faint"])
+    return out
