@@ -8,8 +8,6 @@ It doubles as the loading screen: it ends once the animation has played and ever
 project has reported in, with a hard cap so a slow repository can never hold it up.
 """
 
-import math
-
 from rich.text import Text
 from textual import events
 from textual.app import ComposeResult
@@ -30,7 +28,7 @@ from breezy_trace.ui.visuals import (
 KICKER = ui_copy.INTRO_KICKER
 SMALL_TITLE = ui_copy.INTRO_SMALL_TITLE
 
-TICK_SECONDS = 0.08
+TICK_SECONDS = 0.04
 LOGO_START = 6
 PATH_START = 14
 LOG_STARTS = (20, 26)
@@ -71,14 +69,8 @@ class IntroScreen(Screen[None]):
     """Full-screen welcome that doubles as the loading screen."""
 
     CSS = """
-    IntroScreen {
-        align: center middle;
-        background: $tr-bg;
-    }
-    #intro-waves {
-        width: 100%;
-        height: 100%;
-    }
+    IntroScreen { align: center middle; background: $tr-bg; }
+    #intro-art { width: 56; height: auto; }
     """
 
     def __init__(self) -> None:
@@ -92,7 +84,7 @@ class IntroScreen(Screen[None]):
         self._ramp = BLUE_RAMP
 
     def compose(self) -> ComposeResult:
-        yield Static(id="intro-waves", markup=False)
+        yield Static(id="intro-art", markup=False)
 
     def on_mount(self) -> None:
         if current_theme() in SPLASH_THEMES:
@@ -229,79 +221,10 @@ class IntroScreen(Screen[None]):
             lines.append(Text())
         return lines
 
-    def _render_ocean_row(
-        self,
-        y: int,
-        w: int,
-        h: int,
-        t: float,
-        overlay: Text | None = None,
-        offset_x: int = 0,
-    ) -> Text:
-        """Render one fast run-length-styled row of top-down ocean waves.
-
-        When ``overlay`` is provided, its non-space characters replace the ocean
-        cells directly so text floats over the water with no plain box behind it.
-        """
-        ramp = self._ramp
-        last = len(ramp) - 1
-        glyphs = (" ", "·", "∼", "~", "≈", "≋")
-        ng = len(glyphs)
-        nr = len(ramp)
-        yf = y * (0.28 + 0.12 * (y / max(1, h - 1)))
-        sin = math.sin
-
-        ov_chars: list[tuple[str, str]] | None = None
-        if overlay is not None:
-            plain = overlay.plain
-            ov_styles = [""] * len(plain)
-            for span in overlay.spans:
-                st = str(span.style) if span.style else ""
-                for i in range(max(0, span.start), min(len(plain), span.end)):
-                    ov_styles[i] = st
-            ov_chars = list(zip(plain, ov_styles, strict=True))
-
-        out = Text()
-        run_chars: list[str] = []
-        run_style: str | None = None
-        for x in range(w):
-            ov_idx = x - offset_x
-            if ov_chars is not None and 0 <= ov_idx < len(ov_chars) and ov_chars[ov_idx][0] != " ":
-                ch, style = ov_chars[ov_idx]
-            else:
-                xf = x * 0.14
-                swell = (
-                    sin(xf + yf * 1.15 - t)
-                    + 0.6 * sin(xf * 0.6 - yf * 0.8 + t * 0.7)
-                    + 0.4 * sin((xf + yf) * 1.7 + t * 1.1)
-                )
-                norm = (swell + 2.0) * 0.25
-                idx = int(norm * ng)
-                if idx <= 0:
-                    ch, style = " ", ""
-                else:
-                    if idx >= ng:
-                        idx = ng - 1
-                    ch = glyphs[idx]
-                    ridx = int(norm * nr)
-                    style = ramp[ridx if ridx <= last else last]
-            if style == run_style:
-                run_chars.append(ch)
-            else:
-                if run_chars:
-                    out.append("".join(run_chars), style=run_style or None)
-                run_chars = [ch]
-                run_style = style
-        if run_chars:
-            out.append("".join(run_chars), style=run_style or None)
-        return out
-
     def _draw(self) -> bool:
         """Render the current frame; return whether every project has reported in."""
         tick = self._tick
-        full_w = max(24, self.size.width)
-        full_h = max(12, self.size.height)
-        width = min(ART_WIDTH, max(24, full_w - 4))
+        width = min(ART_WIDTH, max(24, self.size.width - 4))
         splash = current_theme() in SPLASH_THEMES
         pal = SPLASH_PALETTE if splash else PALETTE
         self._pal = pal
@@ -311,30 +234,22 @@ class IntroScreen(Screen[None]):
         total, loaded, attention, colors = self.app.boot_status(palette=pal if splash else None)
         ready = total == 0 or loaded >= total
 
-        fg: list[Text] = [
+        art = self.query_one("#intro-art", Static)
+        art.styles.width = width
+        lines: list[Text] = [
             Text(
                 _centered(reveal_text(KICKER, tick, 0), width),
                 style=f"bold {pal['muted']}",
             )
         ]
-        fg.extend(self._logo_lines(tick, width))
-        fg.append(Text())
-        fg.append(self._path_line(tick, width, total, colors))
-        fg.append(Text())
-        fg.extend(self._log_lines(tick, width, total, loaded, attention, ready))
-        fg.append(Text())
-        fg.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
-
-        t = tick * 0.22
-        top = max(0, (full_h - len(fg)) // 2)
-        offset_x = max(0, (full_w - width) // 2)
-        rows: list[Text] = []
-        for y in range(full_h):
-            fg_idx = y - top
-            overlay = fg[fg_idx] if 0 <= fg_idx < len(fg) and fg[fg_idx].plain.strip() else None
-            rows.append(self._render_ocean_row(y, full_w, full_h, t, overlay, offset_x))
-
-        self.query_one("#intro-waves", Static).update(Text("\n").join(rows))
+        lines.extend(self._logo_lines(tick, width))
+        lines.append(Text())
+        lines.append(self._path_line(tick, width, total, colors))
+        lines.append(Text())
+        lines.extend(self._log_lines(tick, width, total, loaded, attention, ready))
+        lines.append(Text())
+        lines.append(Text(_centered(ui_copy.INTRO_SKIP, width), style=pal["faint"]))
+        art.update(Text("\n").join(lines))
         return ready
 
     # ------------------------------------------------------------------ control
